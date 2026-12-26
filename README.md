@@ -29,7 +29,7 @@ Fotoğraflardan oluşturulan geometri yaklaşık ölçülere dayanır; mimari pl
 
 ## Eski sürüm
 
-`index.html` önceki genel 3D blok modeldir. Fotoğraf referanslı yeni giriş sahnesi `giris.html` dosyasındadır.
+`index.html` doğrudan fotoğraf referanslı giriş sahnesine yönlendirir. Sahnenin dosyası `giris.html` içindedir. Önceki genel 3D blok model `legacy.html` adıyla korunmuştur.
 
 ## Teknoloji
 
