@@ -1,63 +1,13 @@
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Yurt Simülatör: Gece Etüdü</title>
-<style>
-*{box-sizing:border-box}html,body,#game{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;font-family:Inter,system-ui,Arial;color:#eef5f7}canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}.panel{background:rgba(9,18,27,.78);border:1px solid #ffffff26;backdrop-filter:blur(12px);border-radius:12px;box-shadow:0 8px 28px #0005}#brand{position:absolute;top:14px;left:14px;padding:11px 14px;font-size:10px;letter-spacing:.12em;color:#a9c5d2}#brand b{display:block;color:#fff;font-size:14px;margin-bottom:3px}#status{position:absolute;right:14px;top:14px;padding:10px 14px;text-align:right;font-size:11px;color:#b9cbd4}#clock{display:block;font-size:20px;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}#floor{position:absolute;right:14px;top:83px;padding:8px 12px;font-size:11px}#task{position:absolute;left:14px;bottom:16px;padding:12px 14px;max-width:270px;font-size:12px;color:#d6e2e8}#task b{display:block;color:#82d9c5;font-size:10px;letter-spacing:.1em;margin-bottom:4px}#hint{position:absolute;bottom:17px;left:50%;transform:translateX(-50%);padding:9px 13px;font-size:11px;white-space:nowrap}#cross{position:absolute;left:50%;top:50%;width:5px;height:5px;background:#fff;border-radius:50%;box-shadow:0 0 8px #fff;transform:translate(-50%,-50%)}#start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse,#162733aa,#05090eef);pointer-events:auto}#card{width:min(460px,calc(100% - 30px));padding:26px;background:#0b1722ed;border:1px solid #ffffff24;border-radius:18px;box-shadow:0 25px 80px #0009}h1{font-size:25px;margin:0 0 8px;letter-spacing:.04em}p{font-size:13px;line-height:1.6;color:#aebfc8}button{border:0;border-radius:10px;padding:14px;background:#b7ded5;color:#102326;font-weight:850;width:100%;margin-top:8px}#mobile{display:none;position:fixed;inset:auto 0 12px;height:140px;pointer-events:none}#stick{position:absolute;left:18px;bottom:0;width:116px;height:116px;border:1px solid #d9f2ff66;border-radius:50%;background:#d9f2ff18;pointer-events:auto;touch-action:none}#nub{position:absolute;width:48px;height:48px;left:33px;top:33px;border-radius:50%;background:#d9f2ff88}#look{position:absolute;right:0;bottom:0;width:55%;height:170px;pointer-events:auto;touch-action:none}#use{position:absolute;right:20px;bottom:34px;width:62px;height:62px;border-radius:50%;background:#d9f2ff33;border:1px solid #fff8;color:#fff;pointer-events:auto}@media(max-width:700px){#mobile{display:block}#hint{bottom:158px;font-size:9px}#task{bottom:158px;max-width:175px;font-size:10px}#brand{top:9px;left:9px}#status{top:9px;right:9px}#floor{right:9px;top:78px}}
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="0;url=./giris.html">
+<title>Yurt Simülatör: Giriş Holü</title>
+<script>location.replace(new URL("./giris.html", location.href).href);</script>
 </head>
 <body>
-<div id="game"></div><div id="hud">
-<div id="brand" class="panel"><b>YURT SİMÜLATÖR</b>GECE ETÜDÜ · EARLY ACCESS</div>
-<div id="status" class="panel"><span id="clock">16:00</span>1. GÜN · KEŞİF</div><div id="floor" class="panel">GİRİŞ KATI</div><div id="cross"></div>
-<div id="task" class="panel"><b>GÖREV · KEŞİF</b>Yurdu keşfet. Yemekhane sağda, idari odalar solda.</div>
-<div id="hint" class="panel">WASD: hareket · Fare: bakış · E: etkileşim · 1–4: kat seçimi</div></div>
-<div id="mobile"><div id="stick"><div id="nub"></div></div><div id="look"></div><button id="use">E</button></div>
-<div id="start"><div id="card"><h1>YURT SİMÜLATÖR</h1><p>ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen birinci şahıs 3D keşif prototipi.</p><p>WASD ile hareket et, fareyle çevrene bak. Telefonda sol joystick ile yürü, sağ alanı sürükleyerek bak. Kapılara yaklaşınca E tuşuyla etkileş.</p><p><b>Not:</b> Bu sürüm yaklaşık mimari blok modelidir. Gerçek binanın birebir ölçüleri ve oda planları fotoğraflarla doğrulanacaktır.</p><button id="play">YURDA GİR</button></div></div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<script type="module">
-import * as THREE from 'three';
-const root=document.querySelector('#game');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x89999b);scene.fog=new THREE.Fog(0x89999b,42,115);
-const camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.1,220);camera.position.set(0,1.68,10);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xdceeff,0x51483d,1.45));
-const sun=new THREE.DirectionalLight(0xffe6c4,2.1);sun.position.set(-20,35,24);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-40;sun.shadow.camera.right=40;sun.shadow.camera.top=40;sun.shadow.camera.bottom=-40;scene.add(sun);
-const mat={wall:new THREE.MeshStandardMaterial({color:0xd6d0c4,roughness:.92}),floor:new THREE.MeshStandardMaterial({color:0x77776f,roughness:.86}),tile:new THREE.MeshStandardMaterial({color:0xbfc0bb,roughness:.7}),wood:new THREE.MeshStandardMaterial({color:0x80583e,roughness:.7}),door:new THREE.MeshStandardMaterial({color:0x674a38,roughness:.8}),metal:new THREE.MeshStandardMaterial({color:0x58646a,metalness:.65,roughness:.4}),glass:new THREE.MeshPhysicalMaterial({color:0x9fc9d8,transparent:true,opacity:.3,roughness:.15}),white:new THREE.MeshStandardMaterial({color:0xe9e7df,roughness:.9}),dark:new THREE.MeshStandardMaterial({color:0x20292d,roughness:.75}),green:new THREE.MeshStandardMaterial({color:0x526d61,roughness:.8})};
-function cube(p,x,y,z,w,h,d,m,cast=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;p.add(o);return o}
-const levels=[{y:-3.4,n:'BODRUM KATI'},{y:0,n:'GİRİŞ KATI'},{y:3.4,n:'1. KAT'},{y:6.8,n:'2. KAT'}],floors=[],doors=[];
-function makeDoor(g,x,z,rot,label){const pivot=new THREE.Group();pivot.position.set(x,0,z);pivot.rotation.y=rot;g.add(pivot);cube(pivot,0,1.08,0,.98,2.16,.13,mat.door);cube(pivot,.38,1.08,-.09,.06,.08,.06,mat.metal);pivot.userData={label,open:false};doors.push(pivot);return pivot}
-function baseLevel(y,name){const g=new THREE.Group();g.position.y=y;scene.add(g);floors.push(g);cube(g,0,-.14,0,34,.28,25,mat.floor);cube(g,0,3.08,-12.35,34,6.16,.3,mat.wall);cube(g,-16.85,3.08,0,.3,6.16,25,mat.wall);cube(g,16.85,3.08,0,.3,6.16,25,mat.wall);cube(g,0,6.2,0,34,.2,25,mat.white,false);
-cube(g,-8,1.5,-3.5,.2,3,17,mat.wall);cube(g,8,1.5,-3.5,.2,3,17,mat.wall);
-for(let z=-9;z<=8;z+=4.5){cube(g,-16.67,3.5,z,.08,1.5,2.3,mat.glass,false);cube(g,16.67,3.5,z,.08,1.5,2.3,mat.glass,false);cube(g,0,6.02,z,2.1,.08,.42,mat.white,false);const l=new THREE.PointLight(0xffdfb0,18,12,2);l.position.set(0,5.5,z);g.add(l)}
-return g}
-levels.forEach(f=>baseLevel(f.y,f.n));
-function desk(g,x,z){cube(g,x,.78,z,1.6,.13,.75,mat.wood);for(const dx of [-.65,.65])cube(g,x+dx,.38,z,.08,.76,.08,mat.metal);cube(g,x,1.12,z-.18,.9,.58,.06,mat.dark)}
-function bed(g,x,z){cube(g,x,.4,z,2.1,.16,1.02,mat.metal);cube(g,x,.55,z,1.92,.16,.9,mat.white);cube(g,x,.7,z-.32,.7,.16,.4,mat.white);for(const dx of [-.9,.9])for(const dz of [-.38,.38])cube(g,x+dx,.19,z+dz,.07,.38,.07,mat.metal)}
-function wardrobe(g,x,z){cube(g,x,1.12,z,1.1,2.24,.66,mat.wood);cube(g,x,1.12,z+.34,.04,1.9,.03,mat.metal)}
-// Ground floor: entrance lobby, offices left, large cafeteria right.
-{const g=floors[1];cube(g,-1.05,1.12,12.28,1.7,2.24,.15,mat.glass,false);cube(g,1.05,1.12,12.28,1.7,2.24,.15,mat.glass,false);cube(g,0,2.35,12.05,4.3,.2,.3,mat.white);cube(g,0,.62,7.2,3.8,1.15,.95,mat.wood);cube(g,0,1.25,7.2,3.9,.12,1,mat.dark);
-cube(g,-12,1.5,1,.18,3,8,mat.wall);cube(g,-12,1.5,-7,.18,3,8,mat.wall);makeDoor(g,-11.88,4,0,'MÜDÜR ODASI');makeDoor(g,-11.88,-4,0,'PERSONEL ODASI');desk(g,-14,0);desk(g,-14,-8);
-for(let z=-7;z<=5;z+=4){for(let x=10;x<=14;x+=3){cube(g,x,.82,z,2.2,.14,1.1,mat.wood);for(const dx of [-.72,.72])cube(g,x+dx,.4,z+1,.12,.8,.12,mat.metal)}}
-cube(g,14,.7,-10,4.6,1.4,1.2,mat.metal);cube(g,14,1.42,-10,4.7,.12,1.2,mat.white);makeDoor(g,8,8,Math.PI/2,'YEMEKHANE');}
-for(const i of [0,2,3]){const g=floors[i];for(const side of [-1,1])for(let j=0;j<4;j++){const z=-9+j*4.5,x=side*12;makeDoor(g,side*8.12,z,side<0?Math.PI/2:-Math.PI/2,'ODA '+(i===0?'B':i===2?'1':'2')+'-'+(j+1));bed(g,x,z-1);bed(g,x,z+1.1);wardrobe(g,x+side*2,z-1);desk(g,x+side*2,z+2)}cube(g,0,1.45,-11.7,9,2.9,.18,mat.wall)}
-// Basement boiler and archive props.
-{const g=floors[0];cube(g,-11,.8,-7,4,1.6,2.2,mat.metal);cube(g,-11,1.7,-7,3.2,.2,1.7,mat.dark);for(let i=0;i<5;i++){cube(g,10+i*1.2,.95,-7,.95,1.9,.75,mat.wood);cube(g,10+i*1.2,1.9,-7,.95,.08,.8,mat.dark)}}
-// Exterior forecourt, sign and stairs. Stair flights are visual connectors; floor travel also available from floor selector.
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshStandardMaterial({color:0x66736c,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-3.58;scene.add(ground);
-for(let k=0;k<3;k++){const y=levels[k].y;for(const s of [-1,1]){for(let n=0;n<9;n++)cube(scene,s*14.1,y+n*.37,9-n*.42,2.1,.2,.82,mat.tile);cube(scene,s*14.1,y+3.25,5.1,2.4,.18,2.6,mat.floor)}}
-const signCanvas=document.createElement('canvas');signCanvas.width=1024;signCanvas.height=256;const cx=signCanvas.getContext('2d');cx.fillStyle='#263e38';cx.fillRect(0,0,1024,256);cx.fillStyle='#f1eee4';cx.font='bold 52px Arial';cx.textAlign='center';cx.fillText('ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU',512,150);const signTex=new THREE.CanvasTexture(signCanvas);signTex.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(9,.9),new THREE.MeshStandardMaterial({map:signTex}));sign.position.set(0,3.45,12.1);scene.add(sign);
-// Input, pointer lock, mobile joystick and floor selector.
-let yaw=0,pitch=0,locked=false,joy={x:0,y:0},lookPoint=null;const keys={};const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function turn(dx,dy){yaw-=dx*.0022;pitch=clamp(pitch-dy*.0022,-1.25,1.25)}
-renderer.domElement.addEventListener('click',()=>{if(innerWidth>700&&!locked)renderer.domElement.requestPointerLock?.()});document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);document.addEventListener('mousemove',e=>{if(locked)turn(e.movementX,e.movementY)});
-function setLevel(i){camera.position.y=levels[i].y+1.68;document.querySelector('#floor').textContent=levels[i].n}
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact();if(/^Digit[1-4]$/.test(e.code))setLevel(Number(e.code.slice(5))-1)});document.addEventListener('keyup',e=>keys[e.code]=false);
-function interact(){let found=null,dist=2.6;for(const d of doors){const p=new THREE.Vector3();d.getWorldPosition(p);const q=camera.position.distanceTo(p);if(q<dist){found=d;dist=q}}if(found){found.userData.open=!found.userData.open;found.rotation.y+=found.userData.open?Math.PI/2:-Math.PI/2;document.querySelector('#task').innerHTML='<b>ETKİLEŞİM</b>'+found.userData.label+' kapısı '+(found.userData.open?'açıldı.':'kapandı.')}}document.querySelector('#use').addEventListener('click',interact);
-const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.buttons)moveStick(e)});stick.addEventListener('pointerup',()=>{joy={x:0,y:0};nub.style.transform='translate(0,0)'});function moveStick(e){const r=stick.getBoundingClientRect();let x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,m=Math.hypot(x,y),max=43;if(m>max){x=x/m*max;y=y/m*max}joy={x:x/max,y:y/max};nub.style.transform='translate('+x+'px,'+y+'px)'}
-const look=document.querySelector('#look');look.addEventListener('pointerdown',e=>{lookPoint={x:e.clientX,y:e.clientY};look.setPointerCapture(e.pointerId)});look.addEventListener('pointermove',e=>{if(lookPoint){turn(e.clientX-lookPoint.x,e.clientY-lookPoint.y);lookPoint={x:e.clientX,y:e.clientY}}});look.addEventListener('pointerup',()=>lookPoint=null);
-document.querySelector('#play').onclick=()=>{document.querySelector('#start').style.display='none';if(innerWidth>700)renderer.domElement.requestPointerLock?.()};
-const timer=new THREE.Clock();let elapsed=0;function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.04);elapsed+=dt;const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;const dir=new THREE.Vector3(s,0,-f);if(dir.lengthSq()>1)dir.normalize();dir.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);camera.position.addScaledVector(dir,4.2*dt);camera.position.x=clamp(camera.position.x,-16,16);camera.position.z=clamp(camera.position.z,-11.7,11.7);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;const mins=960+Math.floor(elapsed*3);document.querySelector('#clock').textContent=String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');renderer.render(scene,camera)}animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
-</script></body></html>
+<p>Fotoğraf referanslı giriş sahnesine yönlendiriliyorsunuz. <a href="./giris.html">Buraya tıklayın.</a></p>
+</body>
+</html>
