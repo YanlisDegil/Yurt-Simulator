@@ -1,19 +1,23 @@
 # Yurt Simülatör: Gece Etüdü
 
-ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen birinci şahıs 3D keşif prototipi.
+ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen, oyun motoruna dönüştürülmeye uygun bir 3D prototip.
 
-## Fotoğraf referanslı giriş holü
+## Şu anki geliştirme hedefi
 
-Yeni giriş sahnesi: [giris.html kaynak dosyası](./giris.html)
+Bu depo nihai APK veya mağazaya hazır oyun değildir. Amaç; gerçek yurt fotoğraflarını referans alarak tarayıcıda test edilebilen 3D ortamı, hareketi, etkileşimleri ve ileride eklenecek oyun sistemlerini adım adım geliştirmektir. Uygulama/oyun paketi, prototip olgunlaştıktan sonra ayrıca hazırlanacaktır.
 
-GitHub Pages etkinleştirildikten sonra oynanabilir adres:
-https://yanlisdegil.github.io/Yurt-Simulator/giris.html
+## Çalıştırma
 
-Sahne; gönderilen fotoğraflardaki ahşap kaplamalı bekleme holü, koltuklar, duyuru panoları, saat, kaygan zemin uyarısı, ortak lavabo, dolap sırası ve merdivenleri temel alır. Şimdilik yalnızca fotoğrafları bulunan giriş bölümü modellenmiştir. Üst kat odaları, etüt salonu, yemekhane ve bodrum tamamlanmış gibi gösterilmez.
+Prototipin ana giriş dosyası `index.html` dosyasıdır. Three.js 0.160 modülünü jsDelivr üzerinden yükler; yerel dosya olarak açmak yerine GitHub Pages veya yerel bir statik sunucu üzerinden çalıştırılmalıdır.
 
-## GitHub Pages'i ilk kez etkinleştirme
+## Şu anki sahne
 
-Depo sahibi GitHub'da **Settings → Pages → Build and deployment → Source → GitHub Actions** seçimini yapmalıdır. Bu ayar yapıldıktan sonra `main` dalına yapılan yeni commit'ler Actions üzerinden siteyi yayımlar. Şu an Pages sitesi henüz oluşturulmadığından ilk dağıtım, entegrasyonun gerekli yönetim izni olmaması nedeniyle durmuştur.
+İlk aşamada yalnızca gönderilen fotoğraflardaki giriş bölümü modellenmiştir:
+- Ahşap kaplamalı giriş ve bekleme holü
+- Bekleme koltukları, panolar ve duvar saati
+- Kaygan zemin uyarısı ve giriş çevresi
+- Ortak lavabo ve aynalar
+- Dolap sırası, merdiven ve üst sahanlık
 
 ## Kontroller
 
@@ -23,13 +27,18 @@ Depo sahibi GitHub'da **Settings → Pages → Build and deployment → Source �
 - **Merdiven:** Merdiven boyunca ileri yürüyerek üst sahanlığa çıkış
 - **Mobil:** Sol joystick ile hareket, sağ alanı sürükleyerek bakış, E düğmesiyle etkileşim
 
+## Sonraki geliştirme aşamaları
+
+1. Fotoğraflardan ölçü ve yerleşim doğrulaması
+2. Girişten diğer alanlara doğru bina geometrisini genişletme
+3. Çarpışma, kapı/oda etkileşimleri ve gerçek kat geçişleri
+4. GDD'deki zaman çizelgesi, görevler, envanter, enerji ve gürültü sistemleri
+5. NPC davranışları ve oyun döngüsü
+6. Prototip kararlı hâle geldiğinde gerçek uygulama/oyun paketine dönüştürme
+
 ## Kapsam ve doğruluk
 
-Fotoğraflardan oluşturulan geometri yaklaşık ölçülere dayanır; mimari plana veya lazer ölçümüne dayalı birebir dijital ikiz değildir. Yeni kat ve oda fotoğrafları geldikçe ölçüler, kapı konumları ve bağlantılar kalibre edilmelidir. NPC, kovalamaca, görev, envanter ve 30 günlük senaryo sistemleri henüz bu prototipe eklenmemiştir.
-
-## Eski sürüm
-
-`index.html` doğrudan fotoğraf referanslı giriş sahnesine yönlendirir. Sahnenin dosyası `giris.html` içindedir. Önceki genel 3D blok model `legacy.html` adıyla korunmuştur.
+Mevcut geometri fotoğraflardan çıkarılan yaklaşık ölçülere dayanır; mimari plana veya lazer ölçümüne dayalı birebir dijital ikiz değildir. Fotoğrafı olmayan alanlar henüz tamamlanmış gibi modellenmemiştir. Eski genel blok model `legacy.html` dosyasında korunmuştur.
 
 ## Teknoloji
 
