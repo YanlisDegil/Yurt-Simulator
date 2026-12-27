@@ -30,6 +30,12 @@ assert.equal((html.match(/new T\.InstancedMesh\(new T\.BoxGeometry\(2\.16/g) || 
 
 assert.match(html, /function doorRect\(/, "Dynamic door collision is missing");
 assert.match(html, /function blocked\(x,z\)/, "Player collision resolver is missing");
+assert.match(html, /function doorSegment\(g,angle=g\.userData\.angle\)/, "Door leaf segment must follow its actual animated angle");
+assert.match(html, /function doorSweepHitsPlayer\(g,x,z\)/, "Door swing clearance test is missing");
+assert.match(html, /function updateDoorAnimations\(dt\)/, "Door animation controller is missing");
+assert.match(html, /if\(doorSweepHitsPlayer\(g,cam\.position\.x,cam\.position\.z\)\)/, "Door transitions must reject occupied swing space");
+assert.match(html, /updateDoorAnimations\(dt\)/, "Door animation must run from the frame loop");
+assert.doesNotMatch(html, /function doorRect\(g\)/, "Stale static door AABB must be removed");
 assert.match(html, /pointercancel/, "Mobile pointer cancellation must be handled");
 assert.match(html, /lostpointercapture/, "Lost pointer capture must reset controls");
 assert.match(html, /visibilitychange/, "Background-tab input reset is missing");

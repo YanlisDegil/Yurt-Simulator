@@ -103,7 +103,7 @@ function makeDoor(side,label){
   box(g,0,1.12,-DOOR_WIDTH/2,.08,2.24,DOOR_WIDTH,M.wood,true,false);
   box(g,side*.045,1.12,-DOOR_WIDTH/2,.018,1.88,DOOR_WIDTH*.78,M.woodDark,false,false);
   cylinder(g,side*.08,1.05,-.18,.035,.1,M.metal);
-  g.userData={side,label,open:false};
+  g.userData={side,label,open:false,targetOpen:false,angle:0,animating:false};
   g.rotation.y=0;
   return g;
 }
@@ -232,11 +232,59 @@ renderer.domElement.addEventListener('click',()=>{if(innerWidth>720&&!locked)ren
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 document.addEventListener('mousemove',e=>{if(locked)turn(e.movementX,e.movementY)});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')useDoor()});document.addEventListener('keyup',e=>keys[e.code]=false);
-function doorRect(g){
+const DOOR_THICKNESS=.08;
+const DOOR_CLEARANCE=PLAYER_RADIUS+DOOR_THICKNESS/2;
+function doorSegment(g,angle=g.userData.angle){
   const side=g.userData.side;
-  if(!g.userData.open)return {minX:side*2.3-.07,maxX:side*2.3+.07,minZ:DOOR_Z-DOOR_WIDTH/2,maxZ:DOOR_Z+DOOR_WIDTH/2,minY:0,maxY:2.24};
-  const cx=side*(2.3+DOOR_WIDTH/2),cz=DOOR_Z+DOOR_WIDTH/2;
-  return {minX:cx-DOOR_WIDTH/2,maxX:cx+DOOR_WIDTH/2,minZ:cz-.07,maxZ:cz+.07,minY:0,maxY:2.24};
+  const ax=side*2.3,az=DOOR_Z+DOOR_WIDTH/2;
+  return {ax,az,bx:ax+side*Math.sin(angle)*DOOR_WIDTH,bz:az-Math.cos(angle)*DOOR_WIDTH};
+}
+function pointSegmentDistanceSq(px,pz,s){
+  const vx=s.bx-s.ax,vz=s.bz-s.az,lengthSq=vx*vx+vz*vz;
+  const t=lengthSq===0?0:Math.max(0,Math.min(1,((px-s.ax)*vx+(pz-s.az)*vz)/lengthSq));
+  const dx=px-(s.ax+t*vx),dz=pz-(s.az+t*vz);
+  return dx*dx+dz*dz;
+}
+function doorSegmentHitsPlayer(g,x,z,angle=g.userData.angle){
+  return pointSegmentDistanceSq(x,z,doorSegment(g,angle))<DOOR_CLEARANCE*DOOR_CLEARANCE;
+}
+// Test the complete quarter-circle sweep, not just the leaf's start or end AABB.
+function doorSweepHitsPlayer(g,x,z){
+  const samples=20;
+  for(let i=0;i<=samples;i++){
+    const angle=(Math.PI/2)*(i/samples);
+    if(doorSegmentHitsPlayer(g,x,z,angle))return true;
+  }
+  return false;
+}
+function updateDoorAnimations(dt){
+  const step=2.8*dt;
+  for(const g of [diningDoor,washDoor]){
+    if(!g.userData.animating)continue;
+    if(doorSweepHitsPlayer(g,cam.position.x,cam.position.z)){
+      g.userData.animating=false;
+      g.userData.targetOpen=g.userData.open;
+      $('#task').textContent=g.userData.label+' kapısı hareket alanında biri olduğu için durduruldu.';
+      continue;
+    }
+    const target=g.userData.targetOpen?Math.PI/2:0;
+    const delta=target-g.userData.angle;
+    const next=g.userData.angle+Math.sign(delta)*Math.min(Math.abs(delta),step);
+    if(doorSegmentHitsPlayer(g,cam.position.x,cam.position.z,next)){
+      g.userData.animating=false;
+      g.userData.targetOpen=g.userData.open;
+      $('#task').textContent=g.userData.label+' kapısı çarpışmayı önlemek için durduruldu.';
+      continue;
+    }
+    g.userData.angle=next;
+    g.rotation.y=-g.userData.side*next;
+    if(Math.abs(target-next)<1e-5){
+      g.userData.angle=target;
+      g.userData.open=g.userData.targetOpen;
+      g.userData.animating=false;
+      $('#task').textContent=g.userData.label+' kapısı '+(g.userData.open?'açıldı.':'kapatıldı.');
+    }
+  }
 }
 function blocked(x,z){
   if(x< -11.35||x>12.05||z<CORRIDOR_BACK+.18||z>CORRIDOR_FRONT-.18)return true;
@@ -255,22 +303,22 @@ function blocked(x,z){
     if(circleHitsBox(x,z,b))return true;
   }
   for(const door of [diningDoor,washDoor]){
-    const b=doorRect(door);
-    if(b.maxY>feet&&b.minY<feet+PLAYER_HEIGHT&&circleHitsBox(x,z,b))return true;
+    if(doorSegmentHitsPlayer(door,x,z))return true;
   }
   return false;
 }
 function toggleDoor(g){
-  if(!g.userData.open){
-    const target={...doorRect(g)};
-    if(circleHitsBox(cam.position.x,cam.position.z,target)){
-      $('#task').textContent='Kapıyı kapatmak için önce eşikten uzaklaş.';
-      return;
-    }
+  if(g.userData.animating){
+    $('#task').textContent=g.userData.label+' kapısı hareket ediyor; bitmesini bekle.';
+    return;
   }
-  g.userData.open=!g.userData.open;
-  g.rotation.y=g.userData.open?-g.userData.side*Math.PI/2:0;
-  $('#task').textContent=g.userData.label+' kapısı '+(g.userData.open?'açıldı.':'kapatıldı.');
+  if(doorSweepHitsPlayer(g,cam.position.x,cam.position.z)){
+    $('#task').textContent=g.userData.label+' kapısının hareket alanı boş değil. Biraz uzaklaş.';
+    return;
+  }
+  g.userData.targetOpen=!g.userData.open;
+  g.userData.animating=true;
+  $('#task').textContent=g.userData.label+' kapısı '+(g.userData.targetOpen?'açılıyor...':'kapanıyor...');
 }
 function useDoor(){
   const choices=[diningDoor,washDoor].map(g=>({g,d:cam.position.distanceTo(new T.Vector3(g.userData.side*2.3,1,DOOR_Z))})).sort((a,b)=>a.d-b.d);
@@ -306,6 +354,7 @@ function animate(){
     if(!blocked(nx,cam.position.z))cam.position.x=nx;
     if(!blocked(cam.position.x,nz))cam.position.z=nz;
   }
+  updateDoorAnimations(dt);
   cam.position.y=floorHeight(cam.position.x,cam.position.z)+1.65;
   cam.rotation.order='YXZ';cam.rotation.y=yaw;cam.rotation.x=pitch;
   const minutes=960+Math.floor(elapsed*1.1);
