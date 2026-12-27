@@ -143,7 +143,7 @@ function mirrorFallback(){
 }
 // Windows and a modest stair core at the end of the corridor.
 box(world,0,1.9,-13.58,2.2,1.8,.035,M.glass);box(world,0,1.9,-13.54,.06,1.8,.06,M.white);
-for(let i=0;i<9;i++){const z=-10.2-i*.38,y=.12+i*.19;box(world,0,y,z,2.2,.22,.4,M.floor)}
+// Tek merdiven kaynağı aşağıdaki STAIRS_* parametrelerinden üretilir.
 // GitHub Pages publishes the repository root, so the checked-in public directory is part of the URL.
 const loader=new GLTFLoader();
 const assetBase=new URL('./public/models/',document.baseURI).href;

@@ -11,6 +11,18 @@ const html = fs.readFileSync(htmlPath, "utf8");
 assert.match(html, /new URL\('\.\/public\/models\//, "GLB path must point to public/models");
 assert.doesNotMatch(html, /['"]\.\/models\//, "Old broken ./models path must not return");
 assert.match(html, /function floorHeight\(/, "Stair floor-height function is missing");
+
+assert.doesNotMatch(
+  html,
+  /for\s*\(let i\s*=\s*0\s*;\s*i\s*<\s*9\s*;\s*i\+\+\)\s*\{\s*const z\s*=\s*-10\.2/,
+  "Legacy nine-step staircase must not coexist with the parametrized stair"
+);
+assert.match(html, /const STAIRS_START_Z=-5\.2,STAIR_STEP_DEPTH=\.34,STAIR_STEP_HEIGHT=\.18,STAIR_COUNT=18;/,
+  "The parametrized staircase must remain the sole stair definition"
+);
+assert.equal((html.match(/new T\.InstancedMesh\(new T\.BoxGeometry\(2\.16/g) || []).length, 2,
+  "The single stair assembly must contain exactly one tread mesh and one riser mesh");
+
 assert.match(html, /function doorRect\(/, "Dynamic door collision is missing");
 assert.match(html, /function blocked\(x,z\)/, "Player collision resolver is missing");
 assert.match(html, /pointercancel/, "Mobile pointer cancellation must be handled");
