@@ -1,47 +1,55 @@
-# Yurt Simülatör: Gece Etüdü
+# Yurt Simülatör
 
-ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen, oyun motoruna dönüştürülmeye uygun bir 3D prototip.
+ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen, tarayıcıda çalışan birinci şahıs 3D keşif prototipi.
 
-> **Teknik denetim raporu:** [Kaynak kodu incelemesini aç](./denetim/) · [GitHub Pages üzerinde görüntüle](https://yanlisdegil.github.io/Yurt-Simulator/denetim/)
+> **Teknik denetim:** [Denetim raporunu aç](./denetim/) · [Canlı simülatörü aç](https://yanlisdegil.github.io/Yurt-Simulator/)
 
-## Şu anki geliştirme hedefi
+## Mevcut prototip kapsamı
 
-Bu depo nihai APK veya mağazaya hazır oyun değildir. Amaç; gerçek yurt fotoğraflarını referans alarak tarayıcıda test edilebilen 3D ortamı, hareketi, etkileşimleri ve ileride eklenecek oyun sistemlerini adım adım geliştirmektir. Uygulama/oyun paketi, prototip olgunlaştıktan sonra ayrıca hazırlanacaktır.
+Ana sahne şu anda giriş katının dar ve uzun koridorunu temel alır:
+- Koridorun sağında yemekhane, solunda tuvalet/lavabo bölümü bulunur.
+- Kapı açıklıkları kapı kanadı ölçüsüyle eşleştirilmiştir. Kapılar **E** ile açılıp kapatılır.
+- Duvarlar, kapalı kapılar ve temel mobilyalar oyuncu çarpışma sistemine dahildir.
+- Koridor sonundaki merdiven basamakları yürüyerek çıkılabilir; üstte küçük bir sahanlık prototipi vardır.
+- Lavabo ve ayna modelleri `public/models/` altındaki GLB dosyalarından yüklenir. Dosya yüklenemezse basit yedek geometri gösterilir.
+
+Bu sürüm henüz pansiyonun tamamı veya doğrulanmış bir dijital ikizi değildir. Oda katları, gerçek ölçüler, NPC'ler, görev döngüsü, envanter ve ses sistemleri tamamlanmış özellikler olarak sunulmaz.
 
 ## Çalıştırma
 
-Prototipin ana giriş dosyası `index.html` dosyasıdır. Three.js 0.160 modülünü jsDelivr üzerinden yükler; yerel dosya olarak açmak yerine GitHub Pages veya yerel bir statik sunucu üzerinden çalıştırılmalıdır.
+`index.html` GitHub Pages üzerinde yayımlanır ve Three.js 0.160 modülünü jsDelivr üzerinden yükler. Projeyi `file://` adresinden açmayın; GitHub Pages veya yerel bir statik sunucu kullanın.
 
-## Şu anki sahne
-
-İlk aşamada yalnızca gönderilen fotoğraflardaki giriş bölümü modellenmiştir:
-- Ahşap kaplamalı giriş ve bekleme holü
-- Bekleme koltukları, panolar ve duvar saati
-- Kaygan zemin uyarısı ve giriş çevresi
-- Ortak lavabo ve aynalar
-- Dolap sırası, merdiven ve üst sahanlık
+GLB dosyaları depo kökündeki `public/models/` dizinindedir. Dağıtım iş akışı depo kökünü yayımladığı için istemci tarafındaki doğru adres `./public/models/<dosya>.glb` biçimindedir.
 
 ## Kontroller
 
-- **W / A / S / D:** Hareket
-- **Fare:** Etrafına bakış
-- **E:** Yakındaki lavabo kapısıyla etkileşim
-- **Merdiven:** Merdiven boyunca ileri yürüyerek üst sahanlığa çıkış
-- **Mobil:** Sol joystick ile hareket, sağ alanı sürükleyerek bakış, E düğmesiyle etkileşim
+| Eylem | Bilgisayar | Telefon |
+|---|---|---|
+| Yürüme | W / A / S / D | Sol joystick |
+| Etrafa bakış | Fare | Sağ alanı sürükle |
+| Kapı aç/kapat | E | E düğmesi |
+| Merdiven | Basamaklara doğru yürü | Joystick ile basamaklara ilerle |
 
-## Sonraki geliştirme aşamaları
+Mobil dokunma iptali, pencere odağının kaybolması ve sekmenin arka plana alınması durumlarında girişler sıfırlanır.
 
-1. Fotoğraflardan ölçü ve yerleşim doğrulaması
-2. Girişten diğer alanlara doğru bina geometrisini genişletme
-3. Çarpışma, kapı/oda etkileşimleri ve gerçek kat geçişleri
-4. GDD'deki zaman çizelgesi, görevler, envanter, enerji ve gürültü sistemleri
-5. NPC davranışları ve oyun döngüsü
-6. Prototip kararlı hâle geldiğinde gerçek uygulama/oyun paketine dönüştürme
+## Kalite ve test
 
-## Kapsam ve doğruluk
+Her push öncesinde GitHub Actions:
+1. Satır içi JavaScript modüllerinin sözdizimini kontrol eder.
+2. Kritik hareket/çarpışma ve mobil giriş korumalarının dosyada bulunduğunu doğrular.
+3. GLB dosyalarının ve beklenen model yollarının depoda bulunduğunu kontrol eder.
+4. Kontroller geçerse GitHub Pages dağıtımını başlatır.
 
-Mevcut geometri fotoğraflardan çıkarılan yaklaşık ölçülere dayanır; mimari plana veya lazer ölçümüne dayalı birebir dijital ikiz değildir. Fotoğrafı olmayan alanlar henüz tamamlanmış gibi modellenmemiştir. Eski genel blok model `legacy.html` dosyasında korunmuştur.
+Bu statik kontroller gerçek Android/iOS cihaz testinin veya tarayıcı içi FPS ölçümünün yerini tutmaz.
 
-## Teknoloji
+## Bilinen sınırlar ve sonraki işler
 
-Three.js 0.160, WebGL, HTML, CSS ve JavaScript.
+- Koridor, oda ve merdiven ölçüleri fotoğraf veya mimari planla doğrulanmalıdır.
+- Üst kat sahanlığı yalnızca geçiş prototipidir; üst kattaki oda planı henüz yapılmamıştır.
+- Grafiklerin bir bölümü hâlâ temel geometrilerden oluşur; PBR yüzeyler ve daha ayrıntılı çevre modellemesi sonraki aşamadır.
+- Fizik sistemi bu prototip için dairesel oyuncu sınırı ve kutu tabanlı engeller kullanır; tam rijit-cisim fiziği değildir.
+- `legacy.html` eski dört katlı blok modelin arşivlenmiş sürümüdür; ana sahneyle tek bir dünya olarak birleştirilmiş değildir.
+
+## Teknoloji ve varlık lisansı
+
+Three.js 0.160, WebGL, HTML, CSS ve JavaScript kullanılır. `public/models/ASSET-LICENSE.txt` dosyasındaki kaynak/lisans notları korunmalıdır.

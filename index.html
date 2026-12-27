@@ -13,7 +13,23 @@
 <div id="mobile"><div id="stick"><div id="nub"></div></div><div id="look"></div><button id="use">E</button></div>
 <div id="start"><div id="card"><h1>YURT SİMÜLATÖR</h1><p><b>Giriş koridoru — yeniden düzenlenmiş prototip</b></p><p>Geniş hol kaldırıldı. Giriş artık uzun ve dar bir koridor; yemekhane sağda, tuvalet/lavabo bölümü solda. Kapı açıklıkları duvar geometrisinin içinde bırakıldı.</p><p>Bilgisayar: WASD + fare + E. Telefon: joystick + sağ alanı sürükleme.</p><button id="enter">YURDA GİR</button></div></div>
 <script>
-(function(){const b=document.getElementById('enter');b.addEventListener('click',()=>{document.getElementById('start').style.display='none';setTimeout(()=>{if(!window.__yurtReady){let e=document.getElementById('boot-error');if(!e){e=document.createElement('div');e.id='boot-error';e.style.cssText='position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,90vw);padding:20px;background:#171b1c;color:white;border:1px solid #c99;border-radius:12px;font:14px system-ui;text-align:center';e.innerHTML='<b>3D simülasyon başlatılamadı</b><p id="boot-detail">Three.js veya WebGL başlatılamadı.</p><button onclick="location.reload()">YENİDEN DENE</button>';document.body.appendChild(e)}}},4000)})})();
+(function(){
+  window.__yurtShowBootError=function(message){
+    let e=document.getElementById('boot-error');
+    if(!e){
+      e=document.createElement('div');e.id='boot-error';
+      e.style.cssText='position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,90vw);padding:20px;background:#171b1c;color:white;border:1px solid #c99;border-radius:12px;font:14px system-ui;text-align:center';
+      e.innerHTML='<b>3D simülasyon başlatılamadı</b><p id="boot-detail"></p><button onclick="location.reload()">YENİDEN DENE</button>';
+      document.body.appendChild(e);
+    }
+    e.querySelector('#boot-detail').textContent=String(message||'WebGL veya Three.js yüklenemedi.');
+  };
+  window.addEventListener('error',e=>{if(e.message)window.__yurtShowBootError(e.message)});
+  window.addEventListener('unhandledrejection',e=>window.__yurtShowBootError(e.reason?.message||e.reason));
+  document.getElementById('enter').addEventListener('click',()=>{
+    document.getElementById('start').style.display='none';
+  });
+})();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -22,34 +38,47 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 const $=s=>document.querySelector(s),scene=new T.Scene();
 scene.background=new T.Color(0x9ca8a6);scene.fog=new T.Fog(0x9ca8a6,30,62);
 const cam=new T.PerspectiveCamera(72,innerWidth/innerHeight,.1,100);cam.position.set(0,1.65,7.2);
-const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;$('#app').append(renderer.domElement);
+const isMobile=matchMedia('(max-width:720px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const renderer=new T.WebGLRenderer({antialias:!isMobile,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;$('#app').append(renderer.domElement);
 scene.add(new T.HemisphereLight(0xfff4e4,0x52606a,1.25));
-const sun=new T.DirectionalLight(0xffedcf,2.1);sun.position.set(-5,11,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;scene.add(sun);
+const sun=new T.DirectionalLight(0xffedcf,2.1);sun.position.set(-5,11,7);sun.castShadow=!isMobile;sun.shadow.mapSize.set(isMobile?512:1024,isMobile?512:1024);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;scene.add(sun);
 const mat=(color,roughness=.72,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
 const M={wall:mat(0xe5dfd2),wall2:mat(0xd4c8b5),wood:mat(0x986b46),woodDark:mat(0x573a2b),floor:mat(0xb9b4a9,.42),tile:mat(0xd8d6cf,.32),trim:mat(0x75513b),metal:mat(0x59666a,.3,.65),fabric:mat(0x526d70),fabric2:mat(0x806c5d),white:mat(0xf0eee7),glass:new T.MeshPhysicalMaterial({color:0xb9d5df,transparent:true,opacity:.35,roughness:.12}),green:mat(0x4b7550),black:mat(0x252a29)};
 const world=new T.Group();scene.add(world);
-function box(p,x,y,z,w,h,d,m,cast=true){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;p.add(o);return o}
+const colliders=[];
+function box(p,x,y,z,w,h,d,m,cast=true,solid=true){
+  const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;p.add(o);
+  if(solid){
+    p.updateWorldMatrix(true,false);
+    const v=p.localToWorld(new T.Vector3(x,y,z));
+    colliders.push({minX:v.x-w/2,maxX:v.x+w/2,minY:v.y-h/2,maxY:v.y+h/2,minZ:v.z-d/2,maxZ:v.z+d/2});
+  }
+  return o;
+}
 function cylinder(p,x,y,z,r,h,m){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,20),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o}
 function pointLight(x,y,z,intensity=13,color=0xffe5c3,dist=8){const l=new T.PointLight(color,intensity,dist,2);l.position.set(x,y,z);l.castShadow=true;scene.add(l)}
-// Corridor: 4.6 m wide, long axis from the entrance (+Z) towards the stair end (-Z).
-box(world,0,-.15,-2.5,4.8,.3,22.5,M.floor);
-for(let x=-2.1;x<=2.1;x+=.7)for(let z=-13;z<=8;z+=.7)box(world,x,.008,z,.008,.012,.008,mat(0xaaa69e),false);
-box(world,0,3.25,-2.5,4.8,.22,22.5,M.wall);
-// Side walls are deliberately split around the two 2.2 m door openings.
+// Corridor: long, narrow entry axis. Door openings match the physical leaves.
+const DOOR_Z=-1.35,DOOR_WIDTH=1.35,CORRIDOR_BACK=-13.75,CORRIDOR_FRONT=8.75;
+box(world,0,-.15,-2.5,4.8,.3,22.5,M.floor,true,false);
+box(world,0,3.25,-2.5,4.8,.22,22.5,M.wall,true,false);
+for(let z=-12;z<=8;z+=2)box(world,0,.006,z,4.5,.012,.018,M.trim,false,false);
 for(const side of [-1,1]){
- const x=side*2.4;
- box(world,x,1.55,-7.75,.2,3.1,10.5,M.wall);
- box(world,x,1.55,4.2,.2,3.1,7.6,M.wall);
- box(world,x,2.7,-1.35,.2,.8,2.2,M.wall);
- box(world,x,.13,-7.75,.12,.26,10.5,M.trim);box(world,x,.13,4.2,.12,.26,7.6,M.trim);
- // Door jambs and lintels make the openings read as actual wall cut-outs.
- for(const z of [-2.45,-.25])box(world,x,1.15,z,.28,2.3,.22,M.trim);
- box(world,x,2.34,-1.35,.28,.18,2.4,M.woodDark);
+  const x=side*2.4,doorMin=DOOR_Z-DOOR_WIDTH/2,doorMax=DOOR_Z+DOOR_WIDTH/2;
+  const backLen=doorMin-CORRIDOR_BACK,frontLen=CORRIDOR_FRONT-doorMax;
+  box(world,x,1.55,(CORRIDOR_BACK+doorMin)/2,.2,3.1,backLen,M.wall,true,true);
+  box(world,x,1.55,(doorMax+CORRIDOR_FRONT)/2,.2,3.1,frontLen,M.wall,true,true);
+  box(world,x,2.55,DOOR_Z,.2,1.1,DOOR_WIDTH,M.wall,true,true);
+  box(world,x,.13,(CORRIDOR_BACK+doorMin)/2,.12,.26,backLen,M.trim,true,true);
+  box(world,x,.13,(doorMax+CORRIDOR_FRONT)/2,.12,.26,frontLen,M.trim,true,true);
+  for(const z of [doorMin,doorMax])box(world,x,1.15,z,.24,2.3,.12,M.trim,true,true);
 }
 // Entrance and far-end walls, with a real opening at the entrance.
 box(world,-1.8,1.55,8.75,1.2,3.1,.2,M.wall);box(world,1.8,1.55,8.75,1.2,3.1,.2,M.wall);box(world,0,2.72,8.75,2.4,.76,.2,M.wall);
-box(world,0,1.55,-13.75,4.8,3.1,.2,M.wall);
+// Upper landing doorway is left clear; side returns and header finish the far wall.
+box(world,-1.72,1.55,-13.75,1.35,3.1,.2,M.wall,true,true);
+box(world,1.72,1.55,-13.75,1.35,3.1,.2,M.wall,true,true);
+box(world,0,2.65,-13.75,2.1,1.0,.2,M.wall,true,true);
 // Entry door frame + glazed door leaves.
 for(const x of [-1.12,1.12])box(world,x,1.18,8.62,.12,2.36,.16,M.woodDark);
 box(world,0,2.42,8.62,2.35,.14,.16,M.woodDark);
@@ -67,8 +96,18 @@ box(world,-11.6,1.55,-1.3,.2,3.1,10.2,M.wall);
 box(world,-7.0,1.55,-6.4,9.2,3.1,.2,M.wall);
 box(world,-7.0,1.55,3.8,9.2,3.1,.2,M.wall);
 // Door panels hinged open against the corridor walls; E toggles each one.
-function makeDoor(side){const g=new T.Group();g.position.set(side*2.28,0,-1.35);world.add(g);const leaf=box(g,0,1.12,side*.53,.09,2.24,1.04,M.wood);box(g,side*.048,1.12,side*.53,.018,1.9,.82,M.woodDark,false);cylinder(g,side*.08,1.05,side*.2,.035,.1,M.metal);g.userData.side=side;g.userData.open=true;g.rotation.y=side*Math.PI/2;return g}
-const diningDoor=makeDoor(1),washDoor=makeDoor(-1);
+function makeDoor(side,label){
+  const g=new T.Group();
+  g.position.set(side*2.3,0,DOOR_Z+DOOR_WIDTH/2);
+  world.add(g);
+  box(g,0,1.12,-DOOR_WIDTH/2,.08,2.24,DOOR_WIDTH,M.wood,true,false);
+  box(g,side*.045,1.12,-DOOR_WIDTH/2,.018,1.88,DOOR_WIDTH*.78,M.woodDark,false,false);
+  cylinder(g,side*.08,1.05,-.18,.035,.1,M.metal);
+  g.userData={side,label,open:false};
+  g.rotation.y=0;
+  return g;
+}
+const diningDoor=makeDoor(1,'Yemekhane'),washDoor=makeDoor(-1,'Tuvalet / lavabo');
 function sign(p,x,y,z,w,h,title,subtitle,rot=0){const c=document.createElement('canvas');c.width=512;c.height=180;const q=c.getContext('2d');q.fillStyle='#30443b';q.fillRect(0,0,512,180);q.strokeStyle='#d4bd93';q.lineWidth=8;q.strokeRect(8,8,496,164);q.fillStyle='#f7f0df';q.textAlign='center';q.font='bold 44px Arial';q.fillText(title,256,78);q.font='24px Arial';q.fillText(subtitle,256,128);const t=new T.CanvasTexture(c);const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.75}));o.position.set(x,y,z);o.rotation.y=rot;p.add(o)}
 sign(world,2.285,2.55,-1.35,1.8,.55,'YEMEKHANE','REFEKTÖR',Math.PI/2);
 sign(world,-2.285,2.55,-1.35,1.8,.55,'TUVALET','LAVABO',-Math.PI/2);
@@ -85,34 +124,164 @@ table(2.0,-3.7);for(const z of [-4.5,-2.9]){diningChair(.6,z);diningChair(3.4,z)
 function sofa(p,x,z,rot=0){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=rot;p.add(g);box(g,0,.42,0,2.05,.55,.82,M.fabric);box(g,0,.9,-.34,2.05,.82,.2,M.fabric2);for(const dx of [-.92,.92])box(g,dx,.75,0,.2,.7,.86,M.fabric2);for(const dx of [-.48,.48])box(g,dx,.75,.08,.82,.54,.16,M.fabric);for(const dx of [-.82,.82])for(const dz of [-.27,.27])box(g,dx,.17,dz,.09,.34,.09,M.woodDark)}
 sofa(dining,3.7,.9,0);sofa(dining,3.7,-1.2,0);
 box(dining,3.7,.24,-.1,1.1,.08,.65,M.wood);
-// Bathroom: three basins, mirrors and stalls visible from the left doorway.
+// Bathroom: models are loaded from the deployed /public/models/ folder.
 const bath=new T.Group();bath.position.set(-7,0,-1.3);world.add(bath);
-for(let i=0;i<3;i++){const z=-3.2+i*1.75;box(bath,3.7,.78,z,.95,.12,.62,M.white);const bowl=new T.Mesh(new T.SphereGeometry(1,24,16),M.white);bowl.scale.set(.42,.16,.28);bowl.position.set(3.7,.72,z);bath.add(bowl);box(bath,3.7,.4,z,.2,.58,.2,M.white);box(bath,3.7,1.75,z-.36,.92,1.08,.045,M.metal);cylinder(bath,3.7,.98,z-.15,.035,.22,M.metal)}
 for(let i=0;i<3;i++){const z=-3.0+i*2.8;box(bath,-3.8,1.25,z,.12,2.5,2.5,M.wall2);box(bath,-3.8,2.5,z,.12,.16,2.5,M.woodDark)}
+function sinkFallback(){
+  for(let i=0;i<3;i++){
+    const z=-3.2+i*1.75;
+    box(bath,3.7,.78,z,.95,.12,.62,M.white,true,true);
+    const bowl=new T.Mesh(new T.SphereGeometry(1,24,16),M.white);bowl.scale.set(.42,.16,.28);bowl.position.set(3.7,.72,z);bath.add(bowl);
+    box(bath,3.7,.4,z,.2,.58,.2,M.white,true,true);
+  }
+}
+function mirrorFallback(){
+  for(let i=0;i<3;i++){
+    const z=-3.2+i*1.75;
+    box(bath,3.7,1.75,z-.36,.92,1.08,.045,M.metal,true,false);
+  }
+}
 // Windows and a modest stair core at the end of the corridor.
 box(world,0,1.9,-13.58,2.2,1.8,.035,M.glass);box(world,0,1.9,-13.54,.06,1.8,.06,M.white);
 for(let i=0;i<9;i++){const z=-10.2-i*.38,y=.12+i*.19;box(world,0,y,z,2.2,.22,.4,M.floor)}
-// GLB loader: real assets are optional enhancements; handcrafted geometry remains visible if a model fails.
-const loader=new GLTFLoader();function addModel(file,parent,pos,scale=1,rot=0){loader.load('./models/'+file+'.glb',g=>{const m=g.scene;m.position.set(...pos);m.scale.setScalar(scale);m.rotation.y=rot;m.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});parent.add(m)},undefined,e=>console.warn('Model load failed:',file,e))}
-addModel('Door_1',world,[2.34,0,-1.35],.01,Math.PI/2);addModel('Door_1',world,[-2.34,0,-1.35],.01,-Math.PI/2);
-addModel('Bathroom_Sink',bath,[3.7,.1,-3.2],.01);addModel('Bathroom_Mirror1',bath,[3.9,1.2,-3.2],.01);
-const obstacles=[{x:7.5,z:-1.3,w:10,d:10.2},{x:-7,z:-1.3,w:9.2,d:10.2}];
+// GitHub Pages publishes the repository root, so the checked-in public directory is part of the URL.
+const loader=new GLTFLoader();
+const assetBase=new URL('./public/models/',document.baseURI).href;
+function addModel(file,parent,pos,scale=1,rot=0,fallback=null){
+  return new Promise(resolve=>{
+    loader.load(assetBase+file,g=>{
+      const model=g.scene;model.position.set(...pos);model.scale.setScalar(scale);model.rotation.y=rot;
+      model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+      parent.add(model);resolve(true);
+    },undefined,error=>{
+      console.warn('Model load failed:',file,error);
+      if(fallback)fallback();resolve(false);
+    });
+  });
+}
+const assetLoads=[
+  addModel('Bathroom_Sink.glb',bath,[3.7,.1,-3.2],.01,0,sinkFallback),
+  addModel('Bathroom_Mirror1.glb',bath,[3.9,1.2,-3.2],.01,0,mirrorFallback)
+];
+// GLB props have conservative manual collision volumes because their source meshes are loaded asynchronously.
+colliders.push({minX:-3.9,maxX:-2.8,minY:0,maxY:1.2,minZ:-5.1,maxZ:-3.8});
+
+const STAIRS_START_Z=-5.2,STAIR_STEP_DEPTH=.34,STAIR_STEP_HEIGHT=.18,STAIR_COUNT=18;
+const STAIRS_END_Z=STAIRS_START_Z-STAIR_STEP_DEPTH*STAIR_COUNT,STAIRS_HALF_WIDTH=1.08,UPPER_LANDING_END_Z=-13.55;
+const stairTreads=new T.InstancedMesh(new T.BoxGeometry(2.16,.12,STAIR_STEP_DEPTH),M.floor,STAIR_COUNT);
+const stairRisers=new T.InstancedMesh(new T.BoxGeometry(2.16,STAIR_STEP_HEIGHT,.045),M.woodDark,STAIR_COUNT);
+const stairMatrix=new T.Matrix4(),stairPosition=new T.Vector3(),stairScale=new T.Vector3(1,1,1),stairQuaternion=new T.Quaternion();
+for(let i=0;i<STAIR_COUNT;i++){
+  const zMid=STAIRS_START_Z-(i+.5)*STAIR_STEP_DEPTH,top=(i+1)*STAIR_STEP_HEIGHT;
+  stairPosition.set(0,top-.06,zMid);stairMatrix.compose(stairPosition,stairQuaternion,stairScale);stairTreads.setMatrixAt(i,stairMatrix);
+  stairPosition.set(0,(i+.5)*STAIR_STEP_HEIGHT,STAIRS_START_Z-(i+1)*STAIR_STEP_DEPTH);stairMatrix.compose(stairPosition,stairQuaternion,stairScale);stairRisers.setMatrixAt(i,stairMatrix);
+}
+stairTreads.instanceMatrix.needsUpdate=true;stairRisers.instanceMatrix.needsUpdate=true;
+world.add(stairTreads,stairRisers);
+box(world,0,3.08,(STAIRS_END_Z+UPPER_LANDING_END_Z)/2,2.3,.24,Math.abs(UPPER_LANDING_END_Z-STAIRS_END_Z),M.floor,true,false);
+for(const side of [-1,1]){
+  // Guard rails visually mark the stairwell; collision volumes keep the player on the flight.
+  const rail=box(world,side*1.13,2.35,(STAIRS_START_Z+STAIRS_END_Z)/2,.09,.12,STAIR_STEP_DEPTH*STAIR_COUNT,M.woodDark,false,false);
+  rail.rotation.x=Math.atan2(STAIR_STEP_HEIGHT*STAIR_COUNT,STAIR_STEP_DEPTH*STAIR_COUNT);
+  colliders.push({minX:side>0?1.07:-1.16,maxX:side>0?1.16:-1.07,minY:0,maxY:3.8,minZ:STAIRS_END_Z,maxZ:STAIRS_START_Z});
+}
+function floorHeight(x,z){
+  if(Math.abs(x)<=STAIRS_HALF_WIDTH){
+    if(z<STAIRS_START_Z&&z>STAIRS_END_Z){
+      const step=Math.min(STAIR_COUNT-1,Math.floor((STAIRS_START_Z-z)/STAIR_STEP_DEPTH));
+      return (step+1)*STAIR_STEP_HEIGHT;
+    }
+    if(z<=STAIRS_END_Z&&z>=UPPER_LANDING_END_Z)return STAIR_COUNT*STAIR_STEP_HEIGHT;
+  }
+  return 0;
+}
+const PLAYER_RADIUS=.28,PLAYER_HEIGHT=1.72;
+function circleHitsBox(x,z,b){
+  const qx=Math.max(b.minX,Math.min(x,b.maxX)),qz=Math.max(b.minZ,Math.min(z,b.maxZ));
+  return (x-qx)*(x-qx)+(z-qz)*(z-qz)<PLAYER_RADIUS*PLAYER_RADIUS;
+}
 let yaw=0,pitch=0,locked=false,joy={x:0,y:0},look=null;const keys={};
 function turn(dx,dy){yaw-=dx*.0022;pitch=Math.max(-1.15,Math.min(1.15,pitch-dy*.0022))}
 renderer.domElement.addEventListener('click',()=>{if(innerWidth>720&&!locked)renderer.domElement.requestPointerLock?.()});
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
 document.addEventListener('mousemove',e=>{if(locked)turn(e.movementX,e.movementY)});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')useDoor()});document.addEventListener('keyup',e=>keys[e.code]=false);
-function toggleDoor(g){g.userData.open=!g.userData.open;g.rotation.y=g.userData.open?g.userData.side*Math.PI/2:0;$('#task').textContent=(g===diningDoor?'Yemekhane':'Tuvalet/lavabo')+' kapısı '+(g.userData.open?'açıldı.':'kapatıldı.')}
-function useDoor(){const a=cam.position.distanceTo(new T.Vector3(2.3,1,-1.35)),b=cam.position.distanceTo(new T.Vector3(-2.3,1,-1.35));if(a<3)toggleDoor(diningDoor);else if(b<3)toggleDoor(washDoor);else $('#task').textContent='Kapı kullanmak için sağdaki veya soldaki kapıya yaklaş.'}
-function blocked(x,z){const inRightNow=cam.position.x>2.55,inLeftNow=cam.position.x< -2.55;const inDoorway=z> -2.5&&z<-.2;if(x>2.12){if(x>12.05||z< -6.2||z>3.65)return true;if(!inRightNow&&!inDoorway)return true}if(x< -2.12){if(x< -11.15||z< -6.2||z>3.65)return true;if(!inLeftNow&&!inDoorway)return true}if(x>=-2.12&&x<=2.12)return false;return false}
-const stick=$('#stick'),nub=$('#nub');stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.buttons)moveStick(e)});stick.addEventListener('pointerup',()=>{joy={x:0,y:0};nub.style.transform='translate(0,0)'});
-function moveStick(e){const r=stick.getBoundingClientRect();let x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,m=Math.hypot(x,y),lim=42;if(m>lim){x=x/m*lim;y=y/m*lim}joy={x:x/lim,y:y/lim};nub.style.transform='translate('+x+'px,'+y+'px)'}
-const lookEl=$('#look');lookEl.addEventListener('pointerdown',e=>{look={x:e.clientX,y:e.clientY};lookEl.setPointerCapture(e.pointerId)});lookEl.addEventListener('pointermove',e=>{if(look){turn(e.clientX-look.x,e.clientY-look.y);look={x:e.clientX,y:e.clientY}}});lookEl.addEventListener('pointerup',()=>look=null);$('#use').onclick=useDoor;
-$('#enter').addEventListener('click',()=>{if(innerWidth>720)renderer.domElement.requestPointerLock?.()});
-const clock=new T.Clock();let elapsed=0;function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;const v=new T.Vector3(s,0,-f);if(v.lengthSq()>1)v.normalize();v.applyAxisAngle(new T.Vector3(0,1,0),yaw);const speed=3.25,nx=cam.position.x+v.x*speed*dt,nz=cam.position.z+v.z*speed*dt;if(!blocked(nx,cam.position.z))cam.position.x=nx;if(!blocked(cam.position.x,nz))cam.position.z=nz;cam.position.y=1.65;cam.rotation.order='YXZ';cam.rotation.y=yaw;cam.rotation.x=pitch;
-const minutes=960+Math.floor(elapsed*1.1);$('#clock strong').textContent=String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');$('#area').textContent=cam.position.x>2.6?'YEMEKHANE':cam.position.x< -2.6?'TUVALET / LAVABO':'GİRİŞ KORİDORU';renderer.render(scene,cam);window.__yurtReady=true}
-try{animate()}catch(e){console.error(e);const d=document.querySelector('#boot-detail');if(d)d.textContent=e.message}
-addEventListener('error',e=>{const d=document.querySelector('#boot-detail');if(d)d.textContent=e.message||'Bilinmeyen JavaScript hatası'});addEventListener('unhandledrejection',e=>{const d=document.querySelector('#boot-detail');if(d)d.textContent=String(e.reason)});
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+function doorRect(g){
+  const side=g.userData.side;
+  if(!g.userData.open)return {minX:side*2.3-.07,maxX:side*2.3+.07,minZ:DOOR_Z-DOOR_WIDTH/2,maxZ:DOOR_Z+DOOR_WIDTH/2,minY:0,maxY:2.24};
+  const cx=side*(2.3+DOOR_WIDTH/2),cz=DOOR_Z+DOOR_WIDTH/2;
+  return {minX:cx-DOOR_WIDTH/2,maxX:cx+DOOR_WIDTH/2,minZ:cz-.07,maxZ:cz+.07,minY:0,maxY:2.24};
+}
+function blocked(x,z){
+  if(x< -11.35||x>12.05||z<CORRIDOR_BACK+.18||z>CORRIDOR_FRONT-.18)return true;
+  const feet=floorHeight(x,z);
+  for(const b of colliders){
+    if(b.maxY<feet+.18||b.minY>feet+PLAYER_HEIGHT)continue;
+    if(circleHitsBox(x,z,b))return true;
+  }
+  for(const door of [diningDoor,washDoor]){
+    const b=doorRect(door);
+    if(b.maxY>feet&&b.minY<feet+PLAYER_HEIGHT&&circleHitsBox(x,z,b))return true;
+  }
+  return false;
+}
+function toggleDoor(g){
+  if(!g.userData.open){
+    const target={...doorRect(g)};
+    if(circleHitsBox(cam.position.x,cam.position.z,target)){
+      $('#task').textContent='Kapıyı kapatmak için önce eşikten uzaklaş.';
+      return;
+    }
+  }
+  g.userData.open=!g.userData.open;
+  g.rotation.y=g.userData.open?-g.userData.side*Math.PI/2:0;
+  $('#task').textContent=g.userData.label+' kapısı '+(g.userData.open?'açıldı.':'kapatıldı.');
+}
+function useDoor(){
+  const choices=[diningDoor,washDoor].map(g=>({g,d:cam.position.distanceTo(new T.Vector3(g.userData.side*2.3,1,DOOR_Z))})).sort((a,b)=>a.d-b.d);
+  if(choices[0].d<2.85)toggleDoor(choices[0].g);
+  else $('#task').textContent='Kapı kullanmak için sağdaki veya soldaki kapıya yaklaş.';
+}
+const stick=$('#stick'),nub=$('#nub');let stickPointer=null,lookPointer=null;
+function resetInputs(){joy={x:0,y:0};look=null;stickPointer=null;lookPointer=null;nub.style.transform='translate(0,0)';for(const k in keys)keys[k]=false}
+function moveStick(e){
+  const r=stick.getBoundingClientRect();let x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,m=Math.hypot(x,y),lim=42;
+  if(m>lim){x=x/m*lim;y=y/m*lim}
+  joy={x:x/lim,y:y/lim};nub.style.transform='translate('+x+'px,'+y+'px)';
+}
+stick.addEventListener('pointerdown',e=>{stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer)moveStick(e)});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(type,e=>{if(e.pointerId===stickPointer){stickPointer=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}});
+const lookEl=$('#look');
+lookEl.addEventListener('pointerdown',e=>{lookPointer=e.pointerId;look={x:e.clientX,y:e.clientY};lookEl.setPointerCapture(e.pointerId)});
+lookEl.addEventListener('pointermove',e=>{if(e.pointerId===lookPointer&&look){turn(e.clientX-look.x,e.clientY-look.y);look={x:e.clientX,y:e.clientY}}});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])lookEl.addEventListener(type,e=>{if(e.pointerId===lookPointer){lookPointer=null;look=null}});
+window.addEventListener('blur',resetInputs);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs()});
+$('#use').onclick=useDoor;
+$('#enter').addEventListener('click',()=>{if(!isMobile)renderer.domElement.requestPointerLock?.()});
+const clock=new T.Clock();let elapsed=0;
+function animate(){
+  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;
+  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;
+  const v=new T.Vector3(s,0,-f);if(v.lengthSq()>1)v.normalize();v.applyAxisAngle(new T.Vector3(0,1,0),yaw);
+  const speed=3.0,moveX=v.x*speed*dt,moveZ=v.z*speed*dt,steps=Math.max(1,Math.ceil(Math.hypot(moveX,moveZ)/.12));
+  for(let i=0;i<steps;i++){
+    const nx=cam.position.x+moveX/steps,nz=cam.position.z+moveZ/steps;
+    if(!blocked(nx,cam.position.z))cam.position.x=nx;
+    if(!blocked(cam.position.x,nz))cam.position.z=nz;
+  }
+  cam.position.y=floorHeight(cam.position.x,cam.position.z)+1.65;
+  cam.rotation.order='YXZ';cam.rotation.y=yaw;cam.rotation.x=pitch;
+  const minutes=960+Math.floor(elapsed*1.1);
+  $('#clock strong').textContent=String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
+  $('#area').textContent=cam.position.y>2.5?'ÜST KAT MERDİVENİ':cam.position.x>2.6?'YEMEKHANE':cam.position.x< -2.6?'TUVALET / LAVABO':'GİRİŞ KORİDORU';
+  renderer.render(scene,cam);
+  if(!window.__yurtReady){
+    window.__yurtReady=true;
+    const err=document.getElementById('boot-error');if(err)err.remove();
+  }
+}
+try{animate()}catch(e){console.error(e);window.__yurtShowBootError?.(e.message)}
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6))});
 </script></body></html>
