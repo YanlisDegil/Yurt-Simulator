@@ -2,6 +2,8 @@
 
 ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen, oyun motoruna dönüştürülmeye uygun bir 3D prototip.
 
+> **Teknik denetim raporu:** [Kaynak kodu incelemesini aç](./denetim/) · [GitHub Pages üzerinde görüntüle](https://yanlisdegil.github.io/Yurt-Simulator/denetim/)
+
 ## Şu anki geliştirme hedefi
 
 Bu depo nihai APK veya mağazaya hazır oyun değildir. Amaç; gerçek yurt fotoğraflarını referans alarak tarayıcıda test edilebilen 3D ortamı, hareketi, etkileşimleri ve ileride eklenecek oyun sistemlerini adım adım geliştirmektir. Uygulama/oyun paketi, prototip olgunlaştıktan sonra ayrıca hazırlanacaktır.
