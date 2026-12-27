@@ -11,6 +11,11 @@ const html = fs.readFileSync(htmlPath, "utf8");
 assert.match(html, /new URL\('\.\/public\/models\//, "GLB path must point to public/models");
 assert.doesNotMatch(html, /['"]\.\/models\//, "Old broken ./models path must not return");
 assert.match(html, /function floorHeight\(/, "Stair floor-height function is missing");
+assert.match(html, /const LANDING_TOP=STAIR_COUNT\*STAIR_STEP_HEIGHT;/, "Landing height must share the stair parameter source");
+assert.match(html, /function isUpperRouteSupported\(x,z\)/, "Upper landing support bounds are missing");
+assert.match(html, /if\(inUpperSpan&&!isUpperRouteSupported\(x,z\)\)return true;/, "Unsupported upper-level positions must be blocked");
+assert.match(html, /minY:LANDING_TOP,maxY:LANDING_TOP\+LANDING_HEIGHT/, "Upper landing guardrails must participate in collision checks");
+assert.match(html, /UPPER_LANDING_END_Z\+\.02,maxZ:UPPER_LANDING_END_Z\+\.10/, "Unfinished far edge of the landing must be safely closed");
 
 assert.doesNotMatch(
   html,

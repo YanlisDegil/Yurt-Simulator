@@ -178,7 +178,28 @@ for(let i=0;i<STAIR_COUNT;i++){
 }
 stairTreads.instanceMatrix.needsUpdate=true;stairRisers.instanceMatrix.needsUpdate=true;
 world.add(stairTreads,stairRisers);
-box(world,0,3.08,(STAIRS_END_Z+UPPER_LANDING_END_Z)/2,2.3,.24,Math.abs(UPPER_LANDING_END_Z-STAIRS_END_Z),M.floor,true,false);
+const LANDING_TOP=STAIR_COUNT*STAIR_STEP_HEIGHT;
+const LANDING_BOTTOM=LANDING_TOP-.24;
+const LANDING_HEIGHT=1.04;
+const LANDING_CENTER_Z=(STAIRS_END_Z+UPPER_LANDING_END_Z)/2;
+const LANDING_DEPTH=STAIRS_END_Z-UPPER_LANDING_END_Z;
+// Landing top is aligned exactly with the top tread (no 4 cm floating step).
+box(world,0,LANDING_TOP-.12,LANDING_CENTER_Z,2.3,.24,LANDING_DEPTH,M.floor,true,false);
+// Guard rails continue the stairwell boundary around the upper platform.
+// A temporary end rail closes the unfinished upper-floor opening safely.
+for(const side of [-1,1]){
+  box(world,side*1.13,LANDING_TOP+LANDING_HEIGHT/2,LANDING_CENTER_Z,.09,LANDING_HEIGHT,LANDING_DEPTH,M.woodDark,false,false);
+  colliders.push({
+    minX:side>0?1.085:-1.175,maxX:side>0?1.175:-1.085,
+    minY:LANDING_TOP,maxY:LANDING_TOP+LANDING_HEIGHT,
+    minZ:UPPER_LANDING_END_Z,maxZ:STAIRS_END_Z
+  });
+}
+box(world,0,LANDING_TOP+LANDING_HEIGHT/2,UPPER_LANDING_END_Z+.06,2.3,LANDING_HEIGHT,.08,M.woodDark,false,false);
+colliders.push({
+  minX:-1.15,maxX:1.15,minY:LANDING_TOP,maxY:LANDING_TOP+LANDING_HEIGHT,
+  minZ:UPPER_LANDING_END_Z+.02,maxZ:UPPER_LANDING_END_Z+.10
+});
 for(const side of [-1,1]){
   // Guard rails visually mark the stairwell; collision volumes keep the player on the flight.
   const rail=box(world,side*1.13,2.35,(STAIRS_START_Z+STAIRS_END_Z)/2,.09,.12,STAIR_STEP_DEPTH*STAIR_COUNT,M.woodDark,false,false);
@@ -191,9 +212,14 @@ function floorHeight(x,z){
       const step=Math.min(STAIR_COUNT-1,Math.floor((STAIRS_START_Z-z)/STAIR_STEP_DEPTH));
       return (step+1)*STAIR_STEP_HEIGHT;
     }
-    if(z<=STAIRS_END_Z&&z>=UPPER_LANDING_END_Z)return STAIR_COUNT*STAIR_STEP_HEIGHT;
+    if(z<=STAIRS_END_Z&&z>=UPPER_LANDING_END_Z)return LANDING_TOP;
   }
   return 0;
+}
+function isUpperRouteSupported(x,z){
+  const insideX=Math.abs(x)<=STAIRS_HALF_WIDTH-PLAYER_RADIUS;
+  const insideZ=z>=UPPER_LANDING_END_Z+PLAYER_RADIUS&&z<=STAIRS_START_Z+PLAYER_RADIUS;
+  return insideX&&insideZ;
 }
 const PLAYER_RADIUS=.28,PLAYER_HEIGHT=1.72;
 function circleHitsBox(x,z,b){
@@ -214,6 +240,15 @@ function doorRect(g){
 }
 function blocked(x,z){
   if(x< -11.35||x>12.05||z<CORRIDOR_BACK+.18||z>CORRIDOR_FRONT-.18)return true;
+  const currentFeet=floorHeight(cam.position.x,cam.position.z);
+  const currentOnUpperRoute=currentFeet>2.5;
+  // On the upper flight/landing, reject unsupported side and end positions.
+  // The lower end remains traversable so the player can step back to the ground floor.
+  if(currentOnUpperRoute){
+    const inUpperSpan=z>=UPPER_LANDING_END_Z+PLAYER_RADIUS&&z<=STAIRS_START_Z+PLAYER_RADIUS;
+    if(inUpperSpan&&!isUpperRouteSupported(x,z))return true;
+    if(z<UPPER_LANDING_END_Z+PLAYER_RADIUS)return true;
+  }
   const feet=floorHeight(x,z);
   for(const b of colliders){
     if(b.maxY<feet+.18||b.minY>feet+PLAYER_HEIGHT)continue;
