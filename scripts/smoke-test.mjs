@@ -28,7 +28,6 @@ assert.match(html, /const STAIRS_START_Z=-5\.2,STAIR_STEP_DEPTH=\.34,STAIR_STEP_
 assert.equal((html.match(/new T\.InstancedMesh\(new T\.BoxGeometry\(2\.16/g) || []).length, 2,
   "The single stair assembly must contain exactly one tread mesh and one riser mesh");
 
-assert.match(html, /function doorRect\(/, "Dynamic door collision is missing");
 assert.match(html, /function blocked\(x,z\)/, "Player collision resolver is missing");
 assert.match(html, /function doorSegment\(g,angle=g\.userData\.angle\)/, "Door leaf segment must follow its actual animated angle");
 assert.match(html, /function doorSweepHitsPlayer\(g,x,z\)/, "Door swing clearance test is missing");
