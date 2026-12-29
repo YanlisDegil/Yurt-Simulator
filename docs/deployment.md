@@ -55,7 +55,42 @@ Beklenen: hepsi `200`. `404` alırsanız önce dosya adı büyük/küçük harfi
 - Servis çalışanı (service worker) yok → eski sürümün takılı kalması beklenmez.
 - Sürüm etiketi tutarsızlığı `npm run smoke` ile yakalanır (`dist/` damga kontrolü).
 
-## 6. Raporlama
+## 6. Bilinen işletim tuzağı: yinelenen `github-pages` artifact'ı
+
+Deploy adımı başarısız olup **aynı workflow run'ı yeniden çalıştırılırsa** (`gh run rerun
+--failed`) `upload-pages-artifact` ikinci bir `github-pages` artifact'ı üretir ve
+`deploy-pages` şu hatayı verir:
+
+```
+Error: Multiple artifacts named "github-pages" were unexpectedly found for this workflow run.
+```
+
+Çözüm: o run'a ait artifact'ları silip deploy işini yeniden çalıştırın.
+
+```bash
+RUN=<run_id>
+for id in $(gh api repos/OWNER/REPO/actions/runs/$RUN/artifacts -q '.artifacts[].id'); do
+  gh api -X DELETE repos/OWNER/REPO/actions/artifacts/$id
+done
+gh run rerun $RUN --failed
+```
+
+İlk dağıtımda görülen "No artifacts named github-pages were found" hatası ise geçiciydi;
+artifact silinip deploy yeniden çalıştırıldığında dağıtım tamamlandı.
+
+## 7. Raporlama
 
 Her yayında şunlar raporlanır: hangi işler koştu, test sayıları, yayın URL'si,
 commit SHA'sı, varsa kalan boşluklar. "Her şey düzeldi" ifadesi kullanılmaz.
+
+## 8. Bu sürümün yayın kaydı
+
+- Yayın tarihi: 29.12.2026
+- Ana dal birleştirme commit'i: `11090d791646bea4240228eca037ef0e97729320` (PR #5)
+- Kaynak dal: `arena/a3f17f8d-yurt-simulator` @ `85b8d81aae123ccd9c4c76e776f0e29bcb022571`
+- Workflow run: `52597927453` — verify ✓, build ✓, upload ✓, deploy ✓, yayın sonrası
+  asset kontrolü ✓ (index.html, styles.css, src/app/main.js, vendor/three/three.module.js,
+  vendor/three/three.core.js → HTTP 200)
+- Yayın URL'si: https://yanlisdegil.github.io/Yurt-Simulator/
+- Not: yayın sonrası HTTP kontrolü GitHub runner'ından yapıldı; geliştirme ortamının ağ
+  izin listesi `github.io` alan adını kapsamadığı için aynı kontrol buradan tekrarlanamadı.
