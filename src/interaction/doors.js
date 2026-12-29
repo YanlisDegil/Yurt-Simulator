@@ -89,8 +89,17 @@ function verticalDoorRange(door) {
 function doorHitsStaticCollider(door, segment, bounds) {
   const vertical = verticalDoorRange(door);
   if (bounds.maxY <= vertical.minY + 0.03 || bounds.minY >= vertical.maxY - 0.03) return false;
+
+  // Ignore the hinge and latch tips where the leaf intentionally meets its jamb.
+  const dx = segment.bx - segment.ax;
+  const dz = segment.bz - segment.az;
+  const length = Math.hypot(dx, dz);
+  const trim = Math.min(0.16, length * 0.18);
+  const ux = length > 0 ? dx / length : 0;
+  const uz = length > 0 ? dz / length : 0;
   return segmentIntersectsExpandedBounds(
-    segment.ax, segment.az, segment.bx, segment.bz,
+    segment.ax + ux * trim, segment.az + uz * trim,
+    segment.bx - ux * trim, segment.bz - uz * trim,
     bounds, DOOR_THICKNESS * 0.65
   );
 }
