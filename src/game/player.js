@@ -13,6 +13,8 @@ export function createPlayer(camera, colliders, doors) {
     eyeHeight: CONFIG.player.eyeHeight,
     speed: CONFIG.player.speed
   };
+  const movement = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
   const reusablePoint = new THREE.Vector3();
 
   function collidesWithWorld(x, z) {
@@ -53,6 +55,9 @@ export function createPlayer(camera, colliders, doors) {
   }
 
   function update(input, dt) {
+    state.yaw = input.yaw;
+    state.pitch = input.pitch;
+
     let forward = (input.forward ? 1 : 0) - (input.backward ? 1 : 0) - input.moveY;
     let strafe = (input.right ? 1 : 0) - (input.left ? 1 : 0) + input.moveX;
     const length = Math.hypot(strafe, forward);
@@ -61,12 +66,10 @@ export function createPlayer(camera, colliders, doors) {
       forward /= length;
     }
 
-    const movement = new THREE.Vector3(strafe, 0, -forward);
-    movement.applyAxisAngle(new THREE.Vector3(0, 1, 0), state.yaw);
+    movement.set(strafe, 0, -forward);
+    movement.applyAxisAngle(up, state.yaw);
     move(movement.x * state.speed * dt, movement.z * state.speed * dt);
 
-    state.yaw = input.yaw;
-    state.pitch = input.pitch;
     camera.position.set(state.x, state.eyeHeight, state.z);
     camera.rotation.order = "YXZ";
     camera.rotation.y = state.yaw;
