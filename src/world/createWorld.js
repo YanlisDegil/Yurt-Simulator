@@ -360,51 +360,241 @@ function buildWashroom(room, makeBox, materials) {
   createSign(group, baseX - 3.8, 2.5, z + 5.98, 2.2, 0.56, "LAVABO", "TUVALET", Math.PI);
 }
 
+function createFallbackBunk(makeBox, parent, x, z, materials) {
+  const bunk = new THREE.Group();
+  bunk.position.set(x, 0, z);
+  parent.add(bunk);
+  for (const level of [0.52, 1.48]) {
+    makeBox(bunk, 0, level, 0, 1.05, 0.12, 2.05, materials.woodDark, true, true);
+    makeBox(bunk, 0, level + 0.1, 0, 0.98, 0.16, 1.94, materials.fabric, true, true);
+    makeBox(bunk, 0, level + 0.24, -0.78, 0.98, 0.12, 0.34, materials.fabricAccent, true, true);
+  }
+  for (const dx of [-0.48, 0.48]) {
+    for (const dz of [-0.94, 0.94]) makeBox(bunk, dx, 1.02, dz, 0.075, 1.98, 0.075, materials.wood, true, true);
+  }
+  return bunk;
+}
+
+function buildDormitory(room, makeBox, materials) {
+  const group = room.group;
+  for (const zOffset of [-2.45, 2.45]) {
+    createTable(makeBox, group, room.centerX + 2.25, room.centerZ + zOffset, materials);
+    createChair(makeBox, group, room.centerX + 1.12, room.centerZ + zOffset, materials, Math.PI / 2);
+  }
+  makeBox(group, room.centerX - 3.4, 1.0, room.centerZ, 1.1, 2.0, 0.58, materials.woodDark, true, true);
+  makeBox(group, room.centerX - 3.4, 2.05, room.centerZ, 1.12, 0.08, 0.6, materials.wood, true, false);
+}
+
+function buildServiceRoom(room, makeBox, materials, kind) {
+  const group = room.group;
+  const x = room.centerX;
+  const z = room.centerZ;
+  if (kind === "storage") {
+    for (const offset of [-3.4, -0.4, 2.6]) {
+      makeBox(group, x + offset, 1.1, z - 3.7, 0.12, 2.2, 5.5, materials.woodDark, true, true);
+      for (const shelfY of [0.48, 1.16, 1.84]) {
+        makeBox(group, x + offset, shelfY, z - 3.7, 1.5, 0.07, 5.4, materials.wood, true, true);
+      }
+    }
+  } else {
+    for (const offset of [-2.5, 0, 2.5]) {
+      makeBox(group, x + offset, 0.55, z - 2.7, 1.05, 1.1, 1.0, materials.wallPaint, true, true);
+      makeBox(group, x + offset, 1.12, z - 2.7, 0.72, 0.12, 0.72, materials.ceramic, false, true);
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.045, 28), materials.metal);
+      drum.rotation.x = Math.PI / 2;
+      drum.position.set(x + offset, 0.55, z - 2.18);
+      group.add(drum);
+    }
+    makeBox(group, x + 2.4, 1.0, z + 3.0, 2.2, 2.0, 0.55, materials.woodDark, true, true);
+  }
+}
+
+function addFloorSurface(surfaces, level, bounds) {
+  surfaces.push({
+    kind: "floor",
+    levelId: level.id,
+    minX: bounds.minX,
+    maxX: bounds.maxX,
+    minZ: bounds.minZ,
+    maxZ: bounds.maxZ,
+    elevation: level.elevation
+  });
+}
+
 export async function createWorld(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x6c766d);
-  scene.fog = new THREE.Fog(0x798276, 28, 58);
+  scene.fog = new THREE.Fog(0x798276, 32, 72);
+
   const world = new THREE.Group();
   scene.add(world);
   const colliders = [];
+  const walkableSurfaces = [];
+  const roomZones = [];
+  const doors = [];
   const materials = createMaterials();
   const makeBox = createBoxFactory(world, colliders, materials);
-  // Keep the scene independent of PMREM/RoomEnvironment initialization.
-  // Direct and hemisphere lighting provide the fallback PBR illumination.
+  const loader = new GLTFLoader();
+  const assetWarnings = [];
+
   scene.environment = null;
   createLighting(scene, world, renderer, materials);
 
-  const corridor = buildCorridor(world, makeBox, materials);
-  const diningRoom = buildSideRoom(world, makeBox, materials, 1);
-  const washroom = buildSideRoom(world, makeBox, materials, -1);
-  buildDiningRoom(diningRoom, makeBox, materials);
-  buildWashroom(washroom, makeBox, materials);
+  const floorRooms = [];
+  for (const level of LEVELS) {
+    const levelRoot = new THREE.Group();
+    levelRoot.name = level.id;
+    levelRoot.position.y = level.elevation;
+    world.add(levelRoot);
 
-  const doorZ = CONFIG.world.doorCenterZ - CONFIG.world.doorWidth / 2;
-  const doors = [
-    createDoor({
-      parent: world, side: 1, label: "Yemekhane", hingeX: corridor.half,
-      hingeZ: doorZ, width: CONFIG.world.doorWidth, height: CONFIG.world.doorHeight,
-      materials, makeBox
-    }),
-    createDoor({
-      parent: world, side: -1, label: "Tuvalet / lavabo", hingeX: -corridor.half,
-      hingeZ: doorZ, width: CONFIG.world.doorWidth, height: CONFIG.world.doorHeight,
-      materials, makeBox
-    })
-  ];
+    const corridor = buildCorridor(levelRoot, makeBox, materials, level);
+    const rightRoom = buildSideRoom(levelRoot, makeBox, materials, 1);
+    const leftRoom = buildSideRoom(levelRoot, makeBox, materials, -1);
 
-  const loader = new GLTFLoader();
-  const sofaPosition = { x: diningRoom.centerX + 3.0, y: 0, z: diningRoom.centerZ + 1.6 };
-  const assetResults = await Promise.allSettled([
-    addGLB(loader, "Couch_Medium1.glb", diningRoom.group, sofaPosition, 2.15, colliders, true)
-  ]);
+    addFloorSurface(walkableSurfaces, level, {
+      minX: -corridor.half + 0.04,
+      maxX: corridor.half - 0.04,
+      minZ: CONFIG.world.corridorStartZ,
+      maxZ: CONFIG.world.corridorEndZ
+    });
 
-  const assetWarnings = assetResults.filter((result) => result.status === "rejected");
-  if (assetWarnings.length) {
-    createFallbackSofa(makeBox, diningRoom.group, sofaPosition.x, sofaPosition.z, materials);
-    console.warn("The optional sofa GLB failed; a procedural fallback was created.", assetWarnings);
+    for (const room of [leftRoom, rightRoom]) {
+      addFloorSurface(walkableSurfaces, level, {
+        minX: room.centerX - CONFIG.world.roomWidth / 2,
+        maxX: room.centerX + CONFIG.world.roomWidth / 2,
+        minZ: room.backZ,
+        maxZ: room.frontZ
+      });
+    }
+
+    roomZones.push(
+      {
+        levelId: level.id, floorY: level.elevation, name: level.label + " · KORİDOR",
+        detail: "Ana dolaşım aksı",
+        minX: -corridor.half, maxX: corridor.half,
+        minZ: CONFIG.world.corridorStartZ, maxZ: CONFIG.world.corridorEndZ
+      },
+      {
+        levelId: level.id, floorY: level.elevation, name: level.rightRoom,
+        detail: level.kind === "entry" ? "Yemek ve oturma alanı" : "Geçici plan · mimari doğrulama bekliyor",
+        minX: rightRoom.centerX - CONFIG.world.roomWidth / 2,
+        maxX: rightRoom.centerX + CONFIG.world.roomWidth / 2,
+        minZ: rightRoom.backZ, maxZ: rightRoom.frontZ
+      },
+      {
+        levelId: level.id, floorY: level.elevation, name: level.leftRoom,
+        detail: level.kind === "entry" ? "Islak hacim" : "Geçici plan · mimari doğrulama bekliyor",
+        minX: leftRoom.centerX - CONFIG.world.roomWidth / 2,
+        maxX: leftRoom.centerX + CONFIG.world.roomWidth / 2,
+        minZ: leftRoom.backZ, maxZ: leftRoom.frontZ
+      }
+    );
+
+    if (level.kind === "entry") {
+      buildDiningRoom(rightRoom, makeBox, materials);
+      buildWashroom(leftRoom, makeBox, materials);
+    } else if (level.kind === "dormitory") {
+      buildDormitory(rightRoom, makeBox, materials);
+      buildDormitory(leftRoom, makeBox, materials);
+    } else {
+      buildServiceRoom(leftRoom, makeBox, materials, "storage");
+      buildServiceRoom(rightRoom, makeBox, materials, "laundry");
+    }
+
+    const doorZ = CONFIG.world.doorCenterZ - CONFIG.world.doorWidth / 2;
+    doors.push(
+      createDoor({
+        parent: levelRoot, side: 1, label: level.rightRoom,
+        hingeX: corridor.half, hingeZ: doorZ,
+        width: CONFIG.world.doorWidth, height: CONFIG.world.doorHeight,
+        materials, makeBox
+      }),
+      createDoor({
+        parent: levelRoot, side: -1, label: level.leftRoom,
+        hingeX: -corridor.half, hingeZ: doorZ,
+        width: CONFIG.world.doorWidth, height: CONFIG.world.doorHeight,
+        materials, makeBox
+      })
+    );
+
+    addPointLight(levelRoot, 0, 2.78, 5.8, 20, 9);
+    addPointLight(levelRoot, 0, 2.78, -2.1, 18, 9);
+    addPointLight(levelRoot, 0, 2.78, -7.2, 15, 8);
+    addPointLight(levelRoot, 5.6, 2.72, -1.0, 20, 10);
+    addPointLight(levelRoot, -5.6, 2.72, -1.0, 18, 9);
+
+    floorRooms.push({ level, levelRoot, rightRoom, leftRoom });
   }
+
+  const stairwell = buildStairwell({ world, makeBox, materials, colliders, walkableSurfaces });
+  roomZones.push({
+    levelId: "stairwell", floorY: 0, name: "MERDİVEN KOVASI",
+    detail: "Bodrum ve üç normal kat arasındaki bağlantı",
+    minX: stairwell.minX, maxX: stairwell.maxX,
+    minZ: stairwell.minZ, maxZ: stairwell.maxZ
+  });
+
+  const assetJobs = [];
+  for (const entry of floorRooms) {
+    const { level, rightRoom, leftRoom } = entry;
+
+    if (level.kind === "entry") {
+      for (let i = 0; i < 3; i += 1) {
+        const sinkZ = leftRoom.centerZ - 3.8 + i * 2.5;
+        const sinkPosition = { x: leftRoom.centerX - 3.0, y: 0, z: sinkZ };
+        assetJobs.push((async () => {
+          try {
+            await addGLB(loader, "Bathroom_Sink.glb", leftRoom.group, sinkPosition, 1.12, colliders, true);
+          } catch (error) {
+            assetWarnings.push({ file: "Bathroom_Sink.glb", error });
+            createFallbackSink(makeBox, leftRoom.group, sinkPosition.x, sinkPosition.z, materials);
+          }
+        })());
+        assetJobs.push((async () => {
+          const mirrorPosition = { x: leftRoom.centerX - 3.0, y: 1.25, z: sinkZ - 0.39 };
+          try {
+            await addGLB(loader, "Bathroom_Mirror1.glb", leftRoom.group, mirrorPosition, 1.0, colliders, false);
+          } catch (error) {
+            assetWarnings.push({ file: "Bathroom_Mirror1.glb", error });
+            const mirrorMaterial = new THREE.MeshPhysicalMaterial({
+              color: 0xc5d2d0, metalness: 0.82, roughness: 0.12, clearcoat: 0.8
+            });
+            makeBox(leftRoom.group, mirrorPosition.x, 1.78, mirrorPosition.z, 0.94, 1.08, 0.035, mirrorMaterial, false, false);
+            makeBox(leftRoom.group, mirrorPosition.x, 2.34, mirrorPosition.z, 1.02, 0.045, 0.055, materials.woodDark, false, false);
+          }
+        })());
+      }
+    }
+
+    if (level.kind === "dormitory") {
+      for (const room of [rightRoom, leftRoom]) {
+        for (const [dx, dz] of [[-2.35, -2.5], [2.35, 2.5]]) {
+          const bedPosition = { x: room.centerX + dx, y: 0, z: room.centerZ + dz };
+          assetJobs.push((async () => {
+            try {
+              await addGLB(loader, "Bed_Bunk.glb", room.group, bedPosition, 2.25, colliders, true);
+            } catch (error) {
+              assetWarnings.push({ file: "Bed_Bunk.glb", error });
+              createFallbackBunk(makeBox, room.group, bedPosition.x, bedPosition.z, materials);
+            }
+          })());
+        }
+      }
+    }
+  }
+
+  const groundEntry = floorRooms.find((entry) => entry.level.id === "ground");
+  const sofaPosition = { x: groundEntry.rightRoom.centerX + 3.0, y: 0, z: groundEntry.rightRoom.centerZ + 1.6 };
+  assetJobs.push((async () => {
+    try {
+      await addGLB(loader, "Couch_Medium1.glb", groundEntry.rightRoom.group, sofaPosition, 2.15, colliders, true);
+    } catch (error) {
+      assetWarnings.push({ file: "Couch_Medium1.glb", error });
+      createFallbackSofa(makeBox, groundEntry.rightRoom.group, sofaPosition.x, sofaPosition.z, materials);
+    }
+  })());
+
+  await Promise.all(assetJobs);
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(100, 100),
@@ -415,5 +605,9 @@ export async function createWorld(renderer) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  return { scene, world, colliders, doors, materials, environment: null, assetWarnings };
+  return {
+    scene, world, colliders, doors, materials,
+    walkableSurfaces, roomZones, levels: LEVELS, stairwell,
+    environment: null, assetWarnings
+  };
 }
