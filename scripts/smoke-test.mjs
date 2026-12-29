@@ -1,89 +1,156 @@
-import fs from "node:fs";
-import path from "node:path";
-import os from "node:os";
-import { spawnSync } from "node:child_process";
-import assert from "node:assert/strict";
+#!/usr/bin/env node
+/**
+ * STATİK KONTROL — tarayıcı açmadan yapılabilecek doğrulamalar (DEPLOY-001/002).
+ *
+ * Kapsam:
+ *  - Gerekli dosyalar (index.html, stiller, modüller, satıcı three sürümü).
+ *  - Import map: CDN yok, yerel vendor yolu doğru.
+ *  - Tüm göreli import'lar diskte var olan dosyalara çözülüyor.
+ *  - CACHE_TAG tutarlılığı (index.html + dist/ varsa tüm import'lar).
+ *  - HTML/CSS sözleşmeleri: dokunmatik katmanlar, zoom kilidi yok, harita düğmeleri.
+ *  - Eski dosyalar (legacy.html, denetim/) korunuyor mu?
+ */
 
-const root = process.cwd();
-const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
+import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
 
-assert.match(html, /three@0\.188\.0/, "Three.js must stay pinned to the reviewed r188 release");
-assert.match(html, /src\/app\/main\.js\?v=/, "HTML must version the modular entry to avoid stale cached code");
-assert.match(html, /styles\.css/, "The responsive interface stylesheet is missing");
-assert.match(html, /type="importmap"/, "Three.js and addon import map is required");
-assert.match(css, /@media \(max-width: 720px\)/, "Mobile layout rules are missing");
-assert.match(css, /safe-area-inset-bottom/, "Mobile safe-area handling is missing");
-assert.match(css, /@media \(pointer: coarse\)/, "Touchscreen controls must remain visible on wide landscape phones");
-assert.match(css, /@media \(orientation: portrait\) and \(pointer: coarse\)/, "Portrait phones must receive landscape guidance");
-assert.match(html, /orientation-overlay/, "Landscape orientation guidance is missing");
-assert.match(html, /look-hint/, "On-screen camera gesture hint is missing");
+const root = resolve('.');
+let pass = 0;
+const failures = [];
 
-const sourceRoot = path.join(root, "src");
-const sourceFiles = [];
-function walk(directory) {
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const fullPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) walk(fullPath);
-    else if (entry.isFile() && entry.name.endsWith(".js")) sourceFiles.push(fullPath);
+function check(name, condition, detail = '') {
+  if (condition) {
+    pass += 1;
+  } else {
+    failures.push(`${name}${detail ? ` — ${detail}` : ''}`);
   }
 }
-walk(sourceRoot);
-assert.ok(sourceFiles.length >= 7, "Expected a modular source tree, not a single HTML script");
 
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "yurt-modules-"));
-try {
-  for (let index = 0; index < sourceFiles.length; index += 1) {
-    const filename = sourceFiles[index];
-    const source = fs.readFileSync(filename, "utf8");
-    const checkedPath = path.join(scratch, "module-" + index + ".mjs");
-    fs.writeFileSync(checkedPath, source, "utf8");
-    const result = spawnSync(process.execPath, ["--check", checkedPath], { encoding: "utf8" });
-    assert.equal(result.status, 0, path.relative(root, filename) + " failed syntax validation:\n" + (result.stderr || result.stdout));
+function read(path) {
+  return readFileSync(join(root, path), 'utf8');
+}
 
-    const importPattern = /from\s*["']([^"']+)["']/g;
+function walk(directory, filter) {
+  const out = [];
+  for (const entry of readdirSync(directory)) {
+    const full = join(directory, entry);
+    const stat = statSync(full);
+    if (stat.isDirectory()) out.push(...walk(full, filter));
+    else if (filter(full)) out.push(full);
+  }
+  return out;
+}
+
+// ---- Dosya varlığı ----
+const REQUIRED = [
+  'index.html',
+  'styles.css',
+  'legacy.html',
+  'src/config.js',
+  'src/app/main.js',
+  'src/world/plan.js',
+  'src/world/architecture.js',
+  'src/world/furniture.js',
+  'src/world/furniture-layout.js',
+  'src/world/assemble.js',
+  'src/world/locate.js',
+  'src/physics/collision.js',
+  'src/interaction/doors.js',
+  'src/interaction/door-geometry.js',
+  'src/controls/input.js',
+  'src/game/player.js',
+  'src/render/createRenderer.js',
+  'src/render/materials.js',
+  'src/render/scene.js',
+  'src/ui/hud.js',
+  'src/ui/map.js',
+  'vendor/three/three.module.js',
+  'vendor/three/three.core.js',
+  'vendor/three/addons/loaders/GLTFLoader.js',
+  'vendor/three/addons/utils/BufferGeometryUtils.js',
+  'vendor/three/LICENSE',
+  'denetim/index.html',
+  'public/models/ASSET-LICENSE.txt'
+];
+for (const file of REQUIRED) {
+  check(`dosya var: ${file}`, existsSync(join(root, file)));
+}
+
+// ---- index.html sözleşmeleri ----
+const html = read('index.html');
+check('import map yerel three kullanıyor', /"three"\s*:\s*"\.\/vendor\/three\/three\.module\.js/.test(html));
+check('CDN bağlantısı yok', !/jsdelivr|unpkg|cdn\./i.test(html));
+check('modül girişi main.js', /<script type="module" src="\.\/src\/app\/main\.js/.test(html));
+check('viewport zoom kilidi yok (MOB-005)', !/user-scalable\s*=\s*no|maximum-scale\s*=\s*1/.test(html));
+check('canvas sahnesi var', /<canvas id="scene"/.test(html));
+check('HUD kat/oda alanları var', /id="hud-floor"/.test(html) && /id="hud-room"/.test(html));
+check('joystick katmanı var', /id="joystick"/.test(html) && /id="joystick-knob"/.test(html));
+check('etkileşim düğmesi var', /data-action="interact"/.test(html));
+check('harita katmanı var', /id="map-overlay"/.test(html) && /id="map-canvas"/.test(html));
+check('harita kat düğmeleri dört kat', ['basement', 'ground', 'level-1', 'level-2'].every((id) => html.includes(`data-floor="${id}"`)));
+check('başlangıç menüsü ve başla düğmesi', /id="menu"/.test(html) && /id="start-button"/.test(html));
+check('yükleme katmanı var', /id="loading"/.test(html));
+
+// ---- CACHE_TAG tutarlılığı ----
+const tagMatch = read('src/config.js').match(/CACHE_TAG\s*=\s*'([^']+)'/);
+check('CACHE_TAG tanımlı', !!tagMatch);
+if (tagMatch) {
+  const tag = tagMatch[1];
+  check('ana modül sorgusu CACHE_TAG ile', html.includes(`./src/app/main.js?v=${tag}`));
+  check('stil sorgusu CACHE_TAG ile', html.includes(`./styles.css?v=${tag}`));
+  check('import map sorgusu CACHE_TAG ile', html.includes(`three.module.js?v=${tag}`));
+}
+
+// ---- Göreli import çözümlemesi ----
+const sources = walk(join(root, 'src'), (file) => file.endsWith('.js'));
+const importPattern = /(?:from|import)\s*['"](\.[^'"]+)['"]/g;
+let importCount = 0;
+for (const file of sources) {
+  const source = readFileSync(file, 'utf8');
+  for (const match of source.matchAll(importPattern)) {
+    importCount += 1;
+    const specifier = match[1].split('?')[0];
+    const target = resolve(dirname(file), specifier);
+    check(`import çözülüyor: ${specifier} ← ${file.replace(root + '/', '')}`, existsSync(target));
+  }
+}
+check('modül grafiği yeterince büyük', importCount > 20, `${importCount} import`);
+
+// ---- dist/ derlemesi (varsa) ----
+if (existsSync(join(root, 'dist/index.html')) && tagMatch) {
+  const tag = tagMatch[1];
+  const distHtml = read('dist/index.html');
+  check('dist ana modül damgalı', distHtml.includes(`?v=${tag}`));
+  let stamped = 0;
+  let unstamped = 0;
+  for (const file of walk(join(root, 'dist/src'), (entry) => entry.endsWith('.js'))) {
+    const source = readFileSync(file, 'utf8');
     for (const match of source.matchAll(importPattern)) {
-      const specifier = match[1];
-      if (!specifier.startsWith(".")) continue;
-      assert.ok(specifier.includes("?v=20261229-landscape-touch-2"), path.relative(root, filename) + " local import is not cache-versioned: " + specifier);
-      const localPath = specifier.split("?")[0];
-      const resolved = path.resolve(path.dirname(filename), localPath);
-      assert.ok(fs.existsSync(resolved), path.relative(root, filename) + " imports missing file " + specifier);
+      if (match[1].includes(`?v=${tag}`)) stamped += 1;
+      else unstamped += 1;
     }
   }
-} finally {
-  fs.rmSync(scratch, { recursive: true, force: true });
+  check('dist tüm göreli import\'lar damgalı', unstamped === 0, `${stamped} damgalı, ${unstamped} damgasız`);
+} else {
+  console.log('not: dist/ bulunmadı — yayın derlemesi kontrolü atlandı (npm run build).');
 }
 
-const input = fs.readFileSync(path.join(sourceRoot, "controls", "input.js"), "utf8");
-const doors = fs.readFileSync(path.join(sourceRoot, "interaction", "doors.js"), "utf8");
-const world = fs.readFileSync(path.join(sourceRoot, "world", "createWorld.js"), "utf8");
-const materials = fs.readFileSync(path.join(sourceRoot, "world", "materials.js"), "utf8");
-const renderer = fs.readFileSync(path.join(sourceRoot, "render", "createRenderer.js"), "utf8");
-const main = fs.readFileSync(path.join(sourceRoot, "app", "main.js"), "utf8");
+// ---- CSS sözleşmeleri ----
+const css = read('styles.css');
+check('oyun yüzeyinde touch-action: none', /#scene\s*{[^}]*touch-action:\s*none/s.test(css));
+check('düğmeler pointer-events: auto', /\.touch-button\s*{[^}]*pointer-events:\s*auto/s.test(css));
+check('güvenli alan (safe-area) kullanılıyor', css.includes('safe-area-inset-bottom'));
+check('yatay/dikey duyarlı kurallar', /orientation:\s*landscape/.test(css));
 
-assert.match(input, /event\.code === "KeyE" && !event\.repeat/, "E key must trigger once per press");
-assert.match(input, /pointercancel/, "Touch cancellation must reset mobile controls");
-assert.match(input, /TOUCH_LOOK_SENSITIVITY/, "Mobile camera look sensitivity must be explicit");
-assert.match(input, /lookZone\.setPointerCapture/, "Mobile camera pad must capture pointer movement");
-assert.match(main, /screen\.orientation\?\.lock\?\.\("landscape"\)/, "Mobile start must attempt landscape orientation lock");
-assert.match(input, /visibilitychange/, "Background-tab input reset is required");
-assert.match(doors, /sweepBlocked/, "Door sweep collision must be active");
-assert.match(doors, /targetProgress/, "Door animation state is missing");
-assert.match(world, /InstancedMesh/, "Repeated fixtures must use instancing");
-assert.match(world, /GLTFLoader/, "GLB asset pipeline is missing");
-assert.match(world, /createFallbackSofa/, "Optional model failure must have a procedural fallback");
-assert.match(materials, /bumpMap/, "PBR surface relief maps are missing");
-assert.ok(materials.includes("function cloneWithLabel(value, label)"), "Texture clone calls must report their source");
-assert.ok(main.includes("window.__yurtBootError = { stage: bootStage, message, stack };"), "Boot failures must expose stage and stack diagnostics");
-assert.match(materials, /export function floorMaterial\(material, repeatX, repeatY\)\s*\{\s*if \(!material \|\| typeof material\.clone !== "function"\)/, "floorMaterial must accept the THREE.Material passed by createWorld");
-assert.match(renderer, /ACESFilmicToneMapping/, "Color-managed filmic tonemapping is missing");
-assert.match(renderer, /SRGBColorSpace/, "Display output color space must be explicit");
-assert.match(main, /ResizeObserver/, "Canvas resize lifecycle is missing");
-assert.match(main, /webglcontextlost/, "GPU context-loss handling is missing");
+// ---- Eski varlıklar korunuyor ----
+check('legacy.html korunuyor', existsSync(join(root, 'legacy.html')));
+check('denetim sayfası korunuyor', existsSync(join(root, 'denetim/index.html')));
+const modelsDir = join(root, 'public/models');
+const glbs = existsSync(modelsDir) ? readdirSync(modelsDir).filter((f) => f.endsWith('.glb')) : [];
+check('GLB varlıkları yerinde', glbs.length >= 5, `${glbs.length} dosya`);
 
-for (const filename of ["Couch_Medium1.glb", "Bathroom_Sink.glb", "Bathroom_Mirror1.glb"]) {
-  assert.ok(fs.existsSync(path.join(root, "public", "models", filename)), "Missing GLB asset: " + filename);
-}
-
-console.log("Yurt Simulator checks passed: " + sourceFiles.length + " JavaScript modules parsed, local imports resolved, mobile input and graphics guards verified.");
+// ---- Sonuç ----
+console.log(`\nStatik kontrol: ${pass} geçti, ${failures.length} başarısız`);
+for (const failure of failures) console.log(`  ✗ ${failure}`);
+if (failures.length) process.exit(1);
+console.log('Tüm statik kontroller geçti.');

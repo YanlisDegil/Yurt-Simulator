@@ -1,0 +1,20 @@
+{
+  "name": "yurt-simulator",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Abdülhamid Han Fen Lisesi Pansiyonu — tarayıcı tabanlı, çok katlı birinci şahıs 3D mimari keşif simülatörü.",
+  "scripts": {
+    "serve": "node scripts/serve.mjs",
+    "build": "node scripts/build-site.mjs",
+    "test": "node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:integration": "node --test tests/integration/*.test.mjs",
+    "smoke": "node scripts/smoke-test.mjs",
+    "check": "node scripts/smoke-test.mjs && node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
+    "verify": "npm run check && npm run build && node scripts/smoke-test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

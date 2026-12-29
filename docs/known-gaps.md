@@ -1,0 +1,91 @@
+# Bilinen boşluklar ve teknik borç
+
+Her madde şu alanları taşır: **kimlik, etkilenen kat/oda/modül, risk, neden şimdi
+kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma testi.**
+
+---
+
+## TD-01 — Kapı ile duvar nişi (reveal) çakışması test edilmiyor
+
+- **Etki:** Tüm katlar, tüm kapılar; `src/interaction/doors.js`, `src/world/plan.js`
+- **Risk:** Kanat duvar kalınlığı içinde dönerken nişe sürtünebilir; görsel/çarpışma uyuşmazlığı.
+- **Neden şimdi kapatılamıyor:** Kanat kalınlığı (0.046 m) ve duvar kalınlığı (0.12 m) için
+  gerçek menteşe ekseni ölçümü yok; varsayımla test yazmak yanlış güvence verir.
+- **Geçici çözüm:** Kanat açısı 93.6° ile sınırlı; kanat, kapı açıklığından 0.03 m içeride.
+- **Gereken veri:** Kapı detay kesiti (menteşe konumu, niş derinliği).
+- **Sahip / sonraki adım:** Mimari doğrulama sonrası `door-geometry.js`'e niş testi.
+- **Kapatma testi:** `tests/unit/door-geometry.test.mjs` içinde "kanat duvar nişine girmez".
+
+## TD-02 — Tarayıcı içi otomatik test yok
+
+- **Etki:** Tüm uygulama; `tests/`
+- **Risk:** Görsel/etkileşim hataları CI'da yakalanmaz (YS-04-06).
+- **Neden şimdi kapatılamıyor:** Geliştirme ortamında tarayıcı/Playwright yok, indirilemiyor.
+- **Geçici çözüm:** Statik sözleşme kontrolleri + birim/entegrasyon testleri + manuel liste
+  (`docs/testing.md` M-01…M-09).
+- **Gereken veri:** CI ortamında Chromium çalıştırma izni.
+- **Sahip / sonraki adım:** `verify` işine Playwright adımı; ilk testler BOOT-001 ve MOB-001.
+- **Kapatma testi:** `tests/e2e/boot.spec.mjs`, `tests/e2e/mobile-input.spec.mjs`.
+
+## TD-03 — Ölçüler blokout
+
+- **Etki:** Tüm katlar; `src/config.js`, `src/data/building.js`
+- **Risk:** Oda sayısı/alanı ve merdiven oranları gerçek binadan sapabilir (YS-04-08).
+- **Neden şimdi kapatılamıyor:** Kullanıcıdan ölçülü plan/fotoğraf gelmedi.
+- **Geçici çözüm:** Tüm varsayımlar `provisional` işaretli ve tek dosyada toplandı.
+- **Gereken veri:** Ölçekli kat planı veya 3–4 ölçülü fotoğraf.
+- **Sahip / sonraki adım:** Veri gelince `building.js` hücre ölçüleri + `config.js` sabitleri.
+- **Kapatma testi:** `plan.test.mjs` alan/kot testleri güncel değerlerle; `provisional` kaldırılır.
+
+## TD-04 — GLB varlık hattı bağlı değil
+
+- **Etki:** Dekor katmanı (P3); `src/render/`, `public/models/`
+- **Risk:** Model çeşitliliği prosedürel mobilyayla sınırlı; dosyalar atıl duruyor (YS-04-07).
+- **Neden şimdi kapatılamıyor:** Yükleme hattı ve ölçek eşlemesi tarayıcıda doğrulanamıyor;
+  test edilmemiş kod yayına alınmıyor.
+- **Geçici çözüm:** Prosedürel mobilya (P1) tam kapsamlı; lisans dosyası korunuyor.
+- **Gereken veri:** Hangi modelin hangi mobilyayı değiştireceği kararı + tarayıcı doğrulaması.
+- **Sahip / sonraki adım:** `src/render/assets.js` (manifest + refcount + lazy load) ve
+  ölçek tablosu `docs/asset-licenses.md`.
+- **Kapatma testi:** `tests/integration/assets.test.mjs` (manifest bütünlüğü) + M-10 görsel.
+
+## TD-05 — Mobilya çarpışması tek AABB
+
+- **Etki:** Tüm odalar; `src/world/assemble.js` (`itemBounds`)
+- **Risk:** L biçimli/ayaklı mobilyada görünmez boşluk veya fazla blokaj.
+- **Neden şimdi kapatılamıyor:** Parça başına çarpışma maliyeti ölçülmedi; erken optimizasyon.
+- **Geçici çözüm:** Ayak izi (footprint) kutusu; oturma yüksekliği altındaki parçalar yok sayılır.
+- **Gereken veri:** Profil ölçümü (çarpışma sorgu süresi).
+- **Sahip / sonraki adım:** Yalnızca gerekli türler için çok kutulu çarpışma (`bunk`, `desk`).
+- **Kapatma testi:** `world.test.mjs` içinde tür bazlı kutu sayısı + fizik regresyonu.
+
+## TD-06 — Gölge haritası her karede güncelleniyor
+
+- **Etki:** Performans; `src/render/createRenderer.js`
+- **Risk:** Mobilde gereksiz GPU yükü (statik dünya).
+- **Neden şimdi kapatılamıyor:** Kapı kanatları gölge düşürüyor; tamamen statik yapılamaz.
+- **Geçici çözüm:** Yalnızca güneş ışığı gölge düşürüyor; nokta ışıkları gölgesiz.
+- **Gereken veri:** Gerçek cihaz ölçümü (kare süresi).
+- **Sahip / sonraki adım:** `shadowMap.autoUpdate = false` + kapı açılınca tek kare güncelleme.
+- **Kapatma testi:** PERF-003 baseline'da kare süresi hedefi.
+
+## TD-07 — Ölçüm kayıtları dosyada tutulmuyor
+
+- **Etki:** Dokümantasyon; `docs/`
+- **Risk:** Doğrulanmış ve geçici ölçüler karışabilir.
+- **Neden şimdi kapatılamıyor:** Ölçüm verisi henüz yok.
+- **Geçici çözüm:** `docs/architecture-assumptions.md` tablosu.
+- **Gereken veri:** Ölçüm şemasına uygun kayıtlar (`docs/data-model.md` §5).
+- **Sahip / sonraki adım:** `docs/measurements.json` + şema doğrulama testi.
+- **Kapatma testi:** `tests/unit/measurements.test.mjs`.
+
+## TD-08 — Kapı yayı bölgesi mobilya için yaklaşık
+
+- **Etki:** Kapı çevresindeki mobilya; `src/world/furniture-layout.js`
+- **Risk:** Kanat yayı yerine eksen hizalı bölge kullanılıyor; köşe kapılarda fazla temizlik.
+- **Neden şimdi kapatılamıyor:** Daha kesin yay testi, yerleşimde gereksiz ret üretebilir;
+  gerçek mobilya listesi yok.
+- **Geçici çözüm:** 1.55 m derinlik + kapı genişliği/2 + 0.35 m yarım açıklık.
+- **Gereken veri:** Oda bazlı mobilya envanteri.
+- **Sahip / sonraki adım:** `door-geometry.js` yay testini yerleşim doğrulamasına bağla.
+- **Kapatma testi:** `furniture` yerleşim testinde yay kesişimi.

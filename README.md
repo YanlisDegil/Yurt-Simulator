@@ -1,70 +1,97 @@
 # Yurt Simülatör
 
-ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen tarayıcı tabanlı, birinci şahıs 3D mimari keşif projesi.
+Abdülhamid Han Fen Lisesi Pansiyonu için tarayıcı tabanlı, birinci şahıs 3B mimari keşif simülatörü.
+Dört kat (bodrum + zemin + 1. kat + 2. kat), gerçek merdivenler, kapılar ve mobilyalarla dolaşılabilir.
 
-## Yeniden yapım durumu
+> **Ölçü güvenilirliği:** Kat yüksekliği, koridor genişliği, kapı/pencere ve merdiven ölçüleri
+> **blokout varsayımıdır**; mimari plan, fotoğraf veya yerinde ölçümle doğrulanmamıştır.
+> Varsayımların tam listesi: [`docs/architecture-assumptions.md`](docs/architecture-assumptions.md).
 
-Yeni sürüm, HERONJI-PAGE içindeki Web 3D Field Manual üretim ilkeleri temel alınarak modüler şekilde geliştirilmektedir.
+## Durum (bu sürüm)
 
-İlk dikey dilim giriş katına odaklanır:
-- Uzun ve dar ana koridor.
-- Koridorun sağında yemekhane, solunda tuvalet/lavabo alanı.
-- Gerçek duvar açıklıkları ve animasyonlu kapılar.
-- PBR yüzeyler, prosedürel doku haritaları, kontrollü ortam aydınlatması ve gölge.
-- GLB varlık yükleme ve model yüklenemezse prosedürel yedek.
-- Bilgisayar ve telefon için ayrı kontrol düzeni.
+| Alan | Durum |
+|---|---|
+| Dünya birimi | 1 birim = 1 metre (kodda ve bu belgede sabit) |
+| Katlar | 4 kat, kotlar −3.2 / 0 / 3.2 / 6.4 m |
+| Mimari | Tek parametrik kaynaktan mesh + çarpışma + test |
+| Dikey fizik | Kapsül, basamak tırmanma/iniş, tavan kontrolü, merdivenler |
+| Mobilya | Deklaratif veri; görsel parçalar ve çarpışma aynı ölçüden |
+| Kapılar | Animasyonlu kanat, açı-kutu senkron çarpışma, aynı anda çok kapı |
+| Kalite | Otomatik + düşük/orta/yüksek profiller (DPR, gölge, ışık, doku) |
+| Testler | 45 Node testi (birim + entegrasyon) + 80 statik kontrol |
 
-Mimari doğruluk notu: Bu aşamadaki ölçüler blockout varsayımlarıdır. Fotoğraf, plan veya yerinde ölçümle doğrulanmadan gerçek binanın kesin ölçüsü olarak değerlendirilmemelidir. Bodrum ve üst katlar sonraki dikey dilimlerde aynı mimari standarda göre eklenecektir.
+Bu sürümde **tarayıcı içi otomatik test çalıştırılmadı** (geliştirme ortamında tarayıcı yok).
+Tarayıcı davranışı için `docs/testing.md` içindeki manuel kontrol listesi kullanılmalıdır.
 
-## Teknoloji
+## Çalıştırma
 
-- Three.js 0.188.0 (r188), WebGL 2 taban çizgisi.
-- HTML, CSS ve JavaScript ES modules.
-- GLB / glTF 2.0 varlıkları.
-- GitHub Pages dağıtımı ve GitHub Actions doğrulaması.
+```bash
+npm run serve      # http://0.0.0.0:4173 (statik sunucu, bağımlılık yok)
+npm test           # birim + entegrasyon testleri
+npm run smoke      # statik sözleşme kontrolleri
+npm run build      # dist/ (yayın derlemesi, CACHE_TAG damgalı)
+npm run verify     # check + build + tekrar kontrol
+```
 
-WebGPU zorunlu tutulmaz. İlk sürümde yaygın cihaz uyumluluğu için WebGL 2 yolu esas alınır.
-
-## Kaynak yapısı
-
-    src/
-      app/            Uygulama başlangıcı ve ana döngü
-      config.js       Ölçek ve kalite parametreleri
-      controls/       Klavye ve dokunmatik giriş
-      game/           Oyuncu hareketi
-      interaction/    Kapı etkileşimi ve animasyonu
-      render/         Renderer ve resize yönetimi
-      world/          Mimari sahne, malzemeler ve varlıklar
-    public/models/    Lisans bilgisi kayıtlı GLB modeller
-    scripts/          Otomatik kaynak kontrolleri
+Node 20+ gerekir. Kurulum adımı yoktur: three.js `vendor/three/` altında paketlenmiştir,
+harici CDN veya `npm install` gerekmez.
 
 ## Kontroller
 
-| Eylem | Bilgisayar | Telefon |
+| Eylem | Masaüstü | Dokunmatik |
 |---|---|---|
-| Hareket | W / A / S / D | Sol joystick |
-| Bakış | Fare | Sağ alanı sürükle |
-| Kapı | E (tek basış) | E düğmesi |
-| Menü | ESC / fare kilidini bırak | Oyunu yeniden aç |
+| Hareket | `W` `A` `S` `D` / ok tuşları | Sol yarıda oluşan joystick |
+| Koşma | `Shift` | — |
+| Bakış | Fare (tıklayınca kilitlenir) | Sağ yarıda sürükle |
+| Zıplama | `Space` | `↑` düğmesi |
+| Kapı aç/kapat | `E` | `E` düğmesi |
+| Harita | `M` | `M` düğmesi |
+| Hata ayıklama | `F3` | — |
+| Menü | `Esc` | Menü düğmesi |
 
-## Doğrulama
+Ayrıntı ve test eşlemesi: [`docs/controls.md`](docs/controls.md).
 
-GitHub Actions, dağıtımdan önce:
-1. Tüm JavaScript modüllerinin sözdizimini kontrol eder.
-2. Yerel modül import yollarının mevcut olduğunu doğrular.
-3. Mobil giriş, kapı süpürme çarpışması, PBR ve GLB yedek kontrollerini arar.
-4. Gerekli GLB dosyalarının depoda olduğunu doğrular.
+## Kaynak yapısı
 
-Bu kontroller gerçek tarayıcı davranış testi, mimari ölçüm veya Android/iOS cihaz FPS testi değildir. Bu doğrulamalar ayrıca yapılmalıdır.
+```
+src/
+  config.js              Ölçüler, kalite profilleri, doğuş noktası, CACHE_TAG
+  core/math.js           Saf matematik (dikdörtgen, doğru parçası, PRNG)
+  data/building.js       Bina verisi: hücreler, odalar, kapılar, pencereler, merdivenler
+  world/plan.js          Plandan geometri: duvarlar, döşemeler, açıklıklar, basamaklar, korkuluklar
+  world/architecture.js  Plandan görsel parçalar + çarpışma + yürüme yüzeyleri + ışıklar
+  world/furniture.js     Mobilya tür kütüphanesi (parçalar)
+  world/furniture-layout.js  Oda bazlı deklaratif yerleşim + doğrulama
+  world/assemble.js      Mimari + mobilya + çarpışma tek dünyada
+  world/locate.js        (x, y, z) → kat + oda
+  physics/collision.js   Kapsül fiziği, uzamsal ızgara, basamak, tavan
+  interaction/door-geometry.js  Saf kapı matematiği (test edilebilir)
+  interaction/doors.js   Kapı kanatları, animasyon, hareketli çarpışma kutuları
+  controls/input.js      Klavye, fare kilidi, çoklu dokunuş (joystick + bakış + E)
+  game/player.js         Birinci şahıs kontrolcü
+  render/                Renderer, malzemeler, instancing sahne kurucusu
+  ui/                    HUD ve harita
+  app/main.js            Açılış, döngü, kalite yönetimi
+tests/unit               Saf mantık testleri
+tests/integration        Dünya, fizik, konum testleri
+scripts/                 serve, build, smoke-test
+vendor/three/            three.js r188 + GLTFLoader, BufferGeometryUtils, RoomEnvironment
+```
 
-## Varlık lisansı
+## Belgeler
 
-public/models/ASSET-LICENSE.txt içindeki Quaternius CC0 1.0 kaynak/lisans notu korunmalıdır.
+- [Mimari varsayımlar](docs/architecture-assumptions.md)
+- [Veri modeli ve ölçüm şeması](docs/data-model.md)
+- [Kontroller](docs/controls.md)
+- [Testler ve test matrisi](docs/testing.md)
+- [Performans protokolü](docs/performance.md)
+- [Dağıtım](docs/deployment.md)
+- [Denetim bulgularının durumu](docs/audit-status.md)
+- [Varlık lisansları](docs/asset-licenses.md)
+- [Bilinen boşluklar ve teknik borç](docs/known-gaps.md)
 
+## Eski sürüm
 
-## Mobil kontroller
-
-- Telefonu yatay konumda kullanın; portre konumunda yatay çevirme ekranı gösterilir.
-- Sol joystick hareket içindir.
-- Ekranın sağ tarafını sürükleyerek kamerayı yatay ve dikey döndürün.
-- `E` düğmesi yakındaki kapıyla etkileşim kurar.
+`legacy.html` ilk prototiptir ve bilinçli olarak korunmuştur. `denetim/` klasöründeki
+teknik denetim sayfası da korunur; bulgu kimlikleri (YS-04-01 … YS-04-09) değiştirilmez,
+durumları `docs/audit-status.md` içinde kanıtlarıyla izlenir.

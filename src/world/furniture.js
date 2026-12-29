@@ -1,0 +1,461 @@
+/**
+ * MOBİLYA ÜRETİCİ — deklaratif yerleşimden görsel parçalar ve collider'lar.
+ *
+ * Her mobilya öğesi kendi ayak izini (w × d), yüksekliğini ve dönüşünü bildirir.
+ * Görsel parçalar ve çarpışma kutusu AYNI öğeden üretilir; böylece "görünen
+ * koltuk" ile "çarpışan koltuk" birbirinden kopmaz.
+ *
+ * Koordinatlar öğe yerelindedir: +X sağ, +Y yukarı, +Z öne. Öğe merkezi (0, 0, 0)
+ * ve zemin y=0'dır.
+ */
+
+import { seededRandom } from '../core/math.js';
+
+const rand = seededRandom(20261229);
+
+function b(mat, c, s, options = {}) {
+  return {
+    kind: 'box',
+    mat,
+    c,
+    s,
+    rot: options.rot || null,
+    shadow: options.shadow || 'both',
+    solid: false
+  };
+}
+
+function cyl(mat, c, r, h, options = {}) {
+  return {
+    kind: 'cyl',
+    mat,
+    c,
+    r,
+    h,
+    rot: options.rot || null,
+    shadow: options.shadow || 'both',
+    solid: false
+  };
+}
+
+function chairParts(mat = 'wood', fabric = 'fabric') {
+  const parts = [];
+  const legY = 0.22;
+  for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) {
+    parts.push(b(mat, [x, legY, z], [0.045, 0.44, 0.045]));
+  }
+  parts.push(b(mat, [0, 0.45, 0], [0.46, 0.05, 0.46]));
+  parts.push(b(fabric, [0, 0.475, 0], [0.42, 0.02, 0.42]));
+  parts.push(b(mat, [0, 0.72, -0.205], [0.46, 0.5, 0.05]));
+  parts.push(b(fabric, [0, 0.73, -0.178], [0.38, 0.42, 0.02]));
+  return parts;
+}
+
+const BUILDERS = {
+  chair(item) {
+    return { parts: chairParts(item.opts?.mat || 'wood') };
+  },
+
+  stool(item) {
+    const parts = [b('wood', [0, 0.44, 0], [0.38, 0.05, 0.38])];
+    for (const [x, z] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]]) {
+      parts.push(b('metal', [x, 0.21, z], [0.03, 0.43, 0.03]));
+    }
+    return { parts };
+  },
+
+  table(item) {
+    const { w, d } = item;
+    const parts = [
+      b('wood', [0, 0.735, 0], [w, 0.05, d]),
+      b('woodDark', [0, 0.695, 0], [w - 0.12, 0.06, 0.08])
+    ];
+    for (const [x, z] of [[-w / 2 + 0.08, -d / 2 + 0.08], [w / 2 - 0.08, -d / 2 + 0.08], [-w / 2 + 0.08, d / 2 - 0.08], [w / 2 - 0.08, d / 2 - 0.08]]) {
+      parts.push(b('metal', [x, 0.36, z], [0.05, 0.71, 0.05]));
+    }
+    parts.push(b('metal', [0, 0.16, 0], [w - 0.24, 0.03, 0.03]));
+    return { parts };
+  },
+
+  desk(item) {
+    const { w, d } = item;
+    const parts = [
+      b('wood', [0, 0.74, 0], [w, 0.045, d]),
+      b('woodDark', [0, 0.505, d / 2 - 0.08], [w - 0.06, 0.42, 0.05]),
+      b('metal', [0, 0.26, d / 2 - 0.14], [w - 0.16, 0.02, 0.02])
+    ];
+    for (const x of [-w / 2 + 0.07, w / 2 - 0.07]) {
+      parts.push(b('woodDark', [x, 0.36, 0], [0.05, 0.71, d - 0.06]));
+    }
+    // Üstte birkaç kitap ve kalem
+    parts.push(b('paper', [-w * 0.18, 0.775, -0.02], [0.24, 0.012, 0.32], { rot: [0, 0.12, 0] }));
+    parts.push(b('accent', [w * 0.2, 0.775, 0.05], [0.22, 0.03, 0.16], { rot: [0, -0.2, 0] }));
+    return { parts };
+  },
+
+  bunk(item) {
+    const { w, d, h } = item;
+    const parts = [];
+    const post = 0.06;
+    for (const x of [-w / 2 + post / 2, w / 2 - post / 2]) {
+      for (const z of [-d / 2 + post / 2, d / 2 - post / 2]) {
+        parts.push(b('woodDark', [x, h / 2, z], [post, h, post]));
+      }
+    }
+    for (const y of [0.38, 1.18]) {
+      parts.push(b('wood', [0, y, 0], [w - 0.06, 0.08, d - 0.06]));
+      parts.push(b('fabric', [0, y + 0.1, 0], [w - 0.16, 0.13, d - 0.16]));
+      parts.push(b('paper', [0, y + 0.18, d / 2 - 0.36], [w - 0.4, 0.07, 0.3], { shadow: 'receive' }));
+    }
+    for (const y of [0.95, 1.55]) {
+      parts.push(b('wood', [0, y, -d / 2 + post / 2], [w, 0.06, 0.04]));
+    }
+    parts.push(b('wood', [w / 2 - 0.02, 0.78, 0], [0.03, 0.82, d - 0.1]));
+    // Merdiven
+    const ladderX = w / 2 - 0.16;
+    parts.push(b('metal', [ladderX, 0.58, -d / 2 + 0.12], [0.03, 1.16, 0.03]));
+    parts.push(b('metal', [ladderX, 0.58, -d / 2 + 0.42], [0.03, 1.16, 0.03]));
+    for (const y of [0.26, 0.62, 0.98]) {
+      parts.push(b('metal', [ladderX, y, -d / 2 + 0.27], [0.025, 0.025, 0.3]));
+    }
+    return { parts };
+  },
+
+  wardrobe(item) {
+    const { w, d, h } = item;
+    const parts = [
+      b('wood', [0, h / 2, 0], [w, h, d]),
+      b('woodDark', [0, 0.05, 0], [w, 0.08, d + 0.02]),
+      b('woodDark', [-w / 4, h * 0.52, d / 2 + 0.005], [w / 2 - 0.03, h * 0.9, 0.02]),
+      b('woodDark', [w / 4, h * 0.52, d / 2 + 0.005], [w / 2 - 0.03, h * 0.9, 0.02]),
+      b('metal', [-0.04, h * 0.55, d / 2 + 0.025], [0.025, 0.16, 0.025]),
+      b('metal', [0.04, h * 0.55, d / 2 + 0.025], [0.025, 0.16, 0.025])
+    ];
+    return { parts };
+  },
+
+  shelf(item) {
+    const { w, d, h } = item;
+    const parts = [
+      b('woodDark', [-w / 2 + 0.02, h / 2, 0], [0.04, h, d]),
+      b('woodDark', [w / 2 - 0.02, h / 2, 0], [0.04, h, d]),
+      b('woodDark', [0, h / 2, -d / 2 + 0.015], [w, h, 0.03])
+    ];
+    const levels = Math.max(3, Math.round(h / 0.4));
+    for (let i = 0; i < levels; i += 1) {
+      const y = 0.06 + (h - 0.12) * (i / (levels - 1));
+      parts.push(b('wood', [0, y, 0], [w - 0.06, 0.035, d - 0.02]));
+      if (i < levels - 1) {
+        let cursor = -w / 2 + 0.08;
+        while (cursor < w / 2 - 0.16) {
+          const width = 0.05 + rand() * 0.055;
+          const height = 0.18 + rand() * 0.09;
+          const palette = ['accent', 'fabricBlue', 'paper', 'plant', 'woodDark'];
+          parts.push(
+            b(palette[Math.floor(rand() * palette.length)], [cursor + width / 2, y + 0.02 + height / 2, 0.01], [width, height, d - 0.08])
+          );
+          cursor += width + 0.012;
+        }
+      }
+    }
+    return { parts };
+  },
+
+  bookshelf(item) {
+    return BUILDERS.shelf(item);
+  },
+
+  locker(item) {
+    const { w, d, h } = item;
+    const parts = [
+      b('metal', [0, h / 2, 0], [w, h, d]),
+      b('woodDark', [0, 0.05, 0], [w, 0.08, d + 0.01]),
+      b('metal', [0, h * 0.5, d / 2 + 0.006], [w - 0.06, h - 0.2, 0.012]),
+      b('black', [-w / 4, h * 0.5, d / 2 + 0.02], [0.02, 0.12, 0.02]),
+      b('black', [w / 4, h * 0.5, d / 2 + 0.02], [0.02, 0.12, 0.02])
+    ];
+    const vents = Math.floor(h / 0.32);
+    for (let i = 0; i < vents; i += 1) {
+      parts.push(b('black', [0, 0.22 + i * 0.32, d / 2 + 0.014], [w - 0.16, 0.015, 0.008], { shadow: 'none' }));
+    }
+    return { parts };
+  },
+
+  sink(item) {
+    const { w } = item;
+    const parts = [
+      b('ceramic', [0, 0.82, 0], [w, 0.16, 0.45]),
+      b('ceramic', [0, 0.9, -0.02], [w - 0.12, 0.04, 0.3], { shadow: 'receive' }),
+      cyl('metal', [0, 0.95, -0.14], 0.022, 0.2),
+      b('metal', [0, 1.04, -0.08], [0.035, 0.03, 0.14]),
+      cyl('ceramic', [0, 0.42, 0.02], 0.09, 0.66)
+    ];
+    parts.push(b('metal', [0, 0.63, 0.14], [0.028, 0.14, 0.028]));
+    return { parts };
+  },
+
+  mirror(item) {
+    const { w, h } = item;
+    return {
+      parts: [
+        b('trim', [0, h / 2, -0.015], [w, h, 0.03]),
+        b('mirror', [0, h / 2, 0.005], [w - 0.06, h - 0.06, 0.012])
+      ]
+    };
+  },
+
+  toilet(item) {
+    return {
+      parts: [
+        b('ceramic', [0, 0.2, 0], [0.38, 0.4, 0.55]),
+        b('ceramic', [0, 0.43, 0.02], [0.42, 0.06, 0.55]),
+        b('ceramic', [0, 0.68, -0.2], [0.42, 0.5, 0.2]),
+        b('metal', [0.12, 0.92, -0.2], [0.08, 0.02, 0.08]),
+        cyl('metal', [0, 0.4, 0.3], 0.02, 0.2)
+      ]
+    };
+  },
+
+  stall(item) {
+    const { w, d, h } = item;
+    const parts = [
+      b('ceramic', [-w / 2 + 0.02, h / 2, 0], [0.035, h, d]),
+      b('ceramic', [w / 2 - 0.02, h / 2, 0], [0.035, h, d]),
+      b('wood', [0, h - 0.05, d / 2 - 0.02], [w, 0.03, 0.03])
+    ];
+    parts.push(b('wood', [0.06, h / 2 - 0.03, d / 2 - 0.03], [w - 0.24, h - 0.24, 0.03]));
+    parts.push(b('metal', [-w / 2 + 0.14, h * 0.5, d / 2 + 0.005], [0.03, 0.1, 0.02]));
+    return { parts };
+  },
+
+  shower(item) {
+    const { w, d, h } = item;
+    return {
+      parts: [
+        b('ceramic', [0, 0.04, 0], [w, 0.08, d]),
+        b('tile', [-w / 2 + 0.02, h / 2, 0], [0.04, h, d]),
+        b('tile', [0, h / 2, -d / 2 + 0.02], [w, h, 0.04]),
+        b('glass', [w / 2 - 0.02, h / 2 - 0.06, 0], [0.012, h - 0.24, d - 0.1], { shadow: 'none' }),
+        cyl('metal', [w / 2 - 0.16, h - 0.22, -d / 2 + 0.16], 0.02, 0.5, { rot: [0.9, 0, 0] }),
+        cyl('metal', [w / 2 - 0.16, h - 0.42, -d / 2 + 0.3], 0.09, 0.04),
+        b('metal', [0, 0.09, 0], [0.12, 0.01, 0.12], { shadow: 'none' })
+      ]
+    };
+  },
+
+  couch(item) {
+    const { w, d, h } = item;
+    const parts = [
+      b('black', [0, 0.12, 0], [w - 0.1, 0.24, d - 0.1]),
+      b('fabricBlue', [0, 0.34, 0.02], [w - 0.2, 0.2, d - 0.28]),
+      b('fabricBlue', [0, h / 2 + 0.08, -d / 2 + 0.13], [w, h - 0.24, 0.22]),
+      b('fabricBlue', [-w / 2 + 0.11, h / 2 - 0.02, 0.02], [0.2, h - 0.34, d - 0.1]),
+      b('fabricBlue', [w / 2 - 0.11, h / 2 - 0.02, 0.02], [0.2, h - 0.34, d - 0.1]),
+      b('accent', [-w * 0.2, 0.52, 0.04], [0.34, 0.16, 0.3]),
+      b('paper', [w * 0.2, 0.52, 0.02], [0.3, 0.14, 0.28])
+    ];
+    for (const x of [-w / 2 + 0.14, w / 2 - 0.14]) {
+      parts.push(b('woodDark', [x, 0.02, 0.02], [0.08, 0.05, d - 0.24]));
+    }
+    return { parts };
+  },
+
+  armchair(item) {
+    return BUILDERS.couch({ ...item, w: item.w || 0.9, d: item.d || 0.85, h: item.h || 0.95 });
+  },
+
+  coffeeTable(item) {
+    const { w, d } = item;
+    const parts = [b('woodDark', [0, 0.4, 0], [w, 0.05, d]), b('glass', [0, 0.43, 0], [w - 0.12, 0.01, d - 0.12], { shadow: 'none' })];
+    for (const [x, z] of [[-w / 2 + 0.07, -d / 2 + 0.07], [w / 2 - 0.07, -d / 2 + 0.07], [-w / 2 + 0.07, d / 2 - 0.07], [w / 2 - 0.07, d / 2 - 0.07]]) {
+      parts.push(b('metal', [x, 0.2, z], [0.035, 0.4, 0.035]));
+    }
+    parts.push(b('paper', [0.1, 0.445, 0.05], [0.26, 0.02, 0.2], { rot: [0, 0.3, 0] }));
+    return { parts };
+  },
+
+  rug(item) {
+    const { w, d } = item;
+    return {
+      parts: [
+        b('rug', [0, 0.012, 0], [w, 0.02, d], { shadow: 'receive' }),
+        b('rugAccent', [0, 0.022, 0], [w - 0.28, 0.012, d - 0.28], { shadow: 'receive' })
+      ]
+    };
+  },
+
+  plant(item) {
+    const { h } = item;
+    const parts = [
+      cyl('ceramic', [0, 0.24, 0], 0.24, 0.48),
+      cyl('soil', [0, 0.47, 0], 0.2, 0.03),
+      cyl('woodDark', [0, h * 0.55, 0], 0.035, h * 0.75),
+      cyl('plant', [0, h * 0.82, 0], 0.36, 0.5),
+      cyl('plant', [0.16, h * 1.02, 0.1], 0.28, 0.42),
+      cyl('plant', [-0.15, h * 1.06, -0.08], 0.26, 0.38)
+    ];
+    return { parts };
+  },
+
+  whiteboard(item) {
+    const { w, h } = item;
+    return {
+      parts: [
+        b('metal', [0, h / 2, 0], [w, h, 0.05]),
+        b('paper', [0, h / 2, 0.03], [w - 0.1, h - 0.1, 0.02]),
+        b('metal', [0, 0.12, 0.08], [w - 0.1, 0.04, 0.1]),
+        b('accent', [-w * 0.2, h * 0.55, 0.045], [0.18, 0.03, 0.02]),
+        b('fabricBlue', [w * 0.1, h * 0.4, 0.045], [0.3, 0.03, 0.02])
+      ]
+    };
+  },
+
+  noticeboard(item) {
+    const { w, h } = item;
+    return {
+      parts: [
+        b('woodDark', [0, h / 2, 0], [w, h, 0.045]),
+        b('cork', [0, h / 2, 0.026], [w - 0.1, h - 0.1, 0.02]),
+        b('paper', [-w * 0.2, h * 0.55, 0.04], [0.24, 0.3, 0.01], { rot: [0, 0, 0.03] }),
+        b('accent', [w * 0.22, h * 0.45, 0.04], [0.2, 0.26, 0.01], { rot: [0, 0, -0.05] })
+      ]
+    };
+  },
+
+  bench(item) {
+    const { w, d } = item;
+    const parts = [
+      b('wood', [0, 0.44, 0], [w, 0.06, d]),
+      b('woodDark', [0, 0.22, -d / 2 + 0.06], [w, 0.44, 0.06]),
+      b('woodDark', [0, 0.22, d / 2 - 0.06], [w, 0.44, 0.06])
+    ];
+    return { parts };
+  },
+
+  crate(item) {
+    const { w, d, h } = item;
+    const parts = [
+      b('wood', [0, h / 2, 0], [w, h, d]),
+      b('woodDark', [0, h - 0.03, 0], [w + 0.02, 0.05, d + 0.02]),
+      b('woodDark', [-w / 2 + 0.03, h / 2, d / 2 + 0.01], [0.05, h, 0.02]),
+      b('woodDark', [w / 2 - 0.03, h / 2, d / 2 + 0.01], [0.05, h, 0.02]),
+      b('paper', [0, h * 0.7, d / 2 + 0.025], [w * 0.5, h * 0.2, 0.01])
+    ];
+    return { parts };
+  },
+
+  waterTank(item) {
+    const { h } = item;
+    return {
+      parts: [
+        cyl('metal', [0, h / 2, 0], 0.55, h),
+        cyl('metal', [0, h + 0.03, 0], 0.58, 0.06),
+        cyl('metal', [0, 0.08, 0], 0.58, 0.1),
+        b('accent', [0, h * 0.6, 0.54], [0.5, 0.12, 0.03])
+      ]
+    };
+  },
+
+  extinguisher(item) {
+    return {
+      parts: [
+        cyl('accent', [0, 0.32, 0], 0.09, 0.62),
+        cyl('black', [0, 0.65, 0], 0.05, 0.08),
+        b('black', [0.06, 0.58, 0], [0.03, 0.16, 0.03]),
+        b('metal', [0, 0.64, 0.06], [0.06, 0.02, 0.1])
+      ]
+    };
+  },
+
+  bin(item) {
+    return {
+      parts: [cyl('metal', [0, 0.3, 0], 0.16, 0.6), cyl('black', [0, 0.61, 0], 0.17, 0.03)]
+    };
+  },
+
+  counter(item) {
+    const { w, d, h } = item;
+    const parts = [
+      b('woodDark', [0, (h - 0.08) / 2, 0], [w, h - 0.08, d]),
+      b('stone', [0, h - 0.04, 0], [w + 0.06, 0.08, d + 0.06]),
+      b('metal', [0, h * 0.45, d / 2 + 0.005], [w - 0.2, 0.03, 0.02]),
+      b('metal', [0, h * 0.75, d / 2 + 0.005], [w - 0.2, 0.03, 0.02])
+    ];
+    for (let i = 0; i < Math.floor(w / 0.7); i += 1) {
+      const x = -w / 2 + 0.35 + i * 0.7;
+      parts.push(b('metal', [x, (h - 0.08) / 2, d / 2 + 0.01], [0.6, h - 0.2, 0.02]));
+      parts.push(b('black', [x + 0.22, h * 0.55, d / 2 + 0.03], [0.03, 0.14, 0.03]));
+    }
+    // Üst raf
+    parts.push(b('metal', [0, h + 0.5, -d / 2 + 0.12], [w - 0.2, 0.04, 0.24]));
+    parts.push(b('metal', [0, h + 0.25, -d / 2 + 0.12], [w - 0.2, 0.03, 0.2]));
+    for (const x of [-w / 2 + 0.2, w / 2 - 0.2]) {
+      parts.push(b('metal', [x, h + 0.3, -d / 2 + 0.12], [0.03, 0.55, 0.03]));
+    }
+    return { parts };
+  },
+
+  curtain(item) {
+    const { w, h } = item;
+    return {
+      parts: [
+        b('fabric', [0, h / 2, 0], [w, h, 0.05]),
+        cyl('metal', [0, h + 0.03, 0], 0.018, w + 0.2, { rot: [0, 0, Math.PI / 2] })
+      ]
+    };
+  },
+
+  mopSink(item) {
+    return {
+      parts: [
+        b('ceramic', [0, 0.3, 0], [0.6, 0.6, 0.5]),
+        b('metal', [0, 0.62, 0], [0.64, 0.04, 0.54]),
+        cyl('metal', [0, 0.9, -0.2], 0.02, 0.6)
+      ]
+    };
+  },
+
+  paperTowel(item) {
+    return {
+      parts: [
+        b('metal', [0, 1.15, 0], [0.3, 0.4, 0.2]),
+        b('paper', [0, 1.05, 0.11], [0.22, 0.24, 0.02])
+      ]
+    };
+  },
+
+  shelfUnit(item) {
+    const { w, d, h } = item;
+    const parts = [];
+    for (let i = 0; i < 4; i += 1) {
+      const y = 0.08 + (h - 0.16) * (i / 3);
+      parts.push(b('metal', [0, y, 0], [w, 0.04, d]));
+    }
+    for (const x of [-w / 2 + 0.02, w / 2 - 0.02]) {
+      for (const z of [-d / 2 + 0.02, d / 2 - 0.02]) {
+        parts.push(b('metal', [x, h / 2, z], [0.04, h, 0.04]));
+      }
+    }
+    return { parts };
+  },
+
+  coveredFurniture(item) {
+    const { w, d, h } = item;
+    return {
+      parts: [
+        b('fabric', [0, h / 2, 0], [w, h, d]),
+        b('paper', [0, h + 0.005, 0], [w - 0.1, 0.02, d - 0.1])
+      ]
+    };
+  }
+};
+
+export function buildFurnitureItem(item) {
+  const builder = BUILDERS[item.type];
+  if (!builder) {
+    return { parts: [b('wood', [0, item.h / 2, 0], [item.w, item.h, item.d])], unknown: true };
+  }
+  return builder(item);
+}
+
+export const FURNITURE_TYPES = Object.keys(BUILDERS);

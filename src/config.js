@@ -1,19 +1,153 @@
-export const CONFIG = Object.freeze({
-  engine: Object.freeze({ threeVersion: "0.188.0" }),
-  world: Object.freeze({
-    corridorWidth: 3.6,
-    corridorStartZ: -10.5,
-    corridorEndZ: 10.5,
-    ceilingHeight: 3.15,
-    wallThickness: 0.18,
-    doorWidth: 1.28,
-    doorHeight: 2.2,
-    doorCenterZ: -1.15,
-    roomWidth: 8.4,
-    roomDepth: 12.2
-  }),
-  player: Object.freeze({ radius: 0.27, height: 1.72, eyeHeight: 1.62, speed: 3.0 }),
-  renderer: Object.freeze({ desktopDpr: 1.65, mobileDpr: 1.18, shadowMapSize: 1536, targetFrameMs: 16.67 })
+/**
+ * Merkezi yapılandırma — tek ölçü kaynağı.
+ *
+ * SÖZLEŞME
+ * - Dünya birimi: 1 Three.js birimi = 1 metre. Bütün ölçüler metredir.
+ * - Koordinat sistemi: Y yukarı, +X doğu, +Z güney. Bina kuzeyi -Z'dir.
+ * - Kat kotları Y üzerinden yönetilir; kat yüksekliği bitmiş zemin kotları arasıdır.
+ *
+ * Ölçü güvenilirliği: Aşağıdaki kat yüksekliği, koridor genişliği ve kapı ölçüleri
+ * kullanıcı fotoğrafı/planı ile doğrulanmamıştır; BLOKOUT VARSAYIMIDIR.
+ * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
+ */
+
+export const VERSION = '2026.12.29-r2';
+export const CACHE_TAG = 'yurt-2026-12-29-r2';
+export const UNIT = 'meter';
+
+export const BUILDING = Object.freeze({
+  id: 'abdulhamid-han-fen-lisesi-pansiyonu',
+  name: 'Abdülhamid Han Fen Lisesi Pansiyonu',
+  shortName: 'Yurt Simülatör',
+  floorHeight: 3.2, // geçici (blokout)
+  slabThickness: 0.22,
+  wallThickness: Object.freeze({ interior: 0.12, exterior: 0.32 }),
+  parapetHeight: 0.85,
+  roofThickness: 0.24,
+  // Geçici ölçüler — mimari referansla doğrulanacak
+  doorHeight: 2.1,
+  doorWidth: 0.95,
+  doubleDoorWidth: 1.7,
+  entranceDoorWidth: 2.0,
+  window: Object.freeze({ sill: 0.95, height: 1.5, width: 1.6 }),
+  corridorWidth: 2.3,
+  stair: Object.freeze({
+    riseCount: 16, // kat başına basamak sayısı (8 + 8)
+    flightWidth: 2.2,
+    parapetThickness: 0.16,
+    landingDepth: 1.2,
+    stripDepth: 1.0,
+    handrailHeight: 0.95
+  })
 });
 
-export const WORLD_STATUS = "Prototip ölçüleri; mimari referansla doğrulanacak.";
+export const CAMERA = Object.freeze({
+  fov: 72,
+  near: 0.05,
+  far: 150,
+  pitchLimit: 1.45, // ~83°, kamera baş aşağı dönmez
+  eyeHeight: 1.62
+});
+
+export const PLAYER = Object.freeze({
+  radius: 0.28,
+  height: 1.76,
+  eyeHeight: CAMERA.eyeHeight,
+  walkSpeed: 2.75,
+  runSpeed: 4.5,
+  acceleration: 13,
+  airAcceleration: 4.5,
+  gravity: 20,
+  jumpSpeed: 4.2,
+  stepHeight: 0.34,
+  maxStepDown: 0.38,
+  pitchLimit: CAMERA.pitchLimit,
+  bobAmplitude: 0.026,
+  maxFrameTime: 0.05,
+  doorReach: 2.4,
+  doorAimDot: 0.35
+});
+
+export const INPUT = Object.freeze({
+  mouseSensitivity: 0.0022,
+  touchSensitivity: 0.0042,
+  minSensitivityScale: 0.4,
+  maxSensitivityScale: 2.2,
+  joystickRadius: 46,
+  keyLookSpeed: 1.9, // ok tuşları ile bakış (erişilebilirlik)
+  pointerLockEnabled: true
+});
+
+export const QUALITY_PROFILES = Object.freeze({
+  low: Object.freeze({
+    id: 'low',
+    label: 'Düşük',
+    maxDpr: 1.0,
+    resolutionScale: 0.85,
+    shadows: false,
+    shadowMapSize: 0,
+    antialias: false,
+    pointLights: 2,
+    anisotropy: 2,
+    environment: false,
+    shadowDistance: 0,
+    description: 'Eski / ısınan cihazlar için dengeli görünüm'
+  }),
+  medium: Object.freeze({
+    id: 'medium',
+    label: 'Orta',
+    maxDpr: 1.5,
+    resolutionScale: 1.0,
+    shadows: true,
+    shadowMapSize: 1024,
+    antialias: true,
+    pointLights: 4,
+    anisotropy: 4,
+    environment: true,
+    shadowDistance: 26,
+    description: 'Varsayılan mobil profil'
+  }),
+  high: Object.freeze({
+    id: 'high',
+    label: 'Yüksek',
+    maxDpr: 2.0,
+    resolutionScale: 1.0,
+    shadows: true,
+    shadowMapSize: 2048,
+    antialias: true,
+    pointLights: 7,
+    anisotropy: 8,
+    environment: true,
+    shadowDistance: 34,
+    description: 'Masaüstü ve güçlü cihazlar'
+  })
+});
+
+export const AUTO_QUALITY = Object.freeze({
+  startProfile: 'medium',
+  sampleWindow: 2.0, // saniye
+  downshiftFrameMs: 26,
+  upshiftFrameMs: 14,
+  minChangeInterval: 7.0, // saniye — titrek profil değişimini engeller
+  maxResolutionScale: 1.0,
+  minResolutionScale: 0.6,
+  step: 0.1
+});
+
+export const SPAWN = Object.freeze({
+  floorId: 'ground',
+  position: Object.freeze([0, 0, 11.4]),
+  yaw: 0, // -Z yönüne (koridorun içine) bakar
+  pitch: 0
+});
+
+export const STORAGE_KEYS = Object.freeze({
+  settings: 'yurt.simulator.settings.v2'
+});
+
+export const WORLD_STATUS =
+  'Blokout: kat yükseklikleri, koridor genişliği, kapı ve merdiven ölçüleri mimari referansla doğrulanacak.';
+
+export function qualityProfile(id) {
+  return QUALITY_PROFILES[id] || QUALITY_PROFILES.medium;
+}

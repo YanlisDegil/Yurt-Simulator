@@ -1,0 +1,242 @@
+/**
+ * SAHNE KURUCUSU — montajlanmış dünyayı Three.js sahnesine çevirir.
+ *
+ * Performans stratejisi:
+ *  - Statik mimari + mobilya parçaları (kind|malzeme|gölge) gruplarına ayrılır
+ *    ve InstancedMesh ile tek çizim çağrısında çizilir (binlerce parça, ~60 çağrı).
+ *  - Oda etiketleri kat başına tek atlas dokusu + tek birleşik geometri.
+ *  - Nokta ışıkları havuzlanır: yalnızca oyuncuya en yakın N ışık aktiftir.
+ */
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 12, 1);
+
+const _matrix = new THREE.Matrix4();
+const _position = new THREE.Vector3();
+const _quat = new THREE.Quaternion();
+const _scale = new THREE.Vector3();
+const _euler = new THREE.Euler();
+const _qYaw = new THREE.Quaternion();
+
+function partMatrix(part, target) {
+  _position.set(part.c[0], part.c[1], part.c[2]);
+  _qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), part.yaw || 0);
+  if (part.rot) {
+    _euler.set(part.rot[0], part.rot[1], part.rot[2]);
+    _quat.setFromEuler(_euler);
+    _quat.premultiply(_qYaw);
+  } else {
+    _quat.copy(_qYaw);
+  }
+  if (part.kind === 'cyl') _scale.set(part.r, part.h, part.r);
+  else _scale.set(part.s[0], part.s[1], part.s[2]);
+  return target.compose(_position, _quat, _scale);
+}
+
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+export function buildScene(world, { materials, quality, scene }) {
+  const geometry = new THREE.Group();
+  geometry.name = 'world';
+
+  const buckets = new Map();
+  for (const part of world.parts) {
+    const shadow = part.shadow || 'both';
+    const key = `${part.kind}|${part.mat}|${shadow}`;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { kind: part.kind, mat: part.mat, shadow, parts: [] };
+      buckets.set(key, bucket);
+    }
+    bucket.parts.push(part);
+  }
+
+  const meshes = [];
+  for (const bucket of buckets.values()) {
+    const material = materials.get(bucket.mat);
+    const instanced = new THREE.InstancedMesh(bucket.kind === 'cyl' ? CYL : BOX, material, bucket.parts.length);
+    instanced.name = `parts:${bucket.mat}:${bucket.kind}`;
+    const castShadow = bucket.shadow === 'both' || bucket.shadow === 'cast';
+    instanced.castShadow = castShadow && quality.shadows;
+    instanced.receiveShadow = bucket.shadow !== 'none';
+    for (let i = 0; i < bucket.parts.length; i += 1) {
+      partMatrix(bucket.parts[i], _matrix);
+      instanced.setMatrixAt(i, _matrix);
+    }
+    instanced.instanceMatrix.needsUpdate = true;
+    instanced.computeBoundingSphere();
+    geometry.add(instanced);
+    meshes.push(instanced);
+  }
+
+  scene.add(geometry);
+
+  // ---- Oda etiketleri: kat başına tek atlas + tek geometri ----
+  const signsGroup = new THREE.Group();
+  signsGroup.name = 'signs';
+  const signMaterials = [];
+  const signGeometries = [];
+
+  const floors = world.plan.floors;
+  for (const floor of floors) {
+    const signs = world.signs.filter((sign) => {
+      const y = sign.position[1];
+      return y >= floor.elevation - 0.1 && y < floor.elevation + floor.height;
+    });
+    if (!signs.length) continue;
+
+    const columns = 4;
+    const rows = Math.ceil(signs.length / columns);
+    const cellW = 256;
+    const cellH = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = columns * cellW;
+    canvas.height = Math.max(1, rows) * cellH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#101418';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f3f0e6';
+    ctx.font = '600 30px "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
+    const pieces = [];
+    signs.forEach((sign, index) => {
+      const col = index % columns;
+      const row = Math.floor(index / columns);
+      ctx.fillText(sign.text, col * cellW + cellW / 2, row * cellH + cellH / 2, cellW - 16);
+
+      const plane = new THREE.PlaneGeometry(0.52, 0.17);
+      const uv = plane.attributes.uv;
+      const u0 = col / columns;
+      const u1 = (col + 1) / columns;
+      const v1 = 1 - row / rows;
+      const v0 = 1 - (row + 1) / rows;
+      for (let i = 0; i < uv.count; i += 1) {
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        uv.setXY(i, u0 + u * (u1 - u0), v0 + v * (v1 - v0));
+      }
+      const [nx, nz] = sign.normal;
+      const yaw = nx > 0.5 ? Math.PI / 2 : nx < -0.5 ? -Math.PI / 2 : nz >= 0 ? 0 : Math.PI;
+      plane.rotateY(yaw);
+      plane.translate(sign.position[0] + nx * 0.012, sign.position[1], sign.position[2] + nz * 0.012);
+      pieces.push(plane);
+    });
+
+    const merged = mergeGeometries(pieces, false);
+    for (const piece of pieces) piece.dispose();
+    if (!merged) continue;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(4, quality.anisotropy || 1);
+    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: false, toneMapped: false });
+    const mesh = new THREE.Mesh(merged, material);
+    mesh.name = `signs:${floor.id}`;
+    signsGroup.add(mesh);
+    signMaterials.push(material, texture);
+    signGeometries.push(merged);
+  }
+  scene.add(signsGroup);
+
+  // ---- Işıklar ----
+  const ambient = new THREE.AmbientLight(0xdfe6ef, quality.ambient ?? 1.15);
+  scene.add(ambient);
+  const hemi = new THREE.HemisphereLight(0xdfe9ff, 0x4b463d, 0.55);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff2df, 2.1);
+  sun.position.set(18, 26, 14);
+  sun.target.position.set(0, 0, 0);
+  sun.castShadow = quality.shadows;
+  if (quality.shadows) {
+    sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
+    const cam = sun.shadow.camera;
+    cam.left = -26;
+    cam.right = 26;
+    cam.top = 26;
+    cam.bottom = -26;
+    cam.near = 1;
+    cam.far = 80;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.035;
+    cam.updateProjectionMatrix();
+  }
+  scene.add(sun);
+  scene.add(sun.target);
+
+  // Nokta ışığı havuzu: yalnızca en yakın `count` ışık aktif
+  const poolSize = Math.max(0, quality.lightPool || 0);
+  const pool = [];
+  for (let i = 0; i < poolSize; i += 1) {
+    const light = new THREE.PointLight(0xffffff, 0, 8, 2);
+    light.castShadow = false;
+    scene.add(light);
+    pool.push(light);
+  }
+  const sorted = [];
+  let lastIndex = -1;
+
+  function updateLights(playerPosition) {
+    if (!poolSize) return;
+    sorted.length = 0;
+    for (let i = 0; i < world.lights.length; i += 1) {
+      const light = world.lights[i];
+      const dx = light.position[0] - playerPosition.x;
+      const dy = light.position[1] - playerPosition.y;
+      const dz = light.position[2] - playerPosition.z;
+      sorted.push({ light, d2: dx * dx + dy * dy + dz * dz });
+    }
+    sorted.sort((a, b) => a.d2 - b.d2);
+    let signature = 0;
+    for (let i = 0; i < poolSize; i += 1) {
+      const entry = sorted[i];
+      const light = pool[i];
+      if (!entry) {
+        light.intensity = 0;
+        continue;
+      }
+      light.position.set(entry.light.position[0], entry.light.position[1], entry.light.position[2]);
+      light.color.setHex(entry.light.color);
+      light.distance = entry.light.distance;
+      light.intensity = entry.light.intensity * (quality.lightScale ?? 1);
+      signature = (signature * 31 + Math.round(entry.d2)) | 0;
+    }
+    lastIndex = signature;
+  }
+
+  const fog = new THREE.FogExp2(0xcfd8e3, 0.0075);
+  scene.fog = fog;
+
+  function dispose() {
+    for (const mesh of meshes) {
+      scene.remove(mesh);
+      mesh.dispose();
+    }
+    for (const g of signGeometries) g.dispose();
+    for (const item of signMaterials) item.dispose && item.dispose();
+    scene.remove(geometry);
+    scene.remove(signsGroup);
+    scene.remove(ambient);
+    scene.remove(hemi);
+    sun.shadow?.map?.dispose();
+    scene.remove(sun);
+    scene.remove(sun.target);
+    for (const light of pool) scene.remove(light);
+  }
+
+  return {
+    group: geometry,
+    signs: signsGroup,
+    sun,
+    ambient,
+    hemi,
+    pool,
+    updateLights,
+    dispose,
+    drawCalls: meshes.length + signGeometries.length,
+    instanceCount: world.parts.length
+  };
+}
