@@ -3,6 +3,9 @@ import * as THREE from "three";
 const CLOSED_ANGLE = -Math.PI / 2;
 const SWING_ANGLE = Math.PI / 2;
 const DOOR_THICKNESS = 0.075;
+const pointA = new THREE.Vector3();
+const pointB = new THREE.Vector3();
+const segmentScratch = { ax: 0, az: 0, bx: 0, bz: 0 };
 
 export function createDoor({ parent, side, label, hingeX, hingeZ, width, height, materials, makeBox }) {
   const root = new THREE.Group();
@@ -14,7 +17,7 @@ export function createDoor({ parent, side, label, hingeX, hingeZ, width, height,
   };
   parent.add(root);
 
-  const leaf = makeBox(root, width / 2, height / 2, 0, width, height, DOOR_THICKNESS, materials.door, false, false);
+  const leaf = makeBox(root, width / 2, height / 2, 0, width, height, DOOR_THICKNESS, materials.door, false, true);
   leaf.userData.doorRoot = root;
   root.userData.leaf = leaf;
 
@@ -29,12 +32,15 @@ export function createDoor({ parent, side, label, hingeX, hingeZ, width, height,
 }
 
 function getDoorSegment(door, progress) {
-  const angle = CLOSED_ANGLE + door.userData.side * SWING_ANGLE * progress;
-  door.rotation.y = angle;
+  door.rotation.y = CLOSED_ANGLE + door.userData.side * SWING_ANGLE * progress;
   door.updateMatrixWorld(true);
-  const a = door.localToWorld(new THREE.Vector3(0, 0, 0));
-  const b = door.localToWorld(new THREE.Vector3(door.userData.width, 0, 0));
-  return { ax: a.x, az: a.z, bx: b.x, bz: b.z };
+  door.localToWorld(pointA.set(0, 0, 0));
+  door.localToWorld(pointB.set(door.userData.width, 0, 0));
+  segmentScratch.ax = pointA.x;
+  segmentScratch.az = pointA.z;
+  segmentScratch.bx = pointB.x;
+  segmentScratch.bz = pointB.z;
+  return segmentScratch;
 }
 
 function pointSegmentDistanceSquared(px, pz, ax, az, bx, bz) {
