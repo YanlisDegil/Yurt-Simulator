@@ -45,6 +45,15 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 .note{border-left:3px solid var(--orange);padding:12px 14px;background:#2c271e;border-radius:0 7px 7px 0}
 @media(max-width:680px){.wrap{width:min(100% - 22px,1040px);padding-top:12px}.grid,.path-list{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.metric{padding:11px}.metric strong{font-size:21px}.toolbar{align-items:flex-start}.hero:after{right:10px;font-size:130px}.finding{padding:14px}}
 @media print{body{background:#fff;color:#111}.wrap{width:100%;padding:0}.hero,.panel,.finding{background:#fff;color:#111;border-color:#aaa;break-inside:avoid}.lead,p,li,.footer,.toolbar{color:#333}.tag,.fix,.metric,.path-list a{background:#f4f4f4;color:#222;border-color:#ccc}.severity{background:#fff;color:#111;border-color:#888}.hero:after,button{display:none}a{color:#111}}
+
+.status{font:9px ui-monospace,monospace;letter-spacing:.1em;padding:4px 7px;border-radius:4px;border:1px solid}
+.status.kapatildi{color:#a7e0b2;border-color:#3f6b4a;background:#1b2f22}
+.status.kismen{color:#f1c18a;border-color:#806344;background:#352a1e}
+.status.acik{color:#ff9f91;border-color:#8c4f49;background:#3a211f}
+.status-summary{margin:18px 0 6px;padding:16px;border:1px solid var(--line);background:#16221b;border-radius:10px}
+.status-summary table{width:100%;border-collapse:collapse;margin-top:10px}
+.status-summary th,.status-summary td{text-align:left;padding:6px 8px;border-bottom:1px solid #2c3a30;font-size:12px;color:var(--muted)}
+.status-summary th{color:#d7e3c7;font:10px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -88,10 +97,32 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 <article class="panel"><h3>Dağıtım</h3><p>4ebe8a1 commit'inde verify ve deploy işleri 29 Aralık 2026 tarihinde başarılı tamamlanmış. Bu, mevcut statik kontrollerin geçtiğini ve Pages dağıtım adımının başarıyla bittiğini gösterir.</p></article>
 </div>
 
+
+<div class="status-summary">
+<h3>Durum özeti — 29.12.2026 yeniden doğrulama</h3>
+<p>Bu sayfa tarihsel kayıttır; kimlikler değiştirilmedi. Aşağıdaki durumlar kod ve test kanıtıyla
+belirlendi; ayrıntı için <code>docs/audit-status.md</code>. Tarayıcı içi otomatik test hâlâ yok
+(ortamda tarayıcı bulunmuyor) — bu nedenle "kısmen" işaretli maddeler açıkça belirtilmiştir.</p>
+<table>
+<thead><tr><th>Kimlik</th><th>Durum</th><th>Kanıt</th></tr></thead>
+<tbody>
+<tr><td>YS-04-01</td><td>KAPANDI</td><td>4 kat verisi + plan derleyici + plan testleri</td></tr>
+<tr><td>YS-04-02</td><td>KAPANDI</td><td>Dikey kapsül fiziği + merdiven testleri (1. kat, 2. kat, bodrum)</td></tr>
+<tr><td>YS-04-03</td><td>KAPANDI</td><td>Uzamsal ızgara, tavan kontrolü, hareketli kapı kutuları</td></tr>
+<tr><td>YS-04-04</td><td>KAPANDI</td><td>Kat = kot aralığı, oda = dikdörtgen; aynı X/Z farklı kat testi</td></tr>
+<tr><td>YS-04-05</td><td>KISMEN</td><td>Kanat yayı + çarpışma kutusu var; duvar nişi testi yok (TD-01)</td></tr>
+<tr><td>YS-04-06</td><td>KISMEN</td><td>CI statik + birim + entegrasyon + dağıtım sonrası kontrol; tarayıcı testi yok (TD-02)</td></tr>
+<tr><td>YS-04-07</td><td>AÇIK</td><td>Mobilya prosedürel; GLB hattı bağlı değil (TD-04)</td></tr>
+<tr><td>YS-04-08</td><td>AÇIK</td><td>Koridor 2.30 m blokout varsayımı (TD-03)</td></tr>
+<tr><td>YS-04-09</td><td>KAPANDI</td><td>Üç kalite profili + histerezisli otomatik kalite</td></tr>
+</tbody>
+</table>
+</div>
+
 <h2>Kritik bulgular</h2>
 <div class="findings">
 <article class="finding">
-<div class="finding-top"><span class="severity p0">P0 · ENGELLEYİCİ</span><span class="id">YS-04-01</span></div>
+<div class="finding-top"><span class="severity p0">P0 · ENGELLEYİCİ</span><span class="id"><span class="status kapatildi" title="Durum: KAPANDI · kanıt: docs/audit-status.md">KAPANDI</span></div>
 <h3>Bodrum + 3 kat mimarisi kodda yok</h3>
 <p><code>createWorld()</code> yalnızca bir koridor, bir yemekhane ve bir tuvalet/lavabo odası oluşturuyor. Kat tanımı, kat başına sahne grubu, bodrum geometrisi, merdiven kovası, sahanlık veya katlar arası bağlantı bulunmuyor. README de bodrum ve üst katları sonraki aşamaya bırakıyor.</p>
 <div class="fix"><strong>Gerekli düzeltme:</strong> Tek bir sürekli 3D dünya içinde Basement, Ground, First ve Second seviyelerini tanımla. Her seviyenin kotunu merkezi konfigürasyondan yönet; merdiven açıklıklarını, sahanlıkları, korkulukları ve bağlantıları gerçek geometriyle kur. Katları yalnızca aynı modelin kopyası olarak üretme.</div>
@@ -99,7 +130,7 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 </article>
 
 <article class="finding">
-<div class="finding-top"><span class="severity p0">P0 · ENGELLEYİCİ</span><span class="id">YS-04-02</span></div>
+<div class="finding-top"><span class="severity p0">P0 · ENGELLEYİCİ</span><span class="id"><span class="status kapatildi" title="Durum: KAPANDI · kanıt: docs/audit-status.md">KAPANDI</span></div>
 <h3>Oyuncu dikey hareket edemiyor</h3>
 <p><code>player.js</code> oyuncunun X/Z konumunu güncelliyor; kamera yüksekliği her karede sabit <code>eyeHeight</code> değerine ayarlanıyor. Yerçekimi, zemin algılama, düşme/yükselme, merdiven tırmanma veya aktif kat bilgisi yok. Bu nedenle merdiven eklemek tek başına katlar arasında gezmeyi sağlamaz.</p>
 <div class="fix"><strong>Gerekli düzeltme:</strong> Oyuncu için Y ekseni, hız/yerçekimi, zemin teması ve merdiven eğimine uygun hareket içeren bir controller oluştur. Kat değişimini oyuncunun dünya koordinatı ve destek yüzeyi üzerinden hesapla; kamerayı sabit Y'de tutma.</div>
@@ -107,7 +138,7 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 </article>
 
 <article class="finding">
-<div class="finding-top"><span class="severity p0">P0 · ENGELLEYİCİ</span><span class="id">YS-04-03</span></div>
+<div class="finding-top"><span class="severity p0">P0 · ENGELLEYİCİ</span><span class="id"><span class="status kapatildi" title="Durum: KAPANDI · kanıt: docs/audit-status.md">KAPANDI</span></div>
 <h3>Mevcut çarpışma sistemi çok katlı fizik için yetersiz</h3>
 <p>Oyuncu çarpışması ağırlıklı olarak X/Z düzleminde dairesel oyuncu sınırı ve AABB kutularıyla çalışıyor. Y kontrolü sabit oyuncu yüksekliğine göre filtreleniyor. Bu yaklaşım tek katlı blockout için kullanılabilir; üst üste katlarda yanlış katta çarpışma, zeminden geçme ve merdiven kenarında düşme sorunlarını güvenilir biçimde çözmez.</p>
 <div class="fix"><strong>Gerekli düzeltme:</strong> Kat kotu ve oyuncunun Y konumunu hesaba katan 3D çarpışma ve zemin desteği ekle. Merdiven, sahanlık, döşeme boşluğu, korkuluk ve oda collider'ları görsel geometriyle aynı parametrelerden üretilmeli.</div>
@@ -118,7 +149,7 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 <h2>Yüksek öncelikli bulgular</h2>
 <div class="findings">
 <article class="finding">
-<div class="finding-top"><span class="severity p1">P1 · YÜKSEK</span><span class="id">YS-04-04</span></div>
+<div class="finding-top"><span class="severity p1">P1 · YÜKSEK</span><span class="id"><span class="status kapatildi" title="Durum: KAPANDI · kanıt: docs/audit-status.md">KAPANDI</span></div>
 <h3>Alan/kat etiketi yalnızca X koordinatına bağlı</h3>
 <p><code>main.js</code> içindeki <code>currentArea()</code>, oyuncunun yalnızca X değerine bakarak yemekhane veya tuvalet adını gösteriyor. Metinler her durumda “Giriş katı” diyor. Z koordinatı ve kat kotu kullanılmadığından daha fazla oda ve kat geldiğinde HUD yanlış alan gösterecek.</p>
 <div class="fix"><strong>Gerekli düzeltme:</strong> Her oda için 3D sınır/hacim ve her kat için ayrı kimlik tanımla. HUD alanı, oyuncunun hangi katın hangi oda hacminde olduğuna göre belirlesin.</div>
@@ -126,7 +157,7 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 </article>
 
 <article class="finding">
-<div class="finding-top"><span class="severity p1">P1 · YÜKSEK</span><span class="id">YS-04-05</span></div>
+<div class="finding-top"><span class="severity p1">P1 · YÜKSEK</span><span class="id"><span class="status kismen" title="Durum: KISMEN · kanıt: docs/audit-status.md">KISMEN</span></div>
 <h3>Kapı süpürme kontrolü çevredeki mimariyi test etmiyor</h3>
 <p><code>sweepBlocked()</code> ve animasyon güncellemesi, kapı kanadının oyuncuyla çakışmasını kontrol ediyor. Ancak kapı kanadının sabit duvar, mobilya, başka kapı veya oda donatılarıyla çakışmasını sınamıyor. Kapı animasyonu oyuncuya çarpmadan tamamlanabilir ama sahnedeki başka nesnelerin içinden geçebilir.</p>
 <div class="fix"><strong>Gerekli düzeltme:</strong> Kapı kanadının süpürme hacmini çevredeki statik collider'larla test et. Açılma ve kapanma yönleri için aynı çarpışma kuralını kullan; kapının menteşe ve kanat hacmini gerçek konumuyla eşleştir.</div>
@@ -134,7 +165,7 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 </article>
 
 <article class="finding">
-<div class="finding-top"><span class="severity p1">P1 · YÜKSEK</span><span class="id">YS-04-06</span></div>
+<div class="finding-top"><span class="severity p1">P1 · YÜKSEK</span><span class="id"><span class="status kismen" title="Durum: KISMEN · kanıt: docs/audit-status.md">KISMEN</span></div>
 <h3>CI başarılı, fakat gerçek tarayıcı testi yok</h3>
 <p><code>smoke-test.mjs</code> modül sözdizimini, yerel import yollarını ve belirli kod ifadelerini kontrol ediyor. Workflow, uygulamayı Playwright benzeri gerçek bir tarayıcıda açmıyor; WebGL başlatmayı, kapı davranışını, merdiven geçişini, mobil etkileşimi veya ekran görüntüsünü doğrulamıyor. Başarılı Actions sonucu, simülatörün hatasız oynandığını kanıtlamaz.</p>
 <div class="fix"><strong>Gerekli düzeltme:</strong> Tarayıcı tabanlı E2E test ekle: sayfanın açılması, WebGL renderer, <code>__yurtBootError</code> oluşmaması, dört katta rota, duvar/zemin çarpışması, kapı engeli, mobil viewport ve konsol hataları test edilmeli.</div>
@@ -145,7 +176,7 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 <h2>İyileştirme bulguları</h2>
 <div class="findings">
 <article class="finding">
-<div class="finding-top"><span class="severity p2">P2 · İYİLEŞTİRME</span><span class="id">YS-04-07</span></div>
+<div class="finding-top"><span class="severity p2">P2 · İYİLEŞTİRME</span><span class="id"><span class="status acik" title="Durum: AÇIK · kanıt: docs/audit-status.md">AÇIK</span></div>
 <h3>İki GLB dosyası kontrol ediliyor ama sahnede yüklenmiyor</h3>
 <p>Smoke test, <code>Bathroom_Sink.glb</code> ve <code>Bathroom_Mirror1.glb</code> dosyalarının varlığını denetliyor. İncelenen <code>createWorld()</code> yükleme akışında yalnızca <code>Couch_Medium1.glb</code> çağrılıyor; lavabo ve ayna prosedürel geometriyle oluşturuluyor. Dosya varlığını kontrol etmek, modelin sahnede kullanıldığını göstermez.</p>
 <div class="fix"><strong>Gerekli düzeltme:</strong> Bu iki modeli gerçekten kullanacaksan GLB yükleme/yedek akışına bağla ve model başına collider üret. Kullanmayacaksan smoke testteki yanıltıcı zorunlu dosya kontrollerini kaldır.</div>
@@ -153,7 +184,7 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 </article>
 
 <article class="finding">
-<div class="finding-top"><span class="severity p2">P2 · ÖLÇÜ DOĞRULAMASI</span><span class="id">YS-04-08</span></div>
+<div class="finding-top"><span class="severity p2">P2 · ÖLÇÜ DOĞRULAMASI</span><span class="id"><span class="status acik" title="Durum: AÇIK · kanıt: docs/audit-status.md">AÇIK</span></div>
 <h3>Koridor oranı gerçek bina ölçüsüyle doğrulanmalı</h3>
 <p>Konfigürasyonda koridor genişliği 3.6 m, uzunluğu 21 m olarak modellenmiş. Bu değerler prototip varsayımı. Kullanıcının tarif ettiği ince-uzun giriş koridoruna görsel olarak ne kadar uyduğu, plan/fotoğraf veya ölçü olmadan kesinleştirilemez.</p>
 <div class="fix"><strong>Gerekli düzeltme:</strong> Koridor genişliği, uzunluğu, kapı açıklıkları ve tavan yüksekliğini tek bir mimari ölçü tablosuyla kalibre et. Fotoğrafsız veya ölçüsüz değerleri gerçek bina ölçüsü gibi sunma.</div>
@@ -161,7 +192,7 @@ code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2
 </article>
 
 <article class="finding">
-<div class="finding-top"><span class="severity p2">P2 · PERFORMANS</span><span class="id">YS-04-09</span></div>
+<div class="finding-top"><span class="severity p2">P2 · PERFORMANS</span><span class="id"><span class="status kapatildi" title="Durum: KAPANDI · kanıt: docs/audit-status.md">KAPANDI</span></div>
 <h3>Kalite profili sabit; cihaz yüküne göre uyarlanmıyor</h3>
 <p>Renderer masaüstünde gölgeyi açıyor, mobilde kapatıyor ve DPR için sabit üst sınırlar kullanıyor. Bu iyi bir başlangıç profili; ancak otomatik kalite düşürme, gerçek FPS hedefi, çözünürlük ölçekleme veya kullanıcı tarafından seçilen kalite kademesi henüz yok. HUD'daki “HIGH PROFILE” ibaresi tek başına yüksek performans/kalite kanıtı değildir.</p>
 <div class="fix"><strong>Gerekli düzeltme:</strong> Mobil ve masaüstü cihazlarda frame-time ölç. Gerekirse düşük/orta/yüksek profil, DPR ölçekleme ve gölge mesafesi ayarı ekle. Ortalama FPS yanında takılma ve 1% low değerlerini de ölç.</div>
