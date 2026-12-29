@@ -14,7 +14,7 @@ const menuOverlay = $("#menu-overlay");
 const loaderProgress = $("#loader-progress");
 const loaderLabel = $("#loader-label");
 const errorToast = $("#error-toast");
-const isMobile = matchMedia("(max-width: 720px)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const isMobile = matchMedia("(pointer: coarse)").matches || matchMedia("(max-width: 720px)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 let renderer;
 let adaptiveQuality;
@@ -237,7 +237,7 @@ async function boot() {
       started = true;
       menuOverlay.hidden = true;
       if (!isMobile) canvas.requestPointerLock?.();
-      report("Sol joystick ile ilerle. Sağ alanı sürükleyerek bakışını döndür. Merdivende sol kola çık, sahanlıkta karşı kola dön.");
+      report("Sol joystick ile yürü; sağ tarafı sürükleyerek bak. Yukarı çıkarken sol merdiven kolunu, aşağı inerken sağ kolu kullan; sahanlıkta karşı kola geç.");
     });
 
     document.addEventListener("pointerlockchange", () => {
@@ -267,6 +267,15 @@ async function boot() {
           for (let i = 0; i < frames; i += 1) player.update(sample, 1 / 60);
           currentArea();
           return { ...player.state, area: $("#area-name").textContent };
+        },
+        toggleDoor: (index) => {
+          const door = worldData.doors[index];
+          if (!door) return { ok: false, reason: "missing-door" };
+          const ok = requestDoorToggle(door, player.state, player.state.radius, report, worldData.colliders);
+          for (let i = 0; i < 120; i += 1) {
+            updateDoors(worldData.doors, 1 / 60, player.state, player.state.radius, report, worldData.colliders);
+          }
+          return { ok, progress: door.userData.progress, animating: door.userData.animating };
         }
       };
     }
