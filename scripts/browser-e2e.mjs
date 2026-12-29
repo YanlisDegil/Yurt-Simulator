@@ -76,6 +76,9 @@ try {
   assert.ok(boot.world.doors >= 8, "Each level must expose both room doors");
 
   await page.click("#start-button");
+  const doorResult = await page.evaluate(() => window.__yurtTest.toggleDoor(2));
+  assert.equal(doorResult.ok, true, "Ground-floor dining door should open without colliding with fixed geometry: " + JSON.stringify(doorResult));
+  assert.ok(doorResult.progress > 0.95, "Ground-floor dining door animation did not complete: " + JSON.stringify(doorResult));
   await page.evaluate(() => window.__yurtTest.moveFor({ moveX: -1 }, 0.22));
   const firstLanding = await page.evaluate(() => window.__yurtTest.moveFor({ forward: true }, 7.76));
   assert.ok(firstLanding.y > 1.35 && firstLanding.y < 1.85, "First stair flight did not reach its half-landing: " + firstLanding.y);
