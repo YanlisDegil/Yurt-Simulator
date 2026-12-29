@@ -2,7 +2,7 @@ name: Verify and deploy Yurt Simulator
 
 on:
   push:
-    branches: [main]
+    branches: [main, "rebuild/**"]
   workflow_dispatch:
 
 permissions:
@@ -24,10 +24,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run source and asset smoke checks
+      - name: Run module, import-path, asset and interaction smoke checks
         run: node scripts/smoke-test.mjs
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: verify
     environment:
       name: github-pages
