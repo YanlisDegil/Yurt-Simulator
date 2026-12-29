@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CONFIG } from "../config.js?v=20261229-runtime-diagnostic-1";
+import { CONFIG } from "../config.js?v=20261229-landscape-touch-2";
 
 export function createRenderer(canvas, isMobile) {
   const renderer = new THREE.WebGLRenderer({
