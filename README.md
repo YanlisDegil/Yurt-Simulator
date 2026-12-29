@@ -1,55 +1,62 @@
 # Yurt Simülatör
 
-ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen, tarayıcıda çalışan birinci şahıs 3D keşif prototipi.
+ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen tarayıcı tabanlı, birinci şahıs 3D mimari keşif projesi.
 
-> **Teknik denetim:** [Denetim raporunu aç](./denetim/) · [Canlı simülatörü aç](https://yanlisdegil.github.io/Yurt-Simulator/)
+## Yeniden yapım durumu
 
-## Mevcut prototip kapsamı
+Yeni sürüm, HERONJI-PAGE içindeki Web 3D Field Manual üretim ilkeleri temel alınarak modüler şekilde geliştirilmektedir.
 
-Ana sahne şu anda giriş katının dar ve uzun koridorunu temel alır:
-- Koridorun sağında yemekhane, solunda tuvalet/lavabo bölümü bulunur.
-- Kapı açıklıkları kapı kanadı ölçüsüyle eşleştirilmiştir. Kapılar **E** ile açılıp kapatılır.
-- Duvarlar, kapalı kapılar ve temel mobilyalar oyuncu çarpışma sistemine dahildir.
-- Koridor sonundaki merdiven basamakları yürüyerek çıkılabilir; üstte küçük bir sahanlık prototipi vardır.
-- Lavabo ve ayna modelleri `public/models/` altındaki GLB dosyalarından yüklenir. Dosya yüklenemezse basit yedek geometri gösterilir.
+İlk dikey dilim giriş katına odaklanır:
+- Uzun ve dar ana koridor.
+- Koridorun sağında yemekhane, solunda tuvalet/lavabo alanı.
+- Gerçek duvar açıklıkları ve animasyonlu kapılar.
+- PBR yüzeyler, prosedürel doku haritaları, kontrollü ortam aydınlatması ve gölge.
+- GLB varlık yükleme ve model yüklenemezse prosedürel yedek.
+- Bilgisayar ve telefon için ayrı kontrol düzeni.
 
-Bu sürüm henüz pansiyonun tamamı veya doğrulanmış bir dijital ikizi değildir. Oda katları, gerçek ölçüler, NPC'ler, görev döngüsü, envanter ve ses sistemleri tamamlanmış özellikler olarak sunulmaz.
+Mimari doğruluk notu: Bu aşamadaki ölçüler blockout varsayımlarıdır. Fotoğraf, plan veya yerinde ölçümle doğrulanmadan gerçek binanın kesin ölçüsü olarak değerlendirilmemelidir. Bodrum ve üst katlar sonraki dikey dilimlerde aynı mimari standarda göre eklenecektir.
 
-## Çalıştırma
+## Teknoloji
 
-`index.html` GitHub Pages üzerinde yayımlanır ve Three.js 0.160 modülünü jsDelivr üzerinden yükler. Projeyi `file://` adresinden açmayın; GitHub Pages veya yerel bir statik sunucu kullanın.
+- Three.js 0.188.0 (r188), WebGL 2 taban çizgisi.
+- HTML, CSS ve JavaScript ES modules.
+- GLB / glTF 2.0 varlıkları.
+- GitHub Pages dağıtımı ve GitHub Actions doğrulaması.
 
-GLB dosyaları depo kökündeki `public/models/` dizinindedir. Dağıtım iş akışı depo kökünü yayımladığı için istemci tarafındaki doğru adres `./public/models/<dosya>.glb` biçimindedir.
+WebGPU zorunlu tutulmaz. İlk sürümde yaygın cihaz uyumluluğu için WebGL 2 yolu esas alınır.
+
+## Kaynak yapısı
+
+    src/
+      app/            Uygulama başlangıcı ve ana döngü
+      config.js       Ölçek ve kalite parametreleri
+      controls/       Klavye ve dokunmatik giriş
+      game/           Oyuncu hareketi
+      interaction/    Kapı etkileşimi ve animasyonu
+      render/         Renderer ve resize yönetimi
+      world/          Mimari sahne, malzemeler ve varlıklar
+    public/models/    Lisans bilgisi kayıtlı GLB modeller
+    scripts/          Otomatik kaynak kontrolleri
 
 ## Kontroller
 
 | Eylem | Bilgisayar | Telefon |
 |---|---|---|
-| Yürüme | W / A / S / D | Sol joystick |
-| Etrafa bakış | Fare | Sağ alanı sürükle |
-| Kapı aç/kapat | E | E düğmesi |
-| Merdiven | Basamaklara doğru yürü | Joystick ile basamaklara ilerle |
+| Hareket | W / A / S / D | Sol joystick |
+| Bakış | Fare | Sağ alanı sürükle |
+| Kapı | E (tek basış) | E düğmesi |
+| Menü | ESC / fare kilidini bırak | Oyunu yeniden aç |
 
-Mobil dokunma iptali, pencere odağının kaybolması ve sekmenin arka plana alınması durumlarında girişler sıfırlanır.
+## Doğrulama
 
-## Kalite ve test
+GitHub Actions, dağıtımdan önce:
+1. Tüm JavaScript modüllerinin sözdizimini kontrol eder.
+2. Yerel modül import yollarının mevcut olduğunu doğrular.
+3. Mobil giriş, kapı süpürme çarpışması, PBR ve GLB yedek kontrollerini arar.
+4. Gerekli GLB dosyalarının depoda olduğunu doğrular.
 
-Her push öncesinde GitHub Actions:
-1. Satır içi JavaScript modüllerinin sözdizimini kontrol eder.
-2. Kritik hareket/çarpışma ve mobil giriş korumalarının dosyada bulunduğunu doğrular.
-3. GLB dosyalarının ve beklenen model yollarının depoda bulunduğunu kontrol eder.
-4. Kontroller geçerse GitHub Pages dağıtımını başlatır.
+Bu kontroller gerçek tarayıcı davranış testi, mimari ölçüm veya Android/iOS cihaz FPS testi değildir. Bu doğrulamalar ayrıca yapılmalıdır.
 
-Bu statik kontroller gerçek Android/iOS cihaz testinin veya tarayıcı içi FPS ölçümünün yerini tutmaz.
+## Varlık lisansı
 
-## Bilinen sınırlar ve sonraki işler
-
-- Koridor, oda ve merdiven ölçüleri fotoğraf veya mimari planla doğrulanmalıdır.
-- Üst kat sahanlığı yalnızca geçiş prototipidir; üst kattaki oda planı henüz yapılmamıştır.
-- Grafiklerin bir bölümü hâlâ temel geometrilerden oluşur; PBR yüzeyler ve daha ayrıntılı çevre modellemesi sonraki aşamadır.
-- Fizik sistemi bu prototip için dairesel oyuncu sınırı ve kutu tabanlı engeller kullanır; tam rijit-cisim fiziği değildir.
-- `legacy.html` eski dört katlı blok modelin arşivlenmiş sürümüdür; ana sahneyle tek bir dünya olarak birleştirilmiş değildir.
-
-## Teknoloji ve varlık lisansı
-
-Three.js 0.160, WebGL, HTML, CSS ve JavaScript kullanılır. `public/models/ASSET-LICENSE.txt` dosyasındaki kaynak/lisans notları korunmalıdır.
+public/models/ASSET-LICENSE.txt içindeki Quaternius CC0 1.0 kaynak/lisans notu korunmalıdır.
