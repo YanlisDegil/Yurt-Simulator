@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { CONFIG } from "../config.js?v=20261229-runtime-diagnostic-1";
-import { createRenderer, resizeRenderer } from "../render/createRenderer.js?v=20261229-runtime-diagnostic-1";
-import { createWorld } from "../world/createWorld.js?v=20261229-runtime-diagnostic-1";
-import { createPlayer } from "../game/player.js?v=20261229-runtime-diagnostic-1";
-import { createInput } from "../controls/input.js?v=20261229-runtime-diagnostic-1";
-import { requestDoorToggle, updateDoors, getDoorMeshes } from "../interaction/doors.js?v=20261229-runtime-diagnostic-1";
+import { CONFIG } from "../config.js?v=20261229-landscape-touch-2";
+import { createRenderer, resizeRenderer } from "../render/createRenderer.js?v=20261229-landscape-touch-2";
+import { createWorld } from "../world/createWorld.js?v=20261229-landscape-touch-2";
+import { createPlayer } from "../game/player.js?v=20261229-landscape-touch-2";
+import { createInput } from "../controls/input.js?v=20261229-landscape-touch-2";
+import { requestDoorToggle, updateDoors, getDoorMeshes } from "../interaction/doors.js?v=20261229-landscape-touch-2";
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $("#game-canvas");
@@ -203,10 +203,26 @@ async function boot() {
 
     $("#quality-chip").textContent = isMobile ? "MOBILE PROFILE" : "HIGH PROFILE";
     $("#start-button").addEventListener("click", () => {
+      if (isMobile) {
+        const frame = $("#game-frame");
+        const lockLandscape = () => {
+          try {
+            const lockResult = screen.orientation?.lock?.("landscape");
+            if (lockResult && typeof lockResult.catch === "function") lockResult.catch(() => {});
+          } catch {
+            // The CSS rotate prompt remains the fallback when locking is unsupported.
+          }
+        };
+        if (!document.fullscreenElement && typeof frame.requestFullscreen === "function") {
+          frame.requestFullscreen({ navigationUI: "hide" }).then(lockLandscape).catch(lockLandscape);
+        } else {
+          lockLandscape();
+        }
+      }
       started = true;
       menuOverlay.hidden = true;
       if (!isMobile) canvas.requestPointerLock?.();
-      report("Giriş koridorundan ilerle. Sağdaki yemekhane, soldaki tuvalet/lavabo bölümüdür.");
+      report("Sol joystick ile yürü. Ekranın sağ tarafını sürükleyerek etrafına bak. Sağdaki yemekhane, soldaki tuvalet/lavabo bölümüdür.");
     });
 
     document.addEventListener("pointerlockchange", () => {
