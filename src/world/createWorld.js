@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CONFIG } from "../config.js";
 import { createMaterials, floorMaterial } from "./materials.js";
 import { createDoor } from "../interaction/doors.js";
@@ -91,16 +90,6 @@ function addPointLight(parent, x, y, z, intensity, distance, color = 0xffdfb6) {
   return light;
 }
 
-function createRoomEnvironment(renderer, scene) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const env = pmrem.fromScene(room, 0.04);
-  scene.environment = env.texture;
-  scene.environmentIntensity = 0.48;
-  room.dispose();
-  pmrem.dispose();
-  return env;
-}
 
 function createTable(makeBox, parent, x, z, materials) {
   makeBox(parent, x, 0.78, z, 1.82, 0.12, 0.86, materials.wood, true, true);
@@ -379,7 +368,9 @@ export async function createWorld(renderer) {
   const colliders = [];
   const materials = createMaterials();
   const makeBox = createBoxFactory(world, colliders, materials);
-  const environment = createRoomEnvironment(renderer, scene);
+  // Keep the scene independent of PMREM/RoomEnvironment initialization.
+  // Direct and hemisphere lighting provide the fallback PBR illumination.
+  scene.environment = null;
   createLighting(scene, world, renderer, materials);
 
   const corridor = buildCorridor(world, makeBox, materials);
@@ -423,5 +414,5 @@ export async function createWorld(renderer) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  return { scene, world, colliders, doors, materials, environment, assetWarnings };
+  return { scene, world, colliders, doors, materials, environment: null, assetWarnings };
 }
