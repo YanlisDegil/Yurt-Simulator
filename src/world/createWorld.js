@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CONFIG } from "../config.js?v=20261229-landscape-touch-2";
-import { createMaterials, floorMaterial } from "./materials.js?v=20261229-landscape-touch-2";
-import { createDoor } from "../interaction/doors.js?v=20261229-landscape-touch-2";
+import { CONFIG, LEVELS } from "../config.js?v=20261229-audit-5";
+import { buildStairwell } from "./stairs.js?v=20261229-audit-5";
+import { createMaterials, floorMaterial } from "./materials.js?v=20261229-audit-5";
+import { createDoor } from "../interaction/doors.js?v=20261229-audit-5";
 
 function createBoxFactory(world, colliders, materials) {
   const geometries = new Map();
@@ -208,7 +209,7 @@ function createLighting(scene, world, renderer, materials) {
   addPointLight(world, -6.0, 2.72, -1.0, 18, 8);
 }
 
-function buildCorridor(world, makeBox, materials) {
+function buildCorridor(world, makeBox, materials, level) {
   const dimensions = CONFIG.world;
   const half = dimensions.corridorWidth / 2;
   const zCenter = (dimensions.corridorStartZ + dimensions.corridorEndZ) / 2;
@@ -251,8 +252,14 @@ function buildCorridor(world, makeBox, materials) {
   makeBox(world, 0, dimensions.ceilingHeight - 0.42, dimensions.corridorEndZ,
     2.4, 0.84, 0.2, materials.wall, true, true);
 
-  makeBox(world, 0, dimensions.ceilingHeight / 2, dimensions.corridorStartZ,
-    dimensions.corridorWidth, dimensions.ceilingHeight, 0.2, materials.wall, true, true);
+  const stairOpening = Math.min(dimensions.stairOpeningWidth, dimensions.corridorWidth - 0.2);
+  const sideWallWidth = (dimensions.corridorWidth - stairOpening) / 2;
+  makeBox(world, -(stairOpening / 2 + sideWallWidth / 2), dimensions.ceilingHeight / 2, dimensions.corridorStartZ,
+    sideWallWidth, dimensions.ceilingHeight, 0.2, materials.wall, true, true);
+  makeBox(world, stairOpening / 2 + sideWallWidth / 2, dimensions.ceilingHeight / 2, dimensions.corridorStartZ,
+    sideWallWidth, dimensions.ceilingHeight, 0.2, materials.wall, true, true);
+  makeBox(world, 0, dimensions.ceilingHeight - 0.4, dimensions.corridorStartZ,
+    stairOpening, 0.8, 0.2, materials.wall, true, true);
 
   for (let z = dimensions.corridorStartZ + 0.5; z < dimensions.corridorEndZ - 0.5; z += 1) {
     makeBox(world, 0, -0.006, z, dimensions.corridorWidth - 0.2, 0.012, 0.018, materials.woodDark, false, false);
@@ -269,9 +276,9 @@ function buildCorridor(world, makeBox, materials) {
     glass.castShadow = false;
   }
 
-  createSign(world, 0, 2.55, dimensions.corridorStartZ + 0.16, 2.6, 0.62, "GİRİŞ KATI", "PANSİYON", 0);
-  createSign(world, half - 0.105, 2.5, dimensions.doorCenterZ, 1.55, 0.52, "YEMEKHANE", "REFEKTÖR", -Math.PI / 2);
-  createSign(world, -half + 0.105, 2.5, dimensions.doorCenterZ, 1.55, 0.52, "TUVALET", "LAVABO", Math.PI / 2);
+  createSign(world, 0, 2.55, dimensions.corridorStartZ + 0.16, 2.6, 0.62, level.label, "PANSİYON", 0);
+  createSign(world, half - 0.105, 2.5, dimensions.doorCenterZ, 1.55, 0.52, level.rightRoom, level.shortLabel, -Math.PI / 2);
+  createSign(world, -half + 0.105, 2.5, dimensions.doorCenterZ, 1.55, 0.52, level.leftRoom, level.shortLabel, Math.PI / 2);
 
   return { half, doorMin, doorMax };
 }
@@ -337,13 +344,7 @@ function buildWashroom(room, makeBox, materials) {
   const baseX = room.centerX;
   const z = room.centerZ;
 
-  for (let i = 0; i < 3; i += 1) {
-    const sinkZ = z - 3.8 + i * 2.5;
-    createFallbackSink(makeBox, group, baseX - 3.0, sinkZ, materials);
-    const mirror = makeBox(group, baseX - 3.0, 1.78, sinkZ - 0.39, 0.94, 1.08, 0.035, materials.metal, false, false);
-    mirror.material = new THREE.MeshPhysicalMaterial({ color: 0xc5d2d0, metalness: 0.82, roughness: 0.12, clearcoat: 0.8 });
-    makeBox(group, baseX - 3.0, 2.34, sinkZ - 0.4, 1.02, 0.045, 0.055, materials.woodDark, false, false);
-  }
+  // Sinks and mirrors are loaded from GLB assets after the room shell is built.
 
   for (let i = 0; i < 2; i += 1) {
     const stallX = baseX + 2.6;
