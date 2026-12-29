@@ -97,9 +97,17 @@ export function updateDoors(doors, dt, player, radius, report) {
       ? Math.min(state.targetProgress, state.progress + speed * dt)
       : Math.max(state.targetProgress, state.progress - speed * dt);
 
-    const segment = getDoorSegment(door, next);
-    const blocked = pointSegmentDistanceSquared(player.x, player.z, segment.ax, segment.az, segment.bx, segment.bz)
-      < (radius + DOOR_THICKNESS * 0.8) ** 2;
+    let blocked = false;
+    const substeps = 5;
+    for (let sample = 1; sample <= substeps; sample += 1) {
+      const sampleProgress = state.progress + (next - state.progress) * (sample / substeps);
+      const segment = getDoorSegment(door, sampleProgress);
+      if (pointSegmentDistanceSquared(player.x, player.z, segment.ax, segment.az, segment.bx, segment.bz)
+        < (radius + DOOR_THICKNESS * 0.8) ** 2) {
+        blocked = true;
+        break;
+      }
+    }
 
     if (blocked) {
       getDoorSegment(door, state.progress);
