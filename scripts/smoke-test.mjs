@@ -41,7 +41,7 @@ try {
     for (const match of source.matchAll(importPattern)) {
       const specifier = match[1];
       if (!specifier.startsWith(".")) continue;
-      assert.match(specifier, /\\?v=20261229-runtime-diagnostic-1$/, path.relative(root, filename) + " local import is not cache-versioned: " + specifier);
+      assert.ok(specifier.includes("?v=20261229-runtime-diagnostic-1"), path.relative(root, filename) + " local import is not cache-versioned: " + specifier);
       const localPath = specifier.split("?")[0];
       const resolved = path.resolve(path.dirname(filename), localPath);
       assert.ok(fs.existsSync(resolved), path.relative(root, filename) + " imports missing file " + specifier);
@@ -67,8 +67,8 @@ assert.match(world, /InstancedMesh/, "Repeated fixtures must use instancing");
 assert.match(world, /GLTFLoader/, "GLB asset pipeline is missing");
 assert.match(world, /createFallbackSofa/, "Optional model failure must have a procedural fallback");
 assert.match(materials, /bumpMap/, "PBR surface relief maps are missing");
-assert.match(materials, /function cloneWithLabel\\(value, label\\)/, "Texture clone calls must report their source");
-assert.match(main, /__yurtBootError = \\{ stage: bootStage, message, stack \\}/, "Boot failures must expose stage and stack diagnostics");
+assert.ok(materials.includes("function cloneWithLabel(value, label)"), "Texture clone calls must report their source");
+assert.ok(main.includes("window.__yurtBootError = { stage: bootStage, message, stack };"), "Boot failures must expose stage and stack diagnostics");
 assert.match(materials, /export function floorMaterial\(material, repeatX, repeatY\)\s*\{\s*if \(!material \|\| typeof material\.clone !== "function"\)/, "floorMaterial must accept the THREE.Material passed by createWorld");
 assert.match(renderer, /ACESFilmicToneMapping/, "Color-managed filmic tonemapping is missing");
 assert.match(renderer, /SRGBColorSpace/, "Display output color space must be explicit");
