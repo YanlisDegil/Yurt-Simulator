@@ -1,86 +1,143 @@
-import * as THREE from "three";
-import { CONFIG } from "../config.js?v=20261229-landscape-touch-2";
-import { doorBlocksPosition } from "../interaction/doors.js?v=20261229-landscape-touch-2";
+/**
+ * OYUNCU — birinci şahıs, dikey kapsül fiziği.
+ *
+ * Kamera, kapsülün göz yüksekliğindedir (1.62 m). Ayak yüksekliği ayrı tutulur;
+ * kat geçişleri bu sayede gerçek merdivenlerle olur (ışınlanma yok).
+ */
 
-export function createPlayer(camera, colliders, doors) {
+import * as THREE from 'three';
+
+export function createPlayer({ physics, config, camera }) {
+  const body = config.PLAYER;
+  const spawn = config.SPAWN;
+
   const state = {
-    x: 0,
-    z: 8.2,
-    yaw: 0,
-    pitch: 0,
-    radius: CONFIG.player.radius,
-    height: CONFIG.player.height,
-    eyeHeight: CONFIG.player.eyeHeight,
-    speed: CONFIG.player.speed
+    x: spawn.position[0],
+    y: spawn.position[1],
+    z: spawn.position[2],
+    vy: 0,
+    yaw: spawn.yaw,
+    pitch: spawn.pitch,
+    grounded: true,
+    speed: 0,
+    bob: 0,
+    floorTag: ''
   };
-  const movement = new THREE.Vector3();
-  const up = new THREE.Vector3(0, 1, 0);
-  const reusablePoint = new THREE.Vector3();
 
-  function collidesWithWorld(x, z) {
-    const minX = -CONFIG.world.corridorWidth / 2 - CONFIG.world.roomWidth - 0.3;
-    const maxX = CONFIG.world.corridorWidth / 2 + CONFIG.world.roomWidth + 0.3;
-    const minZ = CONFIG.world.corridorStartZ - 0.2;
-    const maxZ = CONFIG.world.corridorEndZ + 0.2;
-    if (x < minX || x > maxX || z < minZ || z > maxZ) return true;
+  const velocity = { x: 0, z: 0 };
+  const forward = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const lookTarget = new THREE.Vector3();
+  let lastGroundY = state.y;
 
-    for (const bounds of colliders) {
-      if (bounds.maxY < 0.15 || bounds.minY > state.height) continue;
-      const nearestX = Math.max(bounds.minX, Math.min(x, bounds.maxX));
-      const nearestZ = Math.max(bounds.minZ, Math.min(z, bounds.maxZ));
-      const dx = x - nearestX;
-      const dz = z - nearestZ;
-      if (dx * dx + dz * dz < state.radius * state.radius) return true;
-    }
-
-    for (const door of doors) {
-      if (doorBlocksPosition(door, x, z, state.radius)) return true;
-    }
-    return false;
+  function direction(source, out) {
+    out.set(-Math.sin(source.yaw), 0, -Math.cos(source.yaw));
   }
 
-  function move(dx, dz) {
-    const distance = Math.hypot(dx, dz);
-    const steps = Math.max(1, Math.ceil(distance / 0.08));
-    const stepX = dx / steps;
-    const stepZ = dz / steps;
+  function update(dt, input) {
+    const look = input.consumeLook();
+    state.yaw -= look.x;
+    state.pitch -= input.state.invertY ? -look.y : look.y;
+    const limit = body.pitchLimit;
+    state.pitch = Math.max(-limit, Math.min(limit, state.pitch));
 
-    for (let i = 0; i < steps; i += 1) {
-      const nextX = state.x + stepX;
-      if (!collidesWithWorld(nextX, state.z)) state.x = nextX;
+    const wantForward = input.state.enabled ? input.state.forward : 0;
+    const wantRight = input.state.enabled ? input.state.right : 0;
+    const running = input.state.run;
+    const targetSpeed = running ? body.runSpeed : body.walkSpeed;
 
-      const nextZ = state.z + stepZ;
-      if (!collidesWithWorld(state.x, nextZ)) state.z = nextZ;
+    direction(state, forward);
+    right.set(-forward.z, 0, forward.x);
+
+    const desiredX = (forward.x * wantForward + right.x * wantRight) * targetSpeed;
+    const desiredZ = (forward.z * wantForward + right.z * wantRight) * targetSpeed;
+    const accel = state.grounded ? body.acceleration : body.airAcceleration;
+    const blend = Math.min(1, accel * dt);
+    velocity.x += (desiredX - velocity.x) * blend;
+    velocity.z += (desiredZ - velocity.z) * blend;
+    if (Math.abs(velocity.x) < 0.01) velocity.x = 0;
+    if (Math.abs(velocity.z) < 0.01) velocity.z = 0;
+
+    const dx = velocity.x * dt;
+    const dz = velocity.z * dt;
+    const moved = physics.moveHorizontal(state, dx, dz, body.radius, body.height, body.stepHeight);
+    state.x = moved.x;
+    state.y = moved.y;
+    state.z = moved.z;
+
+    if (input.state.jump && state.grounded) {
+      state.vy = body.jumpSpeed;
+      state.grounded = false;
     }
+    input.state.jump = false;
+
+    const vertical = physics.moveVertical(state, dt, body.gravity, body.jumpSpeed, body.radius, body.height);
+    state.y = vertical.y;
+    state.vy = vertical.vy;
+    state.grounded = vertical.grounded;
+    if (vertical.floor) state.floorTag = vertical.floor.tag;
+
+    const horizontalSpeed = Math.hypot(velocity.x, velocity.z);
+    state.speed = horizontalSpeed;
+    if (state.grounded && horizontalSpeed > 0.4) {
+      state.bob += horizontalSpeed * dt * 6.2;
+    } else {
+      state.bob += dt * 1.2;
+    }
+    const bobAmount = config.quality?.headBob === false ? 0 : body.bobAmplitude;
+    const bob = Math.sin(state.bob) * bobAmount * Math.min(1, horizontalSpeed / body.walkSpeed);
+    const sway = Math.cos(state.bob * 0.5) * bobAmount * 0.4 * Math.min(1, horizontalSpeed / body.walkSpeed);
+
+    camera.position.set(state.x, state.y + body.eyeHeight + bob, state.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = state.yaw;
+    camera.rotation.x = state.pitch;
+    camera.rotation.z = sway * 0.4;
+
+    return state;
   }
 
-  function update(input, dt) {
-    state.yaw = input.yaw;
-    state.pitch = input.pitch;
-
-    let forward = (input.forward ? 1 : 0) - (input.backward ? 1 : 0) - input.moveY;
-    let strafe = (input.right ? 1 : 0) - (input.left ? 1 : 0) + input.moveX;
-    const length = Math.hypot(strafe, forward);
-    if (length > 1) {
-      strafe /= length;
-      forward /= length;
-    }
-
-    movement.set(strafe, 0, -forward);
-    movement.applyAxisAngle(up, state.yaw);
-    move(movement.x * state.speed * dt, movement.z * state.speed * dt);
-
-    camera.position.set(state.x, state.eyeHeight, state.z);
-    camera.rotation.order = "YXZ";
+  function updateCamera() {
+    camera.position.set(state.x, state.y + body.eyeHeight, state.z);
+    camera.rotation.order = 'YXZ';
     camera.rotation.y = state.yaw;
     camera.rotation.x = state.pitch;
   }
 
-  function position() {
-    reusablePoint.set(state.x, 0, state.z);
-    return reusablePoint;
+  function getForward(out = new THREE.Vector3()) {
+    direction(state, out);
+    out.y = Math.sin(state.pitch);
+    return out.normalize();
   }
 
-  camera.position.set(state.x, state.eyeHeight, state.z);
-  return { state, update, position, collidesWithWorld };
+  function teleport(x, y, z, yaw = state.yaw, pitch = state.pitch) {
+    state.x = x;
+    state.y = y;
+    state.z = z;
+    state.vy = 0;
+    velocity.x = 0;
+    velocity.z = 0;
+    state.yaw = yaw;
+    state.pitch = pitch;
+    state.grounded = false;
+    updateCamera();
+  }
+
+  function respawn() {
+    teleport(spawn.position[0], spawn.position[1], spawn.position[2], spawn.yaw, spawn.pitch);
+  }
+
+  updateCamera();
+
+  return {
+    state,
+    update,
+    updateCamera,
+    getForward,
+    teleport,
+    respawn,
+    get position() {
+      return { x: state.x, y: state.y, z: state.z };
+    }
+  };
 }
