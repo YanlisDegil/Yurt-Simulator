@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { CONFIG } from "../config.js?v=20261229-landscape-touch-2";
-import { createRenderer, resizeRenderer } from "../render/createRenderer.js?v=20261229-landscape-touch-2";
-import { createWorld } from "../world/createWorld.js?v=20261229-landscape-touch-2";
-import { createPlayer } from "../game/player.js?v=20261229-landscape-touch-2";
-import { createInput } from "../controls/input.js?v=20261229-landscape-touch-2";
-import { requestDoorToggle, updateDoors, getDoorMeshes } from "../interaction/doors.js?v=20261229-landscape-touch-2";
+import { CONFIG, LEVELS } from "../config.js?v=20261229-audit-5";
+import { createRenderer, resizeRenderer } from "../render/createRenderer.js?v=20261229-audit-5";
+import { createWorld } from "../world/createWorld.js?v=20261229-audit-5";
+import { createPlayer } from "../game/player.js?v=20261229-audit-5";
+import { createInput } from "../controls/input.js?v=20261229-audit-5";
+import { requestDoorToggle, updateDoors, getDoorMeshes } from "../interaction/doors.js?v=20261229-audit-5";
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $("#game-canvas");
@@ -47,18 +47,30 @@ function setLoading(progress, message) {
 }
 
 function currentArea() {
-  const x = player.state.x;
-  const corridorHalf = CONFIG.world.corridorWidth / 2;
-  if (x > corridorHalf + 0.45) {
-    $("#area-name").textContent = "YEMEKHANE";
-    $("#area-detail").textContent = "Giriş katı · Yemek ve oturma alanı";
-  } else if (x < -corridorHalf - 0.45) {
-    $("#area-name").textContent = "TUVALET / LAVABO";
-    $("#area-detail").textContent = "Giriş katı · Islak hacim";
-  } else {
-    $("#area-name").textContent = "GİRİŞ KORİDORU";
-    $("#area-detail").textContent = "Giriş katı · Ana dolaşım aksı";
+  const { x, y, z } = player.state;
+  const stair = worldData.stairwell;
+  const inStairwell = x >= stair.minX - 0.1 && x <= stair.maxX + 0.1
+    && z >= stair.minZ && z <= stair.maxZ;
+  if (inStairwell) {
+    $("#area-name").textContent = "MERDİVEN KOVASI";
+    const nearest = [...LEVELS].sort((a, b) => Math.abs(a.elevation - y) - Math.abs(b.elevation - y))[0];
+    const upper = LEVELS.find((level) => level.elevation > nearest.elevation);
+    $("#area-detail").textContent = upper
+      ? nearest.label + " ↔ " + upper.label
+      : nearest.label + " · Kat bağlantısı";
+    return;
   }
+
+  const activeLevel = [...LEVELS].sort((a, b) => Math.abs(a.elevation - y) - Math.abs(b.elevation - y))[0];
+  const zone = worldData.roomZones.find((entry) =>
+    entry.levelId === activeLevel.id
+    && x >= entry.minX && x <= entry.maxX
+    && z >= entry.minZ && z <= entry.maxZ
+  );
+  $("#area-name").textContent = zone?.name || activeLevel.label;
+  const provisional = activeLevel.kind !== "entry" && zone && zone.name !== activeLevel.label + " · KORİDOR";
+  $("#area-detail").textContent = activeLevel.label + " · " + (zone?.detail || "Keşif alanı")
+    + (provisional ? " · GEÇİCİ PLAN" : "");
 }
 
 function findDoorUnderCrosshair(camera, doors, world) {
@@ -111,7 +123,7 @@ function startLoop(camera) {
       report("Kapıyı kullanmak için kapıya yaklaş ve görüşünü kapının üzerine getir.", "ETKİLEŞİM");
       return;
     }
-    const ok = requestDoorToggle(door, player.state, player.state.radius, report);
+    const ok = requestDoorToggle(door, player.state, player.state.radius, report, worldData.colliders);
     if (ok) report(door.userData.targetProgress > 0.5 ? "Kapı kontrollü şekilde açılıyor." : "Kapı kontrollü şekilde kapanıyor.", "ETKİLEŞİM");
   }
 
@@ -137,7 +149,7 @@ function startLoop(camera) {
     previousTime = now;
 
     player.update(inputSystem.input, dt);
-    updateDoors(doors, dt, player.state, player.state.radius, report);
+    updateDoors(doors, dt, player.state, player.state.radius, report, worldData.colliders);
     currentArea();
     updateInteractionHint();
 
@@ -178,7 +190,7 @@ async function boot() {
 
     bootStage = "oyuncu ve çarpışma sistemi";
     setLoading(74, "OYUNCU VE ÇARPIŞMA SİSTEMİ KURULUYOR");
-    player = createPlayer(camera, worldData.colliders, worldData.doors);
+    player = createPlayer(camera, worldData.colliders, worldData.doors, worldData.walkableSurfaces);
     camera.position.set(player.state.x, player.state.eyeHeight, player.state.z);
     camera.rotation.order = "YXZ";
 
@@ -230,6 +242,30 @@ async function boot() {
         menuOverlay.hidden = false;
       }
     });
+
+    if (new URLSearchParams(window.location.search).has("e2e")) {
+      window.__yurtTest = {
+        getState: () => ({ ...player.state, area: $("#area-name").textContent, detail: $("#area-detail").textContent }),
+        getWorldInfo: () => ({
+          levels: worldData.levels.map((level) => ({ id: level.id, elevation: level.elevation })),
+          zones: worldData.roomZones.length,
+          walkableSurfaces: worldData.walkableSurfaces.length,
+          doors: worldData.doors.length,
+          assetsWithWarnings: worldData.assetWarnings.length
+        }),
+        moveFor: (input, seconds) => {
+          const sample = {
+            forward: false, backward: false, left: false, right: false,
+            moveX: 0, moveY: 0, yaw: player.state.yaw, pitch: player.state.pitch,
+            ...input
+          };
+          const frames = Math.ceil(Math.max(0, seconds) * 60);
+          for (let i = 0; i < frames; i += 1) player.update(sample, 1 / 60);
+          currentArea();
+          return { ...player.state, area: $("#area-name").textContent };
+        }
+      };
+    }
 
     bootStage = "sahneyi başlatma";
     setLoading(100, "SAHNE HAZIR");
