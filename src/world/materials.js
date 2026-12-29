@@ -106,15 +106,26 @@ function fabricTexture() {
   }, 2, 2, true);
 }
 
+function cloneWithLabel(value, label) {
+  if (value == null) {
+    throw new TypeError(label + " kaynağı bulunamadı; clone() çağrısı iptal edildi.");
+  }
+  if (typeof value.clone !== "function") {
+    const kind = value?.constructor?.name || typeof value;
+    throw new TypeError(label + " clone() desteklemiyor (" + kind + ").");
+  }
+  return value.clone();
+}
+
 function repeatMaterial(material, x, y) {
-  const copy = material.clone();
+  const copy = cloneWithLabel(material, "Zemin materyali");
   if (material.map) {
-    copy.map = material.map.clone();
+    copy.map = cloneWithLabel(material.map, "Zemin renk dokusu");
     copy.map.repeat.set(x, y);
     copy.map.needsUpdate = true;
   }
   if (material.bumpMap) {
-    copy.bumpMap = material.bumpMap.clone();
+    copy.bumpMap = cloneWithLabel(material.bumpMap, "Zemin kabartı dokusu");
     copy.bumpMap.repeat.set(x, y);
     copy.bumpMap.colorSpace = THREE.NoColorSpace;
     copy.bumpMap.needsUpdate = true;
@@ -128,11 +139,11 @@ export function createMaterials() {
   const wood = woodTexture();
   const fabric = fabricTexture();
 
-  const plasterBump = plaster.clone();
+  const plasterBump = cloneWithLabel(plaster, "Duvar dokusu");
   plasterBump.colorSpace = THREE.NoColorSpace;
-  const tileBump = tile.clone();
+  const tileBump = cloneWithLabel(tile, "Zemin dokusu");
   tileBump.colorSpace = THREE.NoColorSpace;
-  const woodBump = wood.clone();
+  const woodBump = cloneWithLabel(wood, "Ahşap dokusu");
   woodBump.colorSpace = THREE.NoColorSpace;
 
   return {
