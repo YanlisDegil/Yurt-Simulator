@@ -14,6 +14,10 @@ assert.match(html, /styles\.css/, "The responsive interface stylesheet is missin
 assert.match(html, /type="importmap"/, "Three.js and addon import map is required");
 assert.match(css, /@media \(max-width: 720px\)/, "Mobile layout rules are missing");
 assert.match(css, /safe-area-inset-bottom/, "Mobile safe-area handling is missing");
+assert.match(css, /@media \\(pointer: coarse\\)/, "Touchscreen controls must remain visible on wide landscape phones");
+assert.match(css, /@media \\(orientation: portrait\\) and \\(pointer: coarse\\)/, "Portrait phones must receive landscape guidance");
+assert.match(html, /orientation-overlay/, "Landscape orientation guidance is missing");
+assert.match(html, /look-hint/, "On-screen camera gesture hint is missing");
 
 const sourceRoot = path.join(root, "src");
 const sourceFiles = [];
@@ -41,7 +45,7 @@ try {
     for (const match of source.matchAll(importPattern)) {
       const specifier = match[1];
       if (!specifier.startsWith(".")) continue;
-      assert.ok(specifier.includes("?v=20261229-runtime-diagnostic-1"), path.relative(root, filename) + " local import is not cache-versioned: " + specifier);
+      assert.ok(specifier.includes("?v=20261229-landscape-touch-2"), path.relative(root, filename) + " local import is not cache-versioned: " + specifier);
       const localPath = specifier.split("?")[0];
       const resolved = path.resolve(path.dirname(filename), localPath);
       assert.ok(fs.existsSync(resolved), path.relative(root, filename) + " imports missing file " + specifier);
@@ -60,6 +64,9 @@ const main = fs.readFileSync(path.join(sourceRoot, "app", "main.js"), "utf8");
 
 assert.match(input, /event\.code === "KeyE" && !event\.repeat/, "E key must trigger once per press");
 assert.match(input, /pointercancel/, "Touch cancellation must reset mobile controls");
+assert.match(input, /TOUCH_LOOK_SENSITIVITY/, "Mobile camera look sensitivity must be explicit");
+assert.match(input, /lookZone\\.setPointerCapture/, "Mobile camera pad must capture pointer movement");
+assert.match(main, /screen\\.orientation\\?\\.lock\\?\\.\\("landscape"\\)/, "Mobile start must attempt landscape orientation lock");
 assert.match(input, /visibilitychange/, "Background-tab input reset is required");
 assert.match(doors, /sweepBlocked/, "Door sweep collision must be active");
 assert.match(doors, /targetProgress/, "Door animation state is missing");
