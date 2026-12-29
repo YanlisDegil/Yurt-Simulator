@@ -93,7 +93,7 @@ function addPointLight(parent, x, y, z, intensity, distance, color = 0xffdfb6) {
 
 function createRoomEnvironment(renderer, scene) {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment(renderer);
+  const room = new RoomEnvironment();
   const env = pmrem.fromScene(room, 0.04);
   scene.environment = env.texture;
   scene.environmentIntensity = 0.48;
