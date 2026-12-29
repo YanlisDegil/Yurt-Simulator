@@ -62,6 +62,10 @@ const REQUIRED = [
   'src/render/createRenderer.js',
   'src/render/materials.js',
   'src/render/scene.js',
+  'src/render/lifecycle.js',
+  'src/game/quality-controller.js',
+  'src/platform/orientation.js',
+  'public/manifest.webmanifest',
   'src/ui/hud.js',
   'src/ui/map.js',
   'vendor/three/three.module.js',
@@ -90,6 +94,16 @@ check('harita katmanı var', /id="map-overlay"/.test(html) && /id="map-canvas"/.
 check('harita kat düğmeleri dört kat', ['basement', 'ground', 'level-1', 'level-2'].every((id) => html.includes(`data-floor="${id}"`)));
 check('başlangıç menüsü ve başla düğmesi', /id="menu"/.test(html) && /id="start-button"/.test(html));
 check('yükleme katmanı var', /id="loading"/.test(html));
+check('yön kapısı var (kart 209/219)', /id="rotate-gate"/.test(html) && /id="rotate-button"/.test(html));
+check('hatada yeniden dene düğmeleri var', /id="retry-button"/.test(html) && /id="safe-button"/.test(html));
+check('manifest bağlı ve yatay yönlü', /rel="manifest"/.test(html) && /"orientation"\s*:\s*"landscape"/.test(read('public/manifest.webmanifest')));
+const codeLinesWithForceLoss = walk(join(root, 'src'), (f) => f.endsWith('.js')).flatMap((file) =>
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && line.includes('forceContextLoss('))
+);
+check('rutin kalite yolunda forceContextLoss çağrısı yok (YS-05-01)', codeLinesWithForceLoss.length === 0, `${codeLinesWithForceLoss.length} çağrı`);
+check('tek renderer sözleşmesi belgeli', /Tek'tir|tek renderer|TEK'tir/i.test(read('src/app/main.js')) || /forceContextLoss\(\) yok/i.test(read('src/render/createRenderer.js')));
 
 // ---- CACHE_TAG tutarlılığı ----
 const tagMatch = read('src/config.js').match(/CACHE_TAG\s*=\s*'([^']+)'/);

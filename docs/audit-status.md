@@ -25,3 +25,30 @@ belgelendi), **AÇIK** (bu sürümde ele alınmadı).
 - YS-04-07 ve YS-04-08 için gerekli veri/karar kullanıcıdan gelmelidir (varlık hattı önceliği,
   koridor ölçümü).
 - `denetim/index.html` bu sürümde tarihsel kayıt olarak korunur; durum tablosu bu dosyadadır.
+
+## Teknik Denetim 05 (29.12.2026) — P0 kapanış tablosu
+
+Kaynak: `Yurt_Simulator_Teknik_Denetim_05.pdf` (24 sayfa, YS-05-01…16). Kod kanıtı ve
+otomatik test ile kapatılanlar; cihaz testi gerektirenler ayrıca işaretlendi.
+
+| Kimlik | Öncelik | Bulgu | Durum | Kanıt |
+|---|---|---|---|---|
+| YS-05-01 | P0 | Kalite değişimi GPU bağlamını zorla kaybettiriyor | **KAPANDI (kod)** | `forceContextLoss` tüm normal akıştan kaldırıldı; tek renderer; statik kontrol `scripts/smoke-test.mjs` (çağrı = 0) |
+| YS-05-02 | P0 | Bağlam kaybı için kurtarma akışı yok | **KAPANDI (kod)** | `src/render/lifecycle.js` + `main.js` `webglcontextlost/restored`, yeniden dene / düşük kalite düğmeleri; `tests/unit/lifecycle.test.mjs` |
+| YS-05-03 | P0 | Menü açıkken tam render + kalite ölçümü | **KAPANDI** | `main.js` `playable` koşulu; menüde tek kare; `src/game/quality-controller.js` (`active:false` → pencere sıfır); `tests/unit/quality-controller.test.mjs` |
+| YS-05-04 | P1 | Resize dinleyicisi dispose'da kaldırılmıyor | **KAPANDI** | `createRenderer.dispose()` → `removeEventListener` |
+| YS-05-05 | P1 | PMREM render target referansı kayboluyor | **KAPANDI** | `createEnvironment()` `{texture, target}` döndürür, `disposeEnvironment()` target'ı bırakır |
+| YS-05-06 | P1 | Remount eski çalışan sahneyi önce yok ediyor | **KAPANDI** | `applyVisualProfile()`: önce kur, başarılıysa bırak; hata → mevcut sahne korunur |
+| YS-05-07 | P1 | `applyProfile` kullanılmıyor, strateji çelişkili | **KAPANDI** | Tek strateji: renderer sabit, `applyProfile` runtime ayarları uygular; antialias değişmez olarak belgelendi (`docs/render-lifecycle.md`) |
+| YS-05-08 | P1 | Kapı kapanırken oyuncu kontrolü | **AÇIK** | Tur 2 (kapı fiziği) |
+| YS-05-09 | P1 | Kapı nişi/mobilya süpürme | **AÇIK** | Tur 2 |
+| YS-05-10 | P2 | Kapı seçimi görüş hattı | **AÇIK** | Tur 2 |
+| YS-05-11 | P1 | Kat/sektör culling yok | **AÇIK** | Tur 3 |
+| YS-05-12 | P1 | Gölge her karede güncelleniyor | **AÇIK** | Tur 3 |
+| YS-05-13 | P1 | "Gerçek ölçekli" iddiası | **KAPANDI (metin)** | `index.html` meta/menü metni: "1 birim = 1 m tasarım ölçeği, ölçüler doğrulanmamış blockout" |
+| YS-05-14 | P2 | Oda sayısı belge-kod uyuşmazlığı | **AÇIK** | Tur 3 (belge koddan üretilecek) |
+| YS-05-15 | P2 | Node sürümü CI/belge farkı | **AÇIK** | Tur 3 (`.nvmrc` + CI sabitleme) |
+| YS-05-16 | P2 | Performans tablosu "ölçülen" izlenimi | **AÇIK** | Tur 3 |
+
+**Cihaz testi gerektirenler:** WEBGL-001/003, AUTO-003, MOB-001 — kod + otomatik test var,
+gerçek telefon doğrulaması yapılmadı. Bu sürüm için "telefonda doğrulandı" denmez.

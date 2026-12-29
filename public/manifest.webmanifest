@@ -1,0 +1,20 @@
+{
+  "name": "Yurt Simülatör",
+  "short_name": "Yurt Sim",
+  "description": "Dört katlı 3B yurt simülatörü — blokout ölçüler, dokunmatik ve masaüstü kontroller.",
+  "lang": "tr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#141a1f",
+  "theme_color": "#141a1f",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

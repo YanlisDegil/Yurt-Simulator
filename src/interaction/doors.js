@@ -21,7 +21,6 @@ export function createDoors({ plan, scene, materials, physics }) {
   const floorById = new Map(plan.floors.map((floor) => [floor.id, floor]));
   const doors = [];
   const geometries = [];
-  const materialKeys = ['wood', 'woodDark', 'metal', 'glass'];
 
   const leafGeometry = new THREE.BoxGeometry(1, 1, 1);
   geometries.push(leafGeometry);
@@ -212,10 +211,13 @@ export function createDoors({ plan, scene, materials, physics }) {
 
   function dispose() {
     scene.remove(group);
-    for (const g of geometries) g.dispose();
-    for (const key of materialKeys) {
-      // Malzemeler paylaşımlı kayıtta; burada yalnızca geometri serbest bırakılır.
+    // Dinamik kapı kutuları fizik dünyasından kaldırılır; yoksa sahne yeniden
+    // kurulduğunda eski (kapalı) kanatların kutuları havada kalır (YS-05-06).
+    for (const door of doors) {
+      for (const leaf of door.leaves) physics.setDynamicBox(leaf.colliderId, null);
     }
+    for (const g of geometries) g.dispose();
+    // Kanat materyalleri paylaşımlı kayıttan gelir; burada yalnızca geometri serbest bırakılır.
   }
 
   return {
