@@ -5,6 +5,7 @@ const SWING_ANGLE = Math.PI / 2;
 const DOOR_THICKNESS = 0.075;
 const pointA = new THREE.Vector3();
 const pointB = new THREE.Vector3();
+const doorWorldPosition = new THREE.Vector3();
 const segmentScratch = { ax: 0, az: 0, bx: 0, bz: 0 };
 
 export function createDoor({ parent, side, label, hingeX, hingeZ, width, height, materials, makeBox }) {
@@ -27,7 +28,6 @@ export function createDoor({ parent, side, label, hingeX, hingeZ, width, height,
   const handle = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), materials.metal);
   handle.position.set(width * 0.82, 1.03, side * 0.055);
   root.add(handle);
-
   return root;
 }
 
@@ -53,33 +53,89 @@ function pointSegmentDistanceSquared(px, pz, ax, az, bx, bz) {
   return dx * dx + dz * dz;
 }
 
-export function doorBlocksPosition(door, x, z, radius) {
+function segmentIntersectsExpandedBounds(ax, az, bx, bz, bounds, padding) {
+  const minX = bounds.minX - padding;
+  const maxX = bounds.maxX + padding;
+  const minZ = bounds.minZ - padding;
+  const maxZ = bounds.maxZ + padding;
+  const dx = bx - ax;
+  const dz = bz - az;
+  let tMin = 0;
+  let tMax = 1;
+  const clips = [
+    [-dx, ax - minX],
+    [dx, maxX - ax],
+    [-dz, az - minZ],
+    [dz, maxZ - az]
+  ];
+  for (const [p, q] of clips) {
+    if (Math.abs(p) < 1e-9) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) tMin = Math.max(tMin, t);
+    else tMax = Math.min(tMax, t);
+    if (tMin > tMax) return false;
+  }
+  return true;
+}
+
+function verticalDoorRange(door) {
+  door.getWorldPosition(doorWorldPosition);
+  return { minY: doorWorldPosition.y, maxY: doorWorldPosition.y + door.userData.height };
+}
+
+function doorHitsStaticCollider(door, segment, bounds) {
+  const vertical = verticalDoorRange(door);
+  if (bounds.maxY <= vertical.minY + 0.03 || bounds.minY >= vertical.maxY - 0.03) return false;
+  return segmentIntersectsExpandedBounds(
+    segment.ax, segment.az, segment.bx, segment.bz,
+    bounds, DOOR_THICKNESS * 0.65
+  );
+}
+
+export function doorBlocksPosition(door, x, z, radius, feetY = 0, playerHeight = 1.72) {
+  const vertical = verticalDoorRange(door);
+  if (vertical.maxY <= feetY + 0.08 || vertical.minY >= feetY + playerHeight) return false;
   const segment = getDoorSegment(door, door.userData.progress);
   const clearance = radius + DOOR_THICKNESS * 0.8;
   return pointSegmentDistanceSquared(x, z, segment.ax, segment.az, segment.bx, segment.bz) < clearance * clearance;
 }
 
-function sweepBlocked(door, x, z, radius, targetProgress) {
+function sweepBlocked(door, x, z, radius, targetProgress, colliders = []) {
   const start = door.userData.progress;
-  const clearance = radius + DOOR_THICKNESS * 0.8;
-  const steps = 18;
+  const playerClearance = radius + DOOR_THICKNESS * 0.8;
+  const steps = 24;
   for (let i = 0; i <= steps; i += 1) {
     const progress = start + (targetProgress - start) * (i / steps);
     const segment = getDoorSegment(door, progress);
-    if (pointSegmentDistanceSquared(x, z, segment.ax, segment.az, segment.bx, segment.bz) < clearance * clearance) {
+
+    if (pointSegmentDistanceSquared(x, z, segment.ax, segment.az, segment.bx, segment.bz)
+      < playerClearance * playerClearance) {
       getDoorSegment(door, start);
-      return true;
+      return { blocked: true, reason: "player" };
+    }
+
+    for (const bounds of colliders) {
+      if (doorHitsStaticCollider(door, segment, bounds)) {
+        getDoorSegment(door, start);
+        return { blocked: true, reason: "scene" };
+      }
     }
   }
   getDoorSegment(door, start);
-  return false;
+  return { blocked: false, reason: null };
 }
 
-export function requestDoorToggle(door, player, radius, report) {
+export function requestDoorToggle(door, player, radius, report, colliders = []) {
   if (!door || door.userData.animating) return false;
   const target = door.userData.progress > 0.5 ? 0 : 1;
-  if (sweepBlocked(door, player.x, player.z, radius, target)) {
-    report(door.userData.label + " kapısının hareket alanı dolu. Biraz geri çekil.");
+  const sweep = sweepBlocked(door, player.x, player.z, radius, target, colliders);
+  if (sweep.blocked) {
+    report(sweep.reason === "player"
+      ? door.userData.label + " kapısının hareket alanında bulunuyorsun. Biraz geri çekil."
+      : door.userData.label + " kapısının kanadı duvar veya sabit eşyayla çakışıyor; açılma engellendi.");
     return false;
   }
   door.userData.targetProgress = target;
@@ -87,7 +143,7 @@ export function requestDoorToggle(door, player, radius, report) {
   return true;
 }
 
-export function updateDoors(doors, dt, player, radius, report) {
+export function updateDoors(doors, dt, player, radius, report, colliders = []) {
   const speed = 2.5;
   for (const door of doors) {
     const state = door.userData;
@@ -97,14 +153,21 @@ export function updateDoors(doors, dt, player, radius, report) {
       ? Math.min(state.targetProgress, state.progress + speed * dt)
       : Math.max(state.targetProgress, state.progress - speed * dt);
 
-    let blocked = false;
-    const substeps = 5;
+    let blocked = null;
+    const substeps = 8;
     for (let sample = 1; sample <= substeps; sample += 1) {
       const sampleProgress = state.progress + (next - state.progress) * (sample / substeps);
       const segment = getDoorSegment(door, sampleProgress);
-      if (pointSegmentDistanceSquared(player.x, player.z, segment.ax, segment.az, segment.bx, segment.bz)
+      const playerVertical = verticalDoorRange(door);
+      const playerOverlaps = playerVertical.maxY > player.y + 0.08
+        && playerVertical.minY < player.y + (player.height || 1.72);
+      if (playerOverlaps && pointSegmentDistanceSquared(player.x, player.z, segment.ax, segment.az, segment.bx, segment.bz)
         < (radius + DOOR_THICKNESS * 0.8) ** 2) {
-        blocked = true;
+        blocked = "player";
+        break;
+      }
+      if (colliders.some((bounds) => doorHitsStaticCollider(door, segment, bounds))) {
+        blocked = "scene";
         break;
       }
     }
@@ -113,7 +176,9 @@ export function updateDoors(doors, dt, player, radius, report) {
       getDoorSegment(door, state.progress);
       state.targetProgress = state.progress;
       state.animating = false;
-      report(state.label + " kapısı oyuncuyla çakışacağı için durduruldu.");
+      report(blocked === "player"
+        ? state.label + " kapısı oyuncuyla çakışacağı için durduruldu."
+        : state.label + " kapısı sabit bir nesneye çarpmamak için durduruldu.");
       continue;
     }
 
