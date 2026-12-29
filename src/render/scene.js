@@ -162,6 +162,7 @@ export function buildScene(world, { materials, quality, scene }) {
     cam.far = 80;
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.035;
+    cam.updateProjectionMatrix();
   }
   scene.add(sun);
   scene.add(sun.target);

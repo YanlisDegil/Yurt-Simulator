@@ -9,7 +9,6 @@ import * as THREE from 'three';
 import {
   VERSION,
   CACHE_TAG,
-  BUILDING,
   CAMERA,
   AUTO_QUALITY,
   PLAYER,
