@@ -153,6 +153,9 @@ export function createMaterials() {
   };
 }
 
-export function floorMaterial(materials, repeatX, repeatY) {
-  return repeatMaterial(materials.floor, repeatX, repeatY);
+export function floorMaterial(material, repeatX, repeatY) {
+  if (!material || typeof material.clone !== "function") {
+    throw new TypeError("floorMaterial expects a THREE.Material instance.");
+  }
+  return repeatMaterial(material, repeatX, repeatY);
 }
