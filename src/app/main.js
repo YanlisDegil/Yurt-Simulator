@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { CONFIG } from "../config.js";
-import { createRenderer, resizeRenderer } from "../render/createRenderer.js";
-import { createWorld } from "../world/createWorld.js";
-import { createPlayer } from "../game/player.js";
-import { createInput } from "../controls/input.js";
-import { requestDoorToggle, updateDoors, getDoorMeshes } from "../interaction/doors.js";
+import { CONFIG } from "../config.js?v=20261229-runtime-diagnostic-1";
+import { createRenderer, resizeRenderer } from "../render/createRenderer.js?v=20261229-runtime-diagnostic-1";
+import { createWorld } from "../world/createWorld.js?v=20261229-runtime-diagnostic-1";
+import { createPlayer } from "../game/player.js?v=20261229-runtime-diagnostic-1";
+import { createInput } from "../controls/input.js?v=20261229-runtime-diagnostic-1";
+import { requestDoorToggle, updateDoors, getDoorMeshes } from "../interaction/doors.js?v=20261229-runtime-diagnostic-1";
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $("#game-canvas");
@@ -25,6 +25,7 @@ let fpsFrames = 0;
 let fpsElapsed = 0;
 let gameMinutes = 16 * 60;
 let lastInteraction = null;
+let bootStage = "başlangıç";
 
 function report(message, title = "KEŞİF REHBERİ") {
   $("#task-title").textContent = title;
@@ -166,18 +167,22 @@ function startLoop(camera) {
 
 async function boot() {
   try {
+    bootStage = "renderer oluşturma";
     setLoading(8, "RENDERER BAŞLATILIYOR");
     const camera = new THREE.PerspectiveCamera(69, window.innerWidth / window.innerHeight, 0.1, 80);
     renderer = createRenderer(canvas, isMobile);
 
+    bootStage = "createWorld / materyal ve geometri";
     setLoading(28, "PBR MATERYALLER VE IŞIK HAZIRLANIYOR");
     worldData = await createWorld(renderer);
 
+    bootStage = "oyuncu ve çarpışma sistemi";
     setLoading(74, "OYUNCU VE ÇARPIŞMA SİSTEMİ KURULUYOR");
     player = createPlayer(camera, worldData.colliders, worldData.doors);
     camera.position.set(player.state.x, player.state.eyeHeight, player.state.z);
     camera.rotation.order = "YXZ";
 
+    bootStage = "kontroller ve sahne bağlantısı";
     setLoading(90, "KONTROLLER VE SAHNE BAĞLANIYOR");
     createDebugToggle();
     const resizeObserver = new ResizeObserver((entries) => {
@@ -210,15 +215,21 @@ async function boot() {
       }
     });
 
+    bootStage = "sahneyi başlatma";
     setLoading(100, "SAHNE HAZIR");
     await new Promise((resolve) => requestAnimationFrame(() => resolve()));
     loadingOverlay.classList.add("is-hidden");
     window.__yurtReady = true;
     startLoop(camera);
   } catch (error) {
-    console.error(error);
+    console.error("Yurt Simulator boot failure at:", bootStage, error);
+    const message = error?.message || String(error);
+    const stack = typeof error?.stack === "string"
+      ? error.stack.split("\n").slice(1, 6).join("\n")
+      : "";
+    window.__yurtBootError = { stage: bootStage, message, stack };
     setLoading(100, "SAHNE BAŞLATILAMADI");
-    showError("3D sahne başlatılamadı: " + (error?.message || "Bilinmeyen hata"));
+    showError("3D sahne başlatılamadı [" + bootStage + "]: " + message + (stack ? "\n" + stack : ""));
   }
 }
 

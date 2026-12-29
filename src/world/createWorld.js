@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CONFIG } from "../config.js";
-import { createMaterials, floorMaterial } from "./materials.js";
-import { createDoor } from "../interaction/doors.js";
+import { CONFIG } from "../config.js?v=20261229-runtime-diagnostic-1";
+import { createMaterials, floorMaterial } from "./materials.js?v=20261229-runtime-diagnostic-1";
+import { createDoor } from "../interaction/doors.js?v=20261229-runtime-diagnostic-1";
 
 function createBoxFactory(world, colliders, materials) {
   const geometries = new Map();
