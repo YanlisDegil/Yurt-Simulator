@@ -260,6 +260,9 @@ function buildCorridor(world, makeBox, materials) {
   makeBox(world, 0, dimensions.ceilingHeight - 0.42, dimensions.corridorEndZ,
     0.8, 0.84, 0.2, materials.wall, true, true);
 
+  makeBox(world, 0, dimensions.ceilingHeight / 2, dimensions.corridorStartZ,
+    dimensions.corridorWidth, dimensions.ceilingHeight, 0.2, materials.wall, true, true);
+
   for (let z = dimensions.corridorStartZ + 0.5; z < dimensions.corridorEndZ - 0.5; z += 1) {
     makeBox(world, 0, -0.006, z, dimensions.corridorWidth - 0.2, 0.012, 0.018, materials.woodDark, false, false);
   }
