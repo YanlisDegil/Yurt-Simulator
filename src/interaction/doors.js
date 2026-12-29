@@ -1,132 +1,234 @@
-import * as THREE from "three";
+/**
+ * KAPILAR — plandan üretilen kanatlar, animasyon ve çarpışma kutuları.
+ *
+ * Kurallar:
+ *  - Kanat görseli ile çarpışma kutusu AYNI dönüşten hesaplanır (DOOR-004).
+ *  - Açılırken oyuncu kanat yayının içindeyse animasyon durur (DOOR-002).
+ *  - Aynı anda birden çok kapı bağımsız çalışır (DOOR-003).
+ *  - Kapı yüzdesi 0/25/50/75/100 testlerine açık: `setOpen(doorId, ratio)`.
+ */
 
-const CLOSED_ANGLE = -Math.PI / 2;
-const SWING_ANGLE = Math.PI / 2;
-const DOOR_THICKNESS = 0.075;
-const pointA = new THREE.Vector3();
-const pointB = new THREE.Vector3();
-const segmentScratch = { ax: 0, az: 0, bx: 0, bz: 0 };
+import * as THREE from 'three';
+import { LEAF_THICKNESS, MAX_ANGLE, leafBox, insideSwingZone, swingSign } from './door-geometry.js';
 
-export function createDoor({ parent, side, label, hingeX, hingeZ, width, height, materials, makeBox }) {
-  const root = new THREE.Group();
-  root.position.set(hingeX, 0, hingeZ);
-  root.rotation.y = CLOSED_ANGLE;
-  root.userData = {
-    side, label, width, height, progress: 0, targetProgress: 0,
-    animating: false, leaf: null
-  };
-  parent.add(root);
+const SPEED = 2.6; // saniyede açılan oran
 
-  const leaf = makeBox(root, width / 2, height / 2, 0, width, height, DOOR_THICKNESS, materials.door, false, true);
-  leaf.userData.doorRoot = root;
-  root.userData.leaf = leaf;
+export function createDoors({ plan, scene, materials, physics }) {
+  const group = new THREE.Group();
+  group.name = 'doors';
+  scene.add(group);
 
-  makeBox(root, width / 2, height - 0.42, DOOR_THICKNESS / 2 + 0.012, width * 0.78, 0.035, 0.012, materials.doorAccent, false, false);
-  makeBox(root, width / 2, 0.38, DOOR_THICKNESS / 2 + 0.012, width * 0.78, 0.035, 0.012, materials.doorAccent, false, false);
+  const floorById = new Map(plan.floors.map((floor) => [floor.id, floor]));
+  const doors = [];
+  const geometries = [];
+  const materialKeys = ['wood', 'woodDark', 'metal', 'glass'];
 
-  const handle = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), materials.metal);
-  handle.position.set(width * 0.82, 1.03, side * 0.055);
-  root.add(handle);
+  const leafGeometry = new THREE.BoxGeometry(1, 1, 1);
+  geometries.push(leafGeometry);
+  const handleGeometry = new THREE.SphereGeometry(0.03, 10, 8);
+  geometries.push(handleGeometry);
 
-  return root;
-}
+  for (const door of plan.doors) {
+    if (door.type === 'passage' || !door.leaves?.length) continue;
+    const floor = floorById.get(door.floorId);
+    if (!floor) continue;
+    const baseY = floor.elevation;
 
-function getDoorSegment(door, progress) {
-  door.rotation.y = CLOSED_ANGLE + door.userData.side * SWING_ANGLE * progress;
-  door.updateMatrixWorld(true);
-  door.localToWorld(pointA.set(0, 0, 0));
-  door.localToWorld(pointB.set(door.userData.width, 0, 0));
-  segmentScratch.ax = pointA.x;
-  segmentScratch.az = pointA.z;
-  segmentScratch.bx = pointB.x;
-  segmentScratch.bz = pointB.z;
-  return segmentScratch;
-}
+    const leaves = door.leaves.map((leaf, index) => {
+      // Kanadın kapalı yönü ile açılma yönünü normalden türet.
+      // dir ⟂ normal olduğu için nokta çarpımı sıfırdır; yönü XZ çapraz çarpımı verir:
+      // sign = (dir × normal)_y. Bu, kanadı normalin gösterdiği tarafa doğru açar.
+      const sign = swingSign(leaf.dir, door.swingNormal);
+      const pivot = new THREE.Group();
+      pivot.position.set(leaf.hinge.x, baseY, leaf.hinge.z);
+      pivot.name = `door:${door.id}:${index}`;
+      pivot.userData = {
+        entityType: 'door',
+        entityId: door.id,
+        floorId: door.floorId,
+        leafIndex: index
+      };
 
-function pointSegmentDistanceSquared(px, pz, ax, az, bx, bz) {
-  const vx = bx - ax;
-  const vz = bz - az;
-  const lengthSq = vx * vx + vz * vz;
-  const t = lengthSq > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lengthSq)) : 0;
-  const dx = px - (ax + vx * t);
-  const dz = pz - (az + vz * t);
-  return dx * dx + dz * dz;
-}
+      const mesh = new THREE.Mesh(leafGeometry, materials.get(door.glass ? 'glass' : 'wood'));
+      mesh.scale.set(leaf.width, door.height, LEAF_THICKNESS);
+      mesh.position.set(leaf.dir.x * leaf.width / 2, door.height / 2, leaf.dir.z * leaf.width / 2);
+      mesh.rotation.y = Math.atan2(leaf.dir.x, leaf.dir.z) - Math.PI / 2;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      pivot.add(mesh);
 
-export function doorBlocksPosition(door, x, z, radius) {
-  const segment = getDoorSegment(door, door.userData.progress);
-  const clearance = radius + DOOR_THICKNESS * 0.8;
-  return pointSegmentDistanceSquared(x, z, segment.ax, segment.az, segment.bx, segment.bz) < clearance * clearance;
-}
+      const handle = new THREE.Mesh(handleGeometry, materials.get('metal'));
+      handle.position.set(
+        leaf.dir.x * leaf.width * 0.84,
+        Math.min(1.05, door.height * 0.48),
+        leaf.dir.z * leaf.width * 0.84
+      );
+      pivot.add(handle);
 
-function sweepBlocked(door, x, z, radius, targetProgress) {
-  const start = door.userData.progress;
-  const clearance = radius + DOOR_THICKNESS * 0.8;
-  const steps = 18;
-  for (let i = 0; i <= steps; i += 1) {
-    const progress = start + (targetProgress - start) * (i / steps);
-    const segment = getDoorSegment(door, progress);
-    if (pointSegmentDistanceSquared(x, z, segment.ax, segment.az, segment.bx, segment.bz) < clearance * clearance) {
-      getDoorSegment(door, start);
+      group.add(pivot);
+      return {
+        pivot,
+        mesh,
+        hinge: leaf.hinge,
+        dir: leaf.dir,
+        width: leaf.width,
+        sign,
+        index,
+        colliderId: `door:${door.id}:${index}`
+      };
+    });
+
+    doors.push({
+      id: door.id,
+      label: door.label,
+      floorId: door.floorId,
+      floor,
+      type: door.type,
+      center: door.center,
+      swingNormal: door.swingNormal,
+      width: door.width,
+      height: door.height,
+      leaves,
+      open: 0,
+      target: 0,
+      angle: 0
+    });
+  }
+
+  function applyColliders(door) {
+    for (const leaf of door.leaves) {
+      const box = leafBox(leaf.hinge, leaf.dir, leaf.width, door.angle * leaf.sign);
+      const baseY = door.floor.elevation;
+      physics.setDynamicBox(leaf.colliderId, {
+        minX: box.minX,
+        maxX: box.maxX,
+        minZ: box.minZ,
+        maxZ: box.maxZ,
+        minY: baseY,
+        maxY: baseY + door.height,
+        tag: leaf.colliderId
+      });
+    }
+  }
+
+  function applyVisual(door) {
+    for (const leaf of door.leaves) {
+      leaf.pivot.rotation.y = door.angle * leaf.sign;
+    }
+  }
+
+  for (const door of doors) {
+    applyVisual(door);
+    applyColliders(door);
+  }
+
+  function setOpen(id, ratio) {
+    const door = doors.find((d) => d.id === id);
+    if (!door) return false;
+    door.open = Math.max(0, Math.min(1, ratio));
+    door.target = door.open;
+    door.angle = door.open * MAX_ANGLE;
+    applyVisual(door);
+    applyColliders(door);
+    return true;
+  }
+
+  function toggle(id, playerPosition) {
+    const door = doors.find((d) => d.id === id);
+    if (!door) return false;
+    if (door.target > 0.5) {
+      door.target = 0;
       return true;
     }
+    if (playerPosition && blocksPlayer(door, playerPosition)) return false;
+    door.target = 1;
+    return true;
   }
-  getDoorSegment(door, start);
-  return false;
-}
 
-export function requestDoorToggle(door, player, radius, report) {
-  if (!door || door.userData.animating) return false;
-  const target = door.userData.progress > 0.5 ? 0 : 1;
-  if (sweepBlocked(door, player.x, player.z, radius, target)) {
-    report(door.userData.label + " kapısının hareket alanı dolu. Biraz geri çekil.");
-    return false;
+  /** Oyuncu kanat yayının içinde mi? (açarken engel) */
+  function blocksPlayer(door, player) {
+    const baseY = door.floor.elevation;
+    if (player.y > baseY + door.height || player.y + 1.75 < baseY) return false;
+    return insideSwingZone(door.center, door.swingNormal, door.width, player);
   }
-  door.userData.targetProgress = target;
-  door.userData.animating = true;
-  return true;
-}
 
-export function updateDoors(doors, dt, player, radius, report) {
-  const speed = 2.5;
-  for (const door of doors) {
-    const state = door.userData;
-    if (!state.animating) continue;
-    const direction = state.targetProgress > state.progress ? 1 : -1;
-    const next = direction > 0
-      ? Math.min(state.targetProgress, state.progress + speed * dt)
-      : Math.max(state.targetProgress, state.progress - speed * dt);
-
-    let blocked = false;
-    const substeps = 5;
-    for (let sample = 1; sample <= substeps; sample += 1) {
-      const sampleProgress = state.progress + (next - state.progress) * (sample / substeps);
-      const segment = getDoorSegment(door, sampleProgress);
-      if (pointSegmentDistanceSquared(player.x, player.z, segment.ax, segment.az, segment.bx, segment.bz)
-        < (radius + DOOR_THICKNESS * 0.8) ** 2) {
-        blocked = true;
-        break;
+  /** Bakış doğrultusunda en yakın kapı (2.4 m). */
+  function pick(position, forward) {
+    let best = null;
+    let bestScore = Infinity;
+    for (const door of doors) {
+      const baseY = door.floor.elevation;
+      if (position.y > baseY + door.height + 0.4 || position.y < baseY - 1.2) continue;
+      const dx = door.center.x - position.x;
+      const dz = door.center.z - position.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > 2.4) continue;
+      const facing = (dx * forward.x + dz * forward.z) / (distance || 1);
+      if (facing < 0.35) continue;
+      const score = distance - facing * 1.2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = door;
       }
     }
+    return best;
+  }
 
-    if (blocked) {
-      getDoorSegment(door, state.progress);
-      state.targetProgress = state.progress;
-      state.animating = false;
-      report(state.label + " kapısı oyuncuyla çakışacağı için durduruldu.");
-      continue;
-    }
+  let blockedCount = 0;
 
-    state.progress = next;
-    getDoorSegment(door, state.progress);
-    if (Math.abs(state.progress - state.targetProgress) < 0.0001) {
-      state.progress = state.targetProgress;
-      state.animating = false;
-      report(state.label + (state.progress > 0.5 ? " kapısı açıldı." : " kapısı kapandı."));
+  function update(dt, playerPosition) {
+    blockedCount = 0;
+    for (const door of doors) {
+      if (door.open === door.target) continue;
+      const step = SPEED * dt;
+      let next = door.open;
+      if (door.open < door.target) {
+        next = Math.min(door.target, door.open + step);
+        if (playerPosition && door.angle < MAX_ANGLE * 0.98 && blocksPlayer(door, playerPosition)) {
+          next = door.open;
+          blockedCount += 1;
+        }
+      } else {
+        next = Math.max(door.target, door.open - step);
+      }
+      if (next === door.open) continue;
+      door.open = next;
+      door.angle = door.open * MAX_ANGLE;
+      applyVisual(door);
+      applyColliders(door);
     }
   }
-}
 
-export function getDoorMeshes(doors) {
-  return doors.map((door) => door.userData.leaf);
+  function state() {
+    return doors.map((door) => ({
+      id: door.id,
+      label: door.label,
+      floorId: door.floorId,
+      open: door.open,
+      target: door.target,
+      center: door.center
+    }));
+  }
+
+  function dispose() {
+    scene.remove(group);
+    for (const g of geometries) g.dispose();
+    for (const key of materialKeys) {
+      // Malzemeler paylaşımlı kayıtta; burada yalnızca geometri serbest bırakılır.
+    }
+  }
+
+  return {
+    group,
+    doors,
+    update,
+    toggle,
+    setOpen,
+    pick,
+    state,
+    dispose,
+    get blockedCount() {
+      return blockedCount;
+    }
+  };
 }
