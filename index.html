@@ -7,7 +7,7 @@
   <meta name="description" content="ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen gerçek zamanlı 3D keşif simülatörü.">
   <title>Yurt Simülatör — Architectural Walkthrough</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261229-landscape-touch-2">
   <script type="importmap">
     {
       "imports": {
@@ -60,6 +60,7 @@
       <div class="mobile-controls" id="mobile-controls">
         <div class="joystick" id="joystick"><div class="joystick-thumb" id="joystick-thumb"></div></div>
         <div class="look-zone" id="look-zone" aria-label="Bakış alanı"></div>
+        <div class="look-hint" aria-hidden="true">SAĞ TARAFI SÜRÜKLE · BAKIŞI DÖNDÜR</div>
         <button class="action-button" id="use-button" type="button">E</button>
       </div>
 
@@ -80,6 +81,15 @@
         </div>
       </div>
 
+      <div class="orientation-overlay" id="orientation-overlay" role="status" aria-live="polite">
+        <div class="orientation-card">
+          <span class="orientation-symbol" aria-hidden="true">⟳</span>
+          <span class="eyebrow">MOBİL KEŞİF MODU</span>
+          <strong>Telefonunu yatay çevir</strong>
+          <p>Yurdu geniş ekranda keşfetmek için otomatik döndürmeyi aç ve telefonu yatay tut.</p>
+        </div>
+      </div>
+
       <div class="loading-overlay" id="loading-overlay">
         <div class="loader-brand">YURT <span>SIMULATOR</span></div>
         <div class="loader-track"><i id="loader-progress"></i></div>
@@ -95,6 +105,6 @@
       </div>
     </div>
   </main>
-  <script type="module" src="./src/app/main.js?v=20261229-runtime-diagnostic-1"></script>
+  <script type="module" src="./src/app/main.js?v=20261229-landscape-touch-2"></script>
 </body>
 </html>

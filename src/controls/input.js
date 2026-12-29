@@ -1,6 +1,7 @@
 export function createInput({ canvas, isMobile, joystick, joystickThumb, lookZone, useButton, onInteract }) {
   const keys = Object.create(null);
   const input = { forward: false, backward: false, left: false, right: false, moveX: 0, moveY: 0, yaw: 0, pitch: 0 };
+  const TOUCH_LOOK_SENSITIVITY = 0.0044;
   let stickPointer = null;
   let lookPointer = null;
   let lastLook = null;
@@ -16,9 +17,9 @@ export function createInput({ canvas, isMobile, joystick, joystickThumb, lookZon
     joystickThumb.style.transform = "translate(0,0)";
   }
 
-  function turn(dx, dy) {
-    input.yaw -= dx * 0.0022;
-    input.pitch = Math.max(-1.1, Math.min(1.1, input.pitch - dy * 0.0022));
+  function turn(dx, dy, sensitivity = 0.0022) {
+    input.yaw -= dx * sensitivity;
+    input.pitch = Math.max(-1.1, Math.min(1.1, input.pitch - dy * sensitivity));
   }
 
   function syncKeys() {
@@ -62,12 +63,16 @@ export function createInput({ canvas, isMobile, joystick, joystickThumb, lookZon
 
   if (isMobile) {
     joystick.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
       stickPointer = event.pointerId;
       joystick.setPointerCapture(event.pointerId);
       moveStick(event);
     });
     joystick.addEventListener("pointermove", (event) => {
-      if (event.pointerId === stickPointer) moveStick(event);
+      if (event.pointerId === stickPointer) {
+        event.preventDefault();
+        moveStick(event);
+      }
     });
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
       joystick.addEventListener(type, (event) => {
@@ -78,14 +83,21 @@ export function createInput({ canvas, isMobile, joystick, joystickThumb, lookZon
       });
     }
 
+    // The look pad fills most of the right half of the landscape screen.
+    // Pointer capture keeps camera movement continuous if the finger drifts.
     lookZone.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      event.preventDefault();
       lookPointer = event.pointerId;
       lastLook = { x: event.clientX, y: event.clientY };
       lookZone.setPointerCapture(event.pointerId);
     });
     lookZone.addEventListener("pointermove", (event) => {
       if (event.pointerId !== lookPointer || !lastLook) return;
-      turn(event.clientX - lastLook.x, event.clientY - lastLook.y);
+      event.preventDefault();
+      const dx = event.clientX - lastLook.x;
+      const dy = event.clientY - lastLook.y;
+      turn(dx, dy, TOUCH_LOOK_SENSITIVITY);
       lastLook = { x: event.clientX, y: event.clientY };
     });
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
