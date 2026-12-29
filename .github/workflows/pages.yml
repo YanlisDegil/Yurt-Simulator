@@ -3,6 +3,7 @@ name: Verify and deploy Yurt Simulator
 on:
   push:
     branches: [main, "rebuild/**"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -16,6 +17,7 @@ concurrency:
 
 jobs:
   verify:
+    name: Verify (statik + birim + entegrasyon)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -24,11 +26,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run module, import-path, asset and interaction smoke checks
+      - name: Static contract checks (paths, import map, tags, HTML/CSS)
+        run: node scripts/smoke-test.mjs
+      - name: Unit tests (math, plan, furniture, door geometry)
+        run: npm run test:unit
+      - name: Integration tests (world assembly, physics, locator)
+        run: npm run test:integration
+      - name: Build site (dist/)
+        run: npm run build
+      - name: Re-run contract checks against the build
         run: node scripts/smoke-test.mjs
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    name: Deploy to GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
     environment:
       name: github-pages
@@ -37,14 +48,28 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload site
+      - name: Build site (dist/)
+        run: npm run build
+      - name: Upload site (dist only)
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Post-deploy asset check (DEPLOY-003)
+        run: |
+          BASE="${{ steps.deployment.outputs.page_url }}"
+          for path in "" "styles.css" "src/app/main.js" "vendor/three/three.module.js" "vendor/three/three.core.js"; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "${BASE}${path}")
+            echo "${BASE}${path} → ${code}"
+            test "$code" = "200" || exit 1
+          done
