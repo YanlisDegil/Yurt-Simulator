@@ -11,7 +11,7 @@
 | `npm run build` | `dist/` yayın derlemesi ve damgalama |
 | `npm run verify` | check + build + kontrol |
 
-Son çalıştırma sonuçları (bu sürüm): **44/44 test geçti**, **80/80 statik kontrol geçti**.
+Son çalıştırma sonuçları (bu sürüm): **45/45 test geçti**, **80/80 statik kontrol geçti**.
 Ortam: Node v22.22.3, tarayıcı yok.
 
 ## Otomatik kapsam
