@@ -65,7 +65,7 @@ assert.match(world, /InstancedMesh/, "Repeated fixtures must use instancing");
 assert.match(world, /GLTFLoader/, "GLB asset pipeline is missing");
 assert.match(world, /createFallbackSofa/, "Optional model failure must have a procedural fallback");
 assert.match(materials, /bumpMap/, "PBR surface relief maps are missing");
-assert.match(materials, /export function floorMaterial\\(material, repeatX, repeatY\\)\\s*\\{\\s*if \\(!material \\|\\| typeof material\\.clone !== "function"\\)/, "floorMaterial must accept the THREE.Material passed by createWorld");
+assert.match(materials, /export function floorMaterial\(material, repeatX, repeatY\)\s*\{\s*if \(!material \|\| typeof material\.clone !== "function"\)/, "floorMaterial must accept the THREE.Material passed by createWorld");
 assert.match(renderer, /ACESFilmicToneMapping/, "Color-managed filmic tonemapping is missing");
 assert.match(renderer, /SRGBColorSpace/, "Display output color space must be explicit");
 assert.match(main, /ResizeObserver/, "Canvas resize lifecycle is missing");
