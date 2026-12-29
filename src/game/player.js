@@ -93,11 +93,8 @@ export function createPlayer(camera, colliders, doors, walkableSurfaces = []) {
     for (let i = 0; i < steps; i += 1) {
       const nextX = state.x + stepX;
       const nextZ = state.z + stepZ;
-      if (collidesAt(nextX, state.y, state.z)) continue;
-      if (collidesAt(state.x, state.y, nextZ)) continue;
-
-      state.x = nextX;
-      state.z = nextZ;
+      if (!collidesAt(nextX, state.y, state.z)) state.x = nextX;
+      if (!collidesAt(state.x, state.y, nextZ)) state.z = nextZ;
       const support = surfaceAt(state.x, state.z, state.y, true);
       if (support) {
         state.y = support.height;
