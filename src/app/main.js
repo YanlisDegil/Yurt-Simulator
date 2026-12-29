@@ -1,0 +1,225 @@
+import * as THREE from "three";
+import { CONFIG } from "../config.js";
+import { createRenderer, resizeRenderer } from "../render/createRenderer.js";
+import { createWorld } from "../world/createWorld.js";
+import { createPlayer } from "../game/player.js";
+import { createInput } from "../controls/input.js";
+import { requestDoorToggle, updateDoors, getDoorMeshes } from "../interaction/doors.js";
+
+const $ = (selector) => document.querySelector(selector);
+const canvas = $("#game-canvas");
+const loadingOverlay = $("#loading-overlay");
+const menuOverlay = $("#menu-overlay");
+const loaderProgress = $("#loader-progress");
+const loaderLabel = $("#loader-label");
+const errorToast = $("#error-toast");
+const isMobile = matchMedia("(max-width: 720px)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+let renderer;
+let worldData;
+let player;
+let inputSystem;
+let started = false;
+let previousTime = 0;
+let fpsFrames = 0;
+let fpsElapsed = 0;
+let gameMinutes = 16 * 60;
+let lastInteraction = null;
+
+function report(message, title = "KEŞİF REHBERİ") {
+  $("#task-title").textContent = title;
+  $("#task-text").textContent = message;
+}
+
+function showError(message) {
+  errorToast.textContent = message;
+  errorToast.hidden = false;
+}
+
+function hideError() {
+  errorToast.hidden = true;
+}
+
+function setLoading(progress, message) {
+  loaderProgress.style.width = Math.max(0, Math.min(100, progress)) + "%";
+  loaderLabel.textContent = message;
+}
+
+function currentArea() {
+  const x = player.state.x;
+  const corridorHalf = CONFIG.world.corridorWidth / 2;
+  if (x > corridorHalf + 0.45) {
+    $("#area-name").textContent = "YEMEKHANE";
+    $("#area-detail").textContent = "Giriş katı · Yemek ve oturma alanı";
+  } else if (x < -corridorHalf - 0.45) {
+    $("#area-name").textContent = "TUVALET / LAVABO";
+    $("#area-detail").textContent = "Giriş katı · Islak hacim";
+  } else {
+    $("#area-name").textContent = "GİRİŞ KORİDORU";
+    $("#area-detail").textContent = "Giriş katı · Ana dolaşım aksı";
+  }
+}
+
+function findDoorUnderCrosshair(camera, doors, world) {
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const intersections = raycaster.intersectObject(world, true);
+  const first = intersections.find((hit) => hit.distance <= 2.8);
+  if (!first) return null;
+  const root = first.object.userData.doorRoot;
+  return root || null;
+}
+
+function createDebugToggle() {
+  const panel = $("#debug-panel");
+  document.addEventListener("keydown", (event) => {
+    if (event.code === "F3" && !event.repeat) {
+      event.preventDefault();
+      panel.hidden = !panel.hidden;
+    }
+  });
+}
+
+function startLoop(camera) {
+  const direction = new THREE.Vector3();
+  const doors = worldData.doors;
+  const doorMeshes = getDoorMeshes(doors);
+  const raycaster = new THREE.Raycaster();
+  const center = new THREE.Vector2(0, 0);
+  let fpsTimer = 0;
+
+  function updateInteractionHint() {
+    raycaster.setFromCamera(center, camera);
+    const hits = raycaster.intersectObjects(worldData.world.children, true);
+    const first = hits.find((hit) => hit.distance <= 2.8);
+    const door = first ? first.object.userData.doorRoot : null;
+    const hint = $("#interaction-hint");
+    if (door) {
+      hint.hidden = false;
+      hint.querySelector("span").textContent = door.userData.progress > 0.5 ? "Kapıyı kapat" : "Kapıyı aç";
+      lastInteraction = door;
+    } else {
+      hint.hidden = true;
+      lastInteraction = null;
+    }
+  }
+
+  function interact() {
+    const door = lastInteraction || findDoorUnderCrosshair(camera, doors, worldData.world);
+    if (!door) {
+      report("Kapıyı kullanmak için kapıya yaklaş ve görüşünü kapının üzerine getir.", "ETKİLEŞİM");
+      return;
+    }
+    const ok = requestDoorToggle(door, player.state, player.state.radius, report);
+    if (ok) report(door.userData.targetProgress > 0.5 ? "Kapı kontrollü şekilde açılıyor." : "Kapı kontrollü şekilde kapanıyor.", "ETKİLEŞİM");
+  }
+
+  inputSystem = createInput({
+    canvas,
+    isMobile,
+    joystick: $("#joystick"),
+    joystickThumb: $("#joystick-thumb"),
+    lookZone: $("#look-zone"),
+    useButton: $("#use-button"),
+    onInteract: interact
+  });
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!started || document.hidden) {
+      previousTime = now;
+      return;
+    }
+
+    if (!previousTime) previousTime = now;
+    const dt = Math.min((now - previousTime) / 1000, 0.05);
+    previousTime = now;
+
+    player.update(inputSystem.input, dt);
+    updateDoors(doors, dt, player.state, player.state.radius, report);
+    currentArea();
+    updateInteractionHint();
+
+    gameMinutes += dt * 0.28;
+    const totalMinutes = Math.floor(gameMinutes) % (24 * 60);
+    $("#clock").textContent = String(Math.floor(totalMinutes / 60)).padStart(2, "0") + ":" +
+      String(totalMinutes % 60).padStart(2, "0");
+
+    renderer.render(worldData.scene, camera);
+
+    fpsFrames += 1;
+    fpsElapsed += dt;
+    fpsTimer += dt;
+    if (fpsTimer >= 0.5) {
+      const fps = fpsElapsed > 0 ? Math.round(fpsFrames / fpsElapsed) : 0;
+      $("#debug-fps").textContent = "FPS " + fps;
+      $("#debug-calls").textContent = "DRAW CALLS " + renderer.info.render.calls;
+      $("#debug-triangles").textContent = "TRIANGLES " + renderer.info.render.triangles.toLocaleString("tr-TR");
+      fpsFrames = 0;
+      fpsElapsed = 0;
+      fpsTimer = 0;
+    }
+  }
+
+  requestAnimationFrame(frame);
+}
+
+async function boot() {
+  try {
+    setLoading(8, "RENDERER BAŞLATILIYOR");
+    const camera = new THREE.PerspectiveCamera(69, window.innerWidth / window.innerHeight, 0.1, 80);
+    renderer = createRenderer(canvas, isMobile);
+
+    setLoading(28, "PBR MATERYALLER VE IŞIK HAZIRLANIYOR");
+    worldData = await createWorld(renderer);
+
+    setLoading(74, "OYUNCU VE ÇARPIŞMA SİSTEMİ KURULUYOR");
+    player = createPlayer(camera, worldData.colliders, worldData.doors);
+    camera.position.set(player.state.x, player.state.eyeHeight, player.state.z);
+    camera.rotation.order = "YXZ";
+
+    setLoading(90, "KONTROLLER VE SAHNE BAĞLANIYOR");
+    createDebugToggle();
+    const resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      resizeRenderer(renderer, camera, entry.contentRect.width, entry.contentRect.height, isMobile);
+    });
+    resizeObserver.observe($("#game-frame"));
+
+    canvas.addEventListener("webglcontextlost", (event) => {
+      event.preventDefault();
+      showError("Grafik bağlamı sıfırlandı. Sayfayı yenileyerek yeniden başlat.");
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      hideError();
+      report("Grafik sistemi geri yüklendi. Keşfe devam edebilirsin.");
+    });
+
+    $("#quality-chip").textContent = isMobile ? "MOBILE PROFILE" : "HIGH PROFILE";
+    $("#start-button").addEventListener("click", () => {
+      started = true;
+      menuOverlay.hidden = true;
+      if (!isMobile) canvas.requestPointerLock?.();
+      report("Giriş koridorundan ilerle. Sağdaki yemekhane, soldaki tuvalet/lavabo bölümüdür.");
+    });
+
+    document.addEventListener("pointerlockchange", () => {
+      if (!isMobile && started && document.pointerLockElement !== canvas && !document.hidden) {
+        menuOverlay.hidden = false;
+      }
+    });
+
+    setLoading(100, "SAHNE HAZIR");
+    await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    loadingOverlay.classList.add("is-hidden");
+    window.__yurtReady = true;
+    startLoop(camera);
+  } catch (error) {
+    console.error(error);
+    setLoading(100, "SAHNE BAŞLATILAMADI");
+    showError("3D sahne başlatılamadı: " + (error?.message || "Bilinmeyen hata"));
+  }
+}
+
+boot();

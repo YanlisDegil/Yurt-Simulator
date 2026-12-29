@@ -1,121 +1,56 @@
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#08111d">
-<meta name="description" content="Yurt Simulator 2.0 kaynak kodu teknik denetimi: yeni hatalar, kritik bulgular ve uygulanabilir düzeltme önerileri.">
-<title>Yurt Simulator 2.0 | Teknik Denetim</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101713">
+<title>Yurt Simülatör · Teknik Durum Raporu</title>
 <style>
-:root{color-scheme:dark;--bg:#08111d;--panel:#101d2b;--line:#293b4e;--text:#eaf1f7;--muted:#a3b2c1;--cyan:#66ddec;--red:#ff8888;--amber:#f4c071;--green:#79d9ab}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 85% -20%,#18384d 0,transparent 45%),var(--bg);color:var(--text);font:15px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}.wrap{width:min(1080px,calc(100% - 34px));margin:auto}
-header{position:sticky;top:0;z-index:5;background:#07111ddd;backdrop-filter:blur(15px);border-bottom:1px solid #ffffff14}.nav{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{font-size:12px;font-weight:900;letter-spacing:.13em}.brand span{color:var(--cyan)}nav{display:flex;gap:16px;font-size:12px}nav a{color:var(--muted)}
-.hero{padding:62px 0 30px}.eyebrow{font-size:11px;color:var(--cyan);font-weight:850;letter-spacing:.2em;text-transform:uppercase}.hero h1{font-size:clamp(34px,6vw,62px);line-height:1.02;letter-spacing:-.05em;margin:14px 0}.hero h1 em{color:var(--cyan);font-style:normal}.lead{max-width:800px;color:#bfccd8;font-size:17px}.meta{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}.pill{font-size:11px;color:#c4d2dd;border:1px solid var(--line);border-radius:99px;padding:5px 10px;background:#0e1a27}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{border:1px solid #35506a;border-radius:10px;background:#15283b;color:var(--text);padding:10px 14px;font-weight:800;font-size:12px;cursor:pointer}.btn.primary{background:var(--cyan);border-color:var(--cyan);color:#05202a}.btn:hover{filter:brightness(1.1);text-decoration:none}
-.scoregrid{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:28px 0 12px}.score{padding:16px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,#142438,#0e1926)}.score b{display:block;font-size:27px;letter-spacing:-.04em}.score span{font-size:11px;color:var(--muted)}
-.callout{margin:20px 0;padding:17px 19px;border:1px solid #754147;border-radius:13px;background:linear-gradient(135deg,#291d27,#111c2b)}.callout strong{color:#ffaaaa}.callout p{color:#c9d2dc;margin:6px 0 0}
-section{padding:34px 0;border-top:1px solid #ffffff14;scroll-margin-top:78px}.sectionhead{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:18px}.sectionhead h2{margin:0;font-size:25px;letter-spacing:-.03em}.sectionhead p{margin:0;max-width:440px;color:var(--muted);font-size:12px}
-.findings{display:grid;gap:11px}.finding{display:grid;grid-template-columns:92px 1fr;gap:15px;background:linear-gradient(145deg,#111f2e,#0d1824);border:1px solid var(--line);border-radius:13px;padding:17px}.sev{font-size:10px;font-weight:900;letter-spacing:.06em;text-align:center;align-self:start;border-radius:7px;padding:5px 7px}.p0{color:#ffaaaa;background:#49262e;border:1px solid #864752}.p1{color:#ffd18d;background:#40331f;border:1px solid #7a5b2c}.p2{color:#9fe8f1;background:#1d3542;border:1px solid #376174}.finding h3{font-size:16px;margin:0 0 6px}.finding p{margin:0;color:#bdc9d4;font-size:13px}.tip{margin-top:10px;padding:10px 12px;border-radius:8px;border-left:3px solid var(--green);background:#122b27;color:#d0e4dc;font-size:12px}.tip b{color:#95e6bd}.src{display:block;margin-top:9px;font-size:11px}
-.twocol{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.box{border:1px solid var(--line);border-radius:13px;background:var(--panel);padding:17px}.box h3{margin:0 0 7px;font-size:15px}.box p{margin:0;color:#bdc9d4;font-size:13px}
-table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);font-size:13px}th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}th{background:#17283a;color:#dfeaf3;font-size:10px;letter-spacing:.09em;text-transform:uppercase}td{color:#c1ced9}tr:last-child td{border-bottom:0}.prio{color:var(--cyan);font-weight:900}
-code{color:#bcecf0;background:#07131e;border:1px solid #243747;border-radius:5px;padding:1px 4px}
-footer{border-top:1px solid #ffffff14;padding:28px 0 45px;color:var(--muted);font-size:12px}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
-@media(max-width:720px){nav{display:none}.scoregrid{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}.finding{grid-template-columns:1fr;gap:8px}.sev{justify-self:start}.hero{padding-top:42px}.sectionhead{display:block}.sectionhead p{margin-top:6px}}
-@media print{body{background:#fff;color:#111}.nav,nav,.actions{display:none!important}.hero h1{color:#111}.hero h1 em,.eyebrow,a{color:#08788a}.lead,.finding p,.box p,td,footer{color:#333}.score,.finding,.box,.callout,table{background:#fff;border-color:#aaa;break-inside:avoid}.score span{color:#444}.pill{background:#fff;color:#222}.tip{background:#f3f8f5;color:#222}.p0,.p1,.p2{background:#eee;color:#111;border-color:#888}section{break-inside:auto}.finding{break-inside:avoid}}
+:root{color-scheme:dark;--bg:#101713;--panel:#18221c;--line:#344438;--ink:#f0f0e3;--muted:#b2bcad;--accent:#c6d5a2;--gold:#f2c68d;font-family:Inter,system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#24372b,transparent 34%),var(--bg);color:var(--ink);line-height:1.65}.wrap{max-width:980px;margin:auto;padding:34px 20px}.eyebrow{font:10px ui-monospace,monospace;letter-spacing:.17em;color:var(--accent)}h1{font:500 clamp(32px,6vw,54px) Georgia,serif;line-height:1.05;margin:16px 0}h2{font-size:20px;margin:34px 0 12px}p,li{font-size:13px;color:var(--muted)}.hero,.card{border:1px solid var(--line);background:#18221cdd;padding:22px;border-radius:10px}.hero{padding:34px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card h3{font-size:15px;margin:0 0 7px}.pill{display:inline-block;padding:4px 8px;border:1px solid #5a6b50;color:var(--accent);font:9px ui-monospace,monospace;letter-spacing:.08em}.warn{color:var(--gold)}a{color:var(--accent)}code{color:#dce9c2;background:#202d23;padding:2px 4px;border-radius:3px}.foot{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-size:10px;color:#879583}@media(max-width:650px){.grid{grid-template-columns:1fr}.wrap{padding:18px 13px}.hero{padding:24px}}
 </style>
 </head>
-<body>
-<header><div class="wrap nav"><div class="brand">YURT <span>SIMÜLATÖR</span> / DENETİM 2.0</div><nav><a href="#ozet">Özet</a><a href="#kritik">Kritik hatalar</a><a href="#mantik">Mantık ve fizik</a><a href="#kalite">Test ve kalite</a><a href="#plan">Düzeltme planı</a></nav></div></header>
-<main class="wrap">
-<div class="hero">
-<div class="eyebrow">Güncel kaynak kodu incelemesi · 27 Aralık 2026</div>
-<h1>Yurt Simulator <em>2.0</em><br>Teknik Denetim</h1>
-<p class="lead">Bu rapor önceki sürümü değil, son güncel ana dalı inceler. Önceki eleştirideki bazı maddeler artık çözülmüş durumda. Buna karşılık yeni çarpışma ve merdiven kodunda mantık kusurları, sahnede üst üste binen geometri ve testlerin kaçırdığı davranış hataları tespit edildi. Her bulguya uygulanabilir düzeltme yolu eklendi.</p>
-<div class="meta"><span class="pill">Depo: YanlisDegil/Yurt-Simulator</span><span class="pill">Dal: main</span><span class="pill">Commit: 24849158</span><span class="pill">Three.js 0.160</span><span class="pill">Ana dosya: 287 satır</span></div>
-<div class="actions"><button class="btn primary" onclick="window.print()">Yazdır / PDF olarak kaydet</button><a class="btn" href="https://github.com/YanlisDegil/Yurt-Simulator">GitHub deposu</a><a class="btn" href="https://yanlisdegil.github.io/Yurt-Simulator/">Simülatörü aç</a><a class="btn" href="https://github.com/YanlisDegil/Yurt-Simulator/actions/runs/52085530450">Son test ve dağıtım</a></div>
-<div class="scoregrid" id="ozet">
-<div class="score"><b style="color:#ff9292">4/10</b><span>Genel prototip olgunluğu</span></div>
-<div class="score"><b>4</b><span>P0 · Kritik bulgu</span></div>
-<div class="score"><b>7</b><span>P1 · Yüksek öncelik</span></div>
-<div class="score"><b>5</b><span>P2 · İyileştirme</span></div>
+<body><main class="wrap">
+<header class="hero">
+<div class="eyebrow">YURT SIMÜLATÖR / ENGINEERING REPORT 03</div>
+<h1>Yeni mimari temel<br>teknik durum raporu.</h1>
+<p>HERONJI-PAGE içindeki Web 3D Field Manual esas alınarak hazırlanan yeniden yapım dalının kaynak kodu incelemesi.</p>
+<span class="pill">BRANCH: rebuild/heronji-field-manual</span>
+<span class="pill">THREE.JS r188</span>
+<span class="pill">WEBGL 2 BASELINE</span>
+</header>
+
+<h2>Uygulanan temel kararlar</h2>
+<div class="grid">
+<article class="card"><h3>Modüler mimari</h3><p>Uygulama, render, dünya, materyal, oyuncu, giriş ve kapı etkileşimi ayrı ES modüllerine bölündü. Tek parça HTML içindeki oyun mantığı kaldırıldı.</p></article>
+<article class="card"><h3>Renk ve materyal hattı</h3><p>sRGB çıktı, ACES filmic ton eşleme, MeshStandardMaterial / MeshPhysicalMaterial ve prosedürel yüzey dokuları tanımlandı.</p></article>
+<article class="card"><h3>Işık ve tekrar kullanımı</h3><p>Bir ana yönlü gölge ışığı, çevresel aydınlatma, yerel pratik ışıklar ve tekrarlanan tavan armatürleri için InstancedMesh kullanıldı.</p></article>
+<article class="card"><h3>Hareket ve kapı</h3><p>Klavye tekrar olayı sınırlandı. Kapı hareketi animasyonlu ve oyuncu çevresindeki süpürme alanı örneklenerek kontrol ediliyor.</p></article>
+<article class="card"><h3>Varlık güvenilirliği</h3><p>GLB yükleme yolu modül konumuna göre belirleniyor. Koltuk modeli başarısız olursa prosedürel yedek oluşturuluyor.</p></article>
+<article class="card"><h3>Mobil yaşam döngüsü</h3><p>Dokunmatik joystick, bakış alanı, pointer iptali, sekme görünürlüğü, DPR sınırı ve canvas yeniden boyutlandırma ele alındı.</p></article>
 </div>
+
+<h2>Bu dalda yapılan sahne</h2>
+<div class="card">
+<p>İlk dikey dilim; uzun ve dar giriş koridorunu, sağ yemekhane ve sol tuvalet/lavabo alanını, kapı boşluklarını, mobilyaları ve iç mekân aydınlatmasını içerir.</p>
+<p>Materyal sistemi duvar sıvası, seramik, ahşap, kumaş, metal ve cam için farklı yüzey tepkileri üretir. GLB koltuk ve prosedürel mobilya yedekleri birlikte kullanılır.</p>
 </div>
 
-<div class="callout"><strong>En sert ama adil sonuç:</strong><p>Bu sürüm, önceki hâlinden gerçekten daha iyi. Fakat “çarpışma eklendi”, “merdiven çalışıyor” veya “testler geçti” cümleleri artık tek başına yeterli değil. Çarpışma sistemi var ama kapı durumunda mantık hatası var; merdiven var ama üst sahanlığın yanından düşülebiliyor; CI yeşil ama bu hataları test etmiyor. Kod ilerliyor, doğrulama aynı hızda ilerlemiyor.</p></div>
-
-<section id="iyilesen">
-<div class="sectionhead"><h2>00 / Önceki sürüme göre düzeltilenler</h2><p>Eski rapordaki yanlış veya artık geçerli olmayan iddiaları tekrarlamamak için.</p></div>
-<div class="twocol">
-<div class="box"><h3><span style="color:var(--green)">Düzeltildi:</span> GLB yolu</h3><p>Model yükleyici artık <code>./public/models/</code> adresini kullanıyor. Önceki <code>./models/</code> hatası giderilmiş.</p></div>
-<div class="box"><h3><span style="color:var(--green)">Düzeltildi:</span> Mobil iptal olayları</h3><p><code>pointercancel</code>, <code>lostpointercapture</code>, pencere odağı kaybı ve sekme görünürlüğü ele alınıyor.</p></div>
-<div class="box"><h3><span style="color:var(--green)">İlerledi:</span> Çarpışma yaklaşımı</h3><p>Statik kutu çarpışmaları, oyuncu yarıçapı ve kapının açık/kapalı durumuna göre değişen sınırlar eklendi. Ancak mantık testleri eksik.</p></div>
-<div class="box"><h3><span style="color:var(--green)">İlerledi:</span> Merdiven yüksekliği</h3><p><code>floorHeight()</code> oyuncu yüksekliğini basamaklara göre değiştiriyor. Bu yürüyüş hissi için bir başlangıç; tam fizik veya güvenli bir kat sistemi değil.</p></div>
-<div class="box"><h3><span style="color:var(--green)">Düzeltildi:</span> Açılış zaman aşımı</h3><p>Eski dört saniyelik sahte hata zamanlayıcısı kaldırılmış; hata ekranı global hata olaylarına bağlanmış.</p></div>
-<div class="box"><h3><span style="color:var(--green)">İlerledi:</span> CI kontrolü</h3><p>Actions artık dağıtımdan önce kaynak sözdizimi ve bazı dosya/koruma kontrollerini çalıştırıyor. Bu testler henüz oyun davranışını kanıtlamıyor.</p></div>
+<h2>Henüz tamamlanmamış işler</h2>
+<div class="grid">
+<article class="card"><h3 class="warn">Mimari ölçü doğrulaması</h3><p>Koridor, kapı ve oda ölçüleri şimdilik blockout değerleridir. Gerçek fotoğraf, plan veya yerinde ölçü ile kalibre edilmelidir.</p></article>
+<article class="card"><h3 class="warn">Katların tamamlanması</h3><p>Bodrum, birinci kat ve ikinci kat bu ilk dikey dilimde henüz modellenmedi. Merdiven ve kat geçişleri sonraki üretim aşamasıdır.</p></article>
+<article class="card"><h3 class="warn">Gerçek cihaz testi</h3><p>Statik CI kontrolleri davranış testinin yerini tutmaz. Android, masaüstü tarayıcı ve farklı DPR cihazlarında görsel/performans testi yapılmalıdır.</p></article>
+<article class="card"><h3 class="warn">Fizik hassasiyeti</h3><p>İlk sürümde AABB + dairesel oyuncu sınırı kullanılıyor. Tam capsule controller veya fizik motoru henüz entegre edilmedi.</p></article>
 </div>
-</section>
 
-<section id="kritik">
-<div class="sectionhead"><h2>01 / Kritik hatalar · P0</h2><p>Önce bunlar çözülmeli. Yeni oda eklemek bu kusurları büyütür.</p></div>
-<div class="findings">
-<article class="finding"><span class="sev p0">P0 · KRİTİK</span><div><h3>1. Eski ve yeni merdivenler aynı sahnede duruyor</h3><p><code>index.html</code> 146. satırda eski dokuz basamaklı merdiven hâlâ oluşturuluyor. 169–180. satırlarda ise 18 basamaklı InstancedMesh merdiveni eklenmiş. Eski basamaklar <code>box()</code> varsayılanı nedeniyle çarpışma listesine de giriyor. İki merdivenin eğimi ve yüksekliği aynı değil; sahnede üst üste binen, birbiriyle uyuşmayan iki yapı var.</p><div class="tip"><b>Düzeltme ipucu:</b> Eski 146. satırdaki basamak döngüsünü kaldır. Merdivenin tek kaynağı <code>STAIR_COUNT</code>, <code>STAIR_STEP_DEPTH</code> ve <code>STAIR_STEP_HEIGHT</code> olsun. Görsel basamakları, zemin yüksekliğini ve çarpışma testlerini aynı parametrelerden üret.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L144-L180">Kaynak: eski merdiven ve yeni InstancedMesh merdiveni</a></div></article>
-<article class="finding"><span class="sev p0">P0 · KRİTİK</span><div><h3>2. Üst sahanlığın kenarından yürüyerek düşebilirsin</h3><p>Sahanlık kutusu <code>solid=false</code> ile oluşturuluyor. <code>floorHeight()</code> sadece <code>|x| ≤ 1.08</code> iken üst kotu döndürüyor. Merdiven yan korkuluklarının çarpışma aralığı da yalnızca merdiven uçları arasında; sahanlığın yan kenarları korumasız. X koordinatı 1.08'i az geçtiği anda oyuncu taban yüksekliği 3.24 metreden 0'a düşüyor. Yerçekimi veya düşme animasyonu yok; kamera aniden alt kota sıçrıyor.</p><div class="tip"><b>Düzeltme ipucu:</b> Sahanlığın yanlarına korkuluk ve çarpışma sınırı ekle. Katları yürünebilir poligonlarla tanımla. Oyuncu yalnızca desteklenen yüzeyde kalabilsin. Daha doğru çözüm: capsule controller + aşağı yönlü raycast/zemin teması + gravity/vertical velocity.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L169-L196">Kaynak: merdiven, sahanlık ve floorHeight()</a></div></article>
-<article class="finding"><span class="sev p0">P0 · KRİTİK</span><div><h3>3. Kapı kapatma güvenlik kontrolü yanlış geçişte çalışıyor</h3><p><code>toggleDoor()</code> içinde <code>if(!g.userData.open)</code> koşulu var. Bu, kapı kapalıyken ve açılmaya çalışılırken devreye giriyor. Kapı açıkken kapatılmaya çalışıldığında oyuncunun kapanma hacminde olup olmadığı denetlenmiyor. Ayrıca mevcut kontrol yalnızca kapının kapalı konumunu test ediyor; açılma yayını/süpürme alanını test etmiyor.</p><div class="tip"><b>Düzeltme ipucu:</b> İşlemi açıkça iki kola ayır: <code>if (isOpen) { canClose? close : refuse }</code>, <code>else { canOpen? open : refuse }</code>. Kapatmada kapanmış kanadın hacmini, açmada ise kanadın süpürdüğü yayı test et. Kapı hareketini anında döndürmek yerine animasyonla uygula.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L209-L238">Kaynak: doorRect(), blocked() ve toggleDoor()</a></div></article>
-<article class="finding"><span class="sev p0">P0 · KRİTİK</span><div><h3>4. E tuşunun tekrar olayı kapıyı art arda tetikleyebilir</h3><p>Klavyedeki <code>keydown</code> dinleyicisi her olayda <code>useDoor()</code> çağırıyor. <code>KeyboardEvent.repeat</code> kontrol edilmediğinden E tuşu basılı tutulduğunda otomatik tekrar olayları kapıyı peş peşe açıp kapatabilir.</p><div class="tip"><b>Düzeltme ipucu:</b> <code>if (e.code === 'KeyE' && !e.repeat) useDoor();</code> kullan. Ayrıca etkileşim tuşunu basış kenarında tetikle; basılı kalma süresince değil.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L203-L208">Kaynak: klavye olayları</a></div></article>
+<h2>Doğrulama sınırı</h2>
+<div class="card">
+<p>GitHub Actions modül sözdizimini, yerel import yollarını, GLB dosyalarını ve kritik kaynak kontrollerini doğrular. Bu, Three.js'in tarayıcıda sorunsuz başlatıldığını, bütün modellerin doğru göründüğünü veya FPS hedefinin karşılandığını tek başına kanıtlamaz.</p>
+<p>“Profesyonel seviye” son kararını vermek için aynı kamera rotasında ekran görüntüsü karşılaştırması, gerçek cihaz profili, frame-time ölçümü ve mimari referansla görsel QA gerekir.</p>
 </div>
-</section>
 
-<section id="mantik">
-<div class="sectionhead"><h2>02 / Mimari ve etkileşim mantığı · P1</h2><p>Görüntüde küçük görünen fakat oynanış kalitesini düşüren hatalar.</p></div>
-<div class="findings">
-<article class="finding"><span class="sev p1">P1 · YÜKSEK</span><div><h3>5. “Dar koridor” hedefi kodda hâlâ 4,6 metre</h3><p>Koridor zemini 4,8 m, yan duvarlar ±2,4 m konumunda ve 0,2 m kalınlığında. İçten içe açıklık yaklaşık 4,6 m. Bu ölçü, “ince uzun koridor” tarifinden çok geniş bir hol hissi verebilir. Ölçü gerçek binadan alınmış değilse bu değeri doğru kabul etmek için neden yok.</p><div class="tip"><b>Düzeltme ipucu:</b> Önce gerçek fotoğrafa göre kapı, duvar ve koridor genişliğini metre cinsinden ölç. Sonra tek bir <code>HALL_WIDTH</code> sabiti tanımlayıp zemin, tavan, duvar ve çarpışma sınırlarını aynı değerden üret. Sırf dar görünsün diye ölçüsüz küçültme de yapma.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L65-L80">Kaynak: koridor ve yan duvar geometrisi</a></div></article>
-<article class="finding"><span class="sev p1">P1 · YÜKSEK</span><div><h3>6. Kapı üst lento açıklığın içine taşıyor</h3><p>Kapı üstündeki duvar parçası <code>y=2.55</code>, yükseklik <code>1.1</code> ile oluşturulmuş; alt kotu 2,0 m. Kapı kanadı ise 2,24 m yüksek. Böylece lento geometrisi kanadın üst 24 cm'lik bölümüyle kesişiyor. Bu, kapı üstünde kesilme/çakışma görüntüsü yaratabilir.</p><div class="tip"><b>Düzeltme ipucu:</b> Kapı net yüksekliğini önce sabitle. Lentonun alt yüzünü kapı yüksekliğine hizala; örneğin duvar üstü 3,1 m ve kapı yüksekliği 2,24 m ise lento yüksekliğini 0,86 m yapıp merkezini 2,67 m'ye al.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L65-L75">Kaynak: kapı açıklığı ve lento</a></div></article>
-<article class="finding"><span class="sev p1">P1 · YÜKSEK</span><div><h3>7. Yemekhane ve tuvalet tabelaları koridora değil, odalara bakıyor</h3><p>Sağdaki tabela <code>+π/2</code>, soldaki tabela <code>-π/2</code> rotasyonuyla yerleştirilmiş. Three.js düzlem normaline göre bu yönler ilgili yan odaların içine bakıyor. Koridordan yaklaşan oyuncu tabelanın ön yüzünü göremeyebilir.</p><div class="tip"><b>Düzeltme ipucu:</b> Tabelaları koridor merkezine doğru döndür. En az hata çıkaran yol, her tabelaya <code>lookAt(corridorTarget)</code> uygulamak ve ön yüzün normalini sahnede bir okla görsel olarak doğrulamak.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L111-L114">Kaynak: tabela rotasyonları</a></div></article>
-<article class="finding"><span class="sev p1">P1 · YÜKSEK</span><div><h3>8. Üst sahanlıktaki cam panel eski kat kotunda kalmış</h3><p>Arka duvar camı <code>y=1.9</code> seviyesinde, üst sahanlığın zemin kotu ise 3,24 m. Bu panel yeni üst sahanlık seviyesine göre yerleştirilmemiş; üst kata çıkan oyuncunun görüş hizasının altında kalıyor ve merdiven/duvarla anlamsız bir birleşim oluşturabilir.</p><div class="tip"><b>Düzeltme ipucu:</b> Bu cam gerçekten giriş katı penceresiyse merdiven boşluğundan ayır. Üst kat açıklığı olacaksa yüksekliğini <code>UPPER_FLOOR_Y</code> referansına göre belirle. Fotoğrafla doğrulanmayan camı şimdilik kaldırmak, yanlış geometriyi çoğaltmaktan iyidir.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L144-L146">Kaynak: cam panel ve eski basamaklar</a></div></article>
-<article class="finding"><span class="sev p1">P1 · YÜKSEK</span><div><h3>9. Etkileşimde görüş hattı ve kapı yönü kontrol edilmiyor</h3><p><code>useDoor()</code> en yakın kapı menteşesine 2,85 m mesafeye göre seçim yapıyor. Oyuncunun kapıya bakması, kapının hangi tarafında olduğu veya arada engel bulunması hesaba katılmıyor. Yakın ama duvarın arkasındaki bir kapı da tetiklenebilir.</p><div class="tip"><b>Düzeltme ipucu:</b> Kapı etkileşimine mesafe + görüş hattı raycast'i + geçerli etkileşim yönü ekle. HUD'da yalnızca gerçekten erişilebilir kapı için “E — Kapıyı kullan” ipucu göster.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L240-L244">Kaynak: useDoor()</a></div></article>
-</div>
-</section>
-
-<section id="kalite">
-<div class="sectionhead"><h2>03 / Varlık, fizik, grafik ve test · P1/P2</h2><p>Bu maddeler düzeltilmezse proje büyüdükçe daha pahalı hâle gelir.</p></div>
-<div class="findings">
-<article class="finding"><span class="sev p1">P1 · YÜKSEK</span><div><h3>10. GLB yükleme sözü verilmiş ama yükleme tamamlanması takip edilmiyor</h3><p><code>assetLoads</code> dizisi iki Promise içeriyor ancak hiçbir yerde kullanılmıyor veya beklenmiyor. <code>__yurtReady</code> ilk başarılı renderer döngüsünde true oluyor; modellerin yüklenmesi tamamlanmış mı, yedek geometri mi gösterilecek, kullanıcı bunu bilmiyor. İlk kare, tüm varlıkların hazır olduğu anlamına gelmiyor.</p><div class="tip"><b>Düzeltme ipucu:</b> Başlangıç durumunu “sahne hazır” ve “varlıklar yüklendi” olarak ayır. <code>await Promise.allSettled(assetLoads)</code> sonrası yükleme panelini kapat. Her varlık için yükleme/hata durumunu göster.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L147-L167">Kaynak: GLTFLoader ve assetLoads</a></div></article>
-<article class="finding"><span class="sev p1">P1 · YÜKSEK</span><div><h3>11. Model çarpışmaları model geometrisinden türetilmiyor</h3><p>Lavabo için elle yazılmış tek bir sabit AABB kullanılıyor. Yedek geometri üç lavabo üretirken GLB yüklendiğinde modelin gerçek bounding box'ı ölçülmüyor. Modelin ölçeği veya konumu değişirse çarpışma hacmi görsel nesneden ayrılır.</p><div class="tip"><b>Düzeltme ipucu:</b> GLB yüklendikten sonra <code>Box3.setFromObject(model)</code> ile gerçek sınırları hesapla; oyuncu çarpışması için gerekirse sadeleştirilmiş collider kullan. Yedek geometri de aynı collider tanımını kullansın.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html#L130-L167">Kaynak: lavabo yedeği ve sabit collider</a></div></article>
-<article class="finding"><span class="sev p1">P1 · YÜKSEK</span><div><h3>12. Smoke test davranış testi değil, metin kontrolü</h3><p><code>scripts/smoke-test.mjs</code> fonksiyon isimlerinin ve belirli kelimelerin dosyada bulunduğunu, GLB dosyalarının mevcut olduğunu ve satır içi JavaScript'in sözdizimini kontrol ediyor. Kapı gerçekten açılıyor mu, oyuncu sahanlıktan düşüyor mu, çarpışma engelliyor mu diye simülasyonu çalıştırmıyor. Bu raporda bulunan kapı mantığı ve merdiven hataları bu testten geçebilir.</p><div class="tip"><b>Düzeltme ipucu:</b> Pure function'ları dışarı alıp Node testleri yaz: kapı açık/kapalı geçişleri, <code>floorHeight()</code> sınırları, çarpışma kutuları. Ardından Playwright ile sayfayı açıp klavye/touch hareketini, kapı etkileşimini ve üst sahanlığı gerçek tarayıcıda test et.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/scripts/smoke-test.mjs">Kaynak: smoke-test.mjs</a></div></article>
-<article class="finding"><span class="sev p1">P1 · YÜKSEK</span><div><h3>13. Sahne kodu hâlâ tek HTML dosyasında</h3><p>287 satıra büyüyen <code>index.html</code> içinde sahne, geometri, varlık yükleyici, çarpışma, merdiven, giriş ve HUD bir arada. Tek dosya, yeni oda ve kat sayısı arttıkça değişiklik çakışmalarını ve regresyonları zorlaştırır.</p><div class="tip"><b>Düzeltme ipucu:</b> Önce <code>world/corridor.js</code>, <code>world/rooms.js</code>, <code>physics/collision.js</code>, <code>interaction/doors.js</code>, <code>controls/input.js</code> dosyalarına ayır. Büyük framework'e geçmeden de ES module yapısı yeterlidir.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html">Kaynak: index.html</a></div></article>
-<article class="finding"><span class="sev p2">P2 · İYİLEŞTİR</span><div><h3>14. Grafik kalitesi hâlâ blok model görünümünde</h3><p>Yemekhane koltukları, masalar ve birçok eşya kutu geometrileriyle üretiliyor. Sahnede dokulu yüzey, gerçekçi kumaş/ahşap, çevresel ışık haritası ve tutarlı materyal seti sınırlı. Mobilde gölgeyi tamamen kapatmak performansı korur ama görsel farkı büyütür. Gerçek cihaz ölçümü olmadan FPS veya performans seviyesi iddia edilemez.</p><div class="tip"><b>Düzeltme ipucu:</b> Önce duvar, zemin ve ahşap için küçük ama kaliteli PBR materyal seti hazırla. Mobilya için depodaki <code>Couch_Medium1.glb</code> gibi varlıkları gerçek ölçü ve bounding box doğrulamasından sonra kullan. Düşük/orta/yüksek grafik profili ve FPS sayacı ekle.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/tree/main/public/models">Kaynak: mevcut model varlıkları</a></div></article>
-<article class="finding"><span class="sev p2">P2 · İYİLEŞTİR</span><div><h3>15. Gerçek mimari ölçüler hâlâ doğrulanmamış</h3><p>Koridorun 4,6 m net genişliği ve iki yan odanın yaklaşık 10 m'lik boyutları kod varsayımı. Bunlar fotoğraf ölçümü, plan veya yerinde ölçümle doğrulanmış değil. Model teknik olarak açılıyor diye binaya benziyor sayılmaz.</p><div class="tip"><b>Düzeltme ipucu:</b> Önce tek bir referans ölçüsü belirle (örneğin kapı net genişliği). Fotoğraftaki perspektifi düzelt, ölçeği oturt, ardından duvar/kapı/oda ölçülerini aynı koordinat sisteminde çıkar. Bilinmeyen ölçülere tahmin etiketi koy.</div><a class="src" href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/README.md">Kaynak: README kapsam ve doğruluk notu</a></div></article>
-</div>
-</section>
-
-<section id="plan">
-<div class="sectionhead"><h2>04 / Düzeltme sırası</h2><p>Önerilen sıra; görsel ciladan önce oynanış güvenilirliğini hedefler.</p></div>
-<table><thead><tr><th>Sıra</th><th>Yapılacak iş</th><th>Doğrulama kriteri</th></tr></thead><tbody>
-<tr><td class="prio">1 · P0</td><td>Eski merdiven döngüsünü kaldır</td><td>Sahnede yalnızca bir merdiven geometrisi ve ona karşılık gelen tek çarpışma/yükseklik hesabı bulunur.</td></tr>
-<tr><td class="prio">2 · P0</td><td>Üst sahanlığa bariyer ve destekli zemin sınırı ekle</td><td>Oyuncu sahanlığın yanından veya ucundan boşluğa yürüyemez.</td></tr>
-<tr><td class="prio">3 · P0</td><td>Kapı durum geçişini yeniden yaz</td><td>Oyuncu kapı kanadının içinden geçemez; kanat oyuncunun içinden kapanamaz.</td></tr>
-<tr><td class="prio">4 · P0</td><td>E tuşunda repeat kilidi ekle</td><td>Bir basış yalnızca tek etkileşim üretir.</td></tr>
-<tr><td class="prio">5 · P1</td><td>Koridor ölçüsü, lento ve tabelaları düzelt</td><td>Net ölçüler referansla uyuşur; tabela ön yüzleri koridordan okunur; kapı kanadı lento ile kesişmez.</td></tr>
-<tr><td class="prio">6 · P1</td><td>Üst kat camı ve geçiş açıklığını tekrar düzenle</td><td>Cam/duvar/zemin birleşimleri aynı kat kotuna göre oluşturulur.</td></tr>
-<tr><td class="prio">7 · P1</td><td>Varlık yüklemesini ve collider üretimini birleştir</td><td>GLB ve yedek model aynı konum/ölçü/çarpışma tanımından üretilir.</td></tr>
-<tr><td class="prio">8 · P1</td><td>Davranış testleri ve Playwright ekle</td><td>Kapı, merdiven, çarpışma, açılış ve mobil kontroller tarayıcıda otomatik test edilir.</td></tr>
-<tr><td class="prio">9 · P2</td><td>Kodu modüllere ayır</td><td>Her sistem ayrı test edilir; değişiklikler tek dosya regresyonu yaratmaz.</td></tr>
-<tr><td class="prio">10 · P2</td><td>Grafik materyallerini ve gerçek varlıkları geliştir</td><td>Önce mobil performans ölçülür, sonra kalite profilleriyle görsel iyileştirme yapılır.</td></tr>
-</tbody></table>
-<div class="callout"><strong>Bir sonraki sürüm için kabul şartı:</strong><p>Yeni oda veya kat eklenmeden önce dört test geçmeli: (1) kapı tek basışla açılıp kapanır ve kanat oyuncudan geçmez, (2) oyuncu bütün duvar ve mobilyalara takılır ama kapıdan geçebilir, (3) merdivenden çıkıp sahanlıkta dört yöne yürürken düşmez, (4) masaüstü ve telefonda aynı sahne hatasız başlar. Bunlar geçmeden “tamamlandı” denmemeli.</p></div>
-</section>
-
-<section>
-<div class="sectionhead"><h2>05 / Puanlama</h2><p>Nitel kaynak kodu değerlendirmesi; gerçek cihaz FPS ölçümü veya yüz yüze mimari doğrulama değildir.</p></div>
-<table><thead><tr><th>Alan</th><th>Puan</th><th>Gerekçe</th></tr></thead><tbody>
-<tr><td>Mimari doğruluk</td><td>3/10</td><td>Koridor/oda ölçüleri doğrulanmamış; geometri çakışmaları var.</td></tr>
-<tr><td>3D grafik ve modelleme</td><td>3/10</td><td>Temel geometriler baskın; çift merdiven ve yönü yanlış tabelalar.</td></tr>
-<tr><td>Çarpışma ve hareket</td><td>4/10</td><td>Öncekinden iyi; sahanlık ve kapı durumu hataları devam ediyor.</td></tr>
-<tr><td>Kapı etkileşimi</td><td>3/10</td><td>Dinamik sınır var; durum kontrolü ters ve klavye repeat sorunu var.</td></tr>
-<tr><td>Mobil deneyim</td><td>6/10</td><td>Pointer iptali/sekme gizlenmesi ele alınmış; cihaz testleri yok.</td></tr>
-<tr><td>Kod organizasyonu</td><td>3/10</td><td>Tek dosyada büyüyor; sorumluluklar ayrılmamış.</td></tr>
-<tr><td>Dağıtım altyapısı</td><td>7/10</td><td>CI doğrulama işi ve dağıtım bağımlılığı eklendi.</td></tr>
-<tr><td>Otomatik test</td><td>3/10</td><td>Sözdizimi/statik korumalar var; etkileşim ve tarayıcı testi yok.</td></tr>
-</tbody></table>
-</section>
-</main>
-<footer><div class="wrap foot"><div><b>YURT SİMÜLATÖR · TEKNİK DENETİM 2.0</b><br>27.12.2026 · İncelenen commit: 24849158</div><div><a href="https://github.com/YanlisDegil/Yurt-Simulator">GitHub deposu</a> · <a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html">Güncel ana dosya</a> · <a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/scripts/smoke-test.mjs">Smoke test</a><br><small>Kaynak kodu denetimidir; fiziksel cihazda canlı oyun testi yapılmamıştır.</small></div></div></footer>
-</body></html>
+<footer class="foot">
+<p>Kaynak depo: <a href="https://github.com/YanlisDegil/Yurt-Simulator">YanlisDegil/Yurt-Simulator</a> · Referans: <a href="https://yanlisdegil.github.io/Heronji-PAGE/">HERONJI-PAGE / Web 3D Field Manual</a></p>
+<p>Bu rapor kaynak kodu üzerinden hazırlanmıştır. Tarayıcı içi canlı kabul testi raporu değildir.</p>
+</footer>
+</main></body></html>

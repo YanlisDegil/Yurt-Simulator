@@ -1,371 +1,100 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Yurt Simülatör | Giriş Koridoru</title>
-<style>
-*{box-sizing:border-box}html,body,#app{margin:0;width:100%;height:100%;overflow:hidden;background:#171b1c;color:#f2eee5;font-family:system-ui,Arial}canvas{display:block}
-.panel{background:#101817d9;border:1px solid #ffffff30;border-radius:12px;backdrop-filter:blur(10px);padding:10px 13px}
-#hud{position:fixed;inset:0;pointer-events:none}#brand{position:absolute;top:12px;left:12px;font-size:9px;letter-spacing:.12em}#brand b{display:block;font-size:14px;color:white}#clock{position:absolute;top:12px;right:12px;text-align:right;font-size:10px}#clock strong{display:block;font-size:20px}#area{position:absolute;right:12px;top:78px;font-size:10px}#task{position:absolute;left:12px;bottom:12px;max-width:310px;font-size:11px;line-height:1.4}#hint{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px}
-#start{position:fixed;inset:0;z-index:3;display:grid;place-items:center;background:radial-gradient(#5c5546aa,#070b0def)}#card{width:min(450px,calc(100% - 28px));padding:24px;background:#121a19ef;border:1px solid #ffffff30;border-radius:18px}#card h1{margin:0 0 7px;font-size:25px}#card p{font-size:13px;line-height:1.6;color:#c7d0c8}button{border:0;border-radius:9px;padding:13px;font-weight:850;cursor:pointer}#enter{width:100%;background:#b7d8c9;color:#15231d}
-#mobile{display:none;position:fixed;bottom:10px;left:0;right:0;height:130px;pointer-events:none}#stick{position:absolute;left:18px;bottom:0;width:110px;height:110px;border:1px solid #fff8;border-radius:50%;background:#d9eee51c;pointer-events:auto;touch-action:none}#nub{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:#d9eee58c}#look{position:absolute;right:0;bottom:0;width:55%;height:170px;pointer-events:auto;touch-action:none}#use{position:absolute;right:18px;bottom:26px;width:58px;height:58px;border-radius:50%;background:#d9eee533;color:#fff;border:1px solid #fff8;pointer-events:auto}
-@media(max-width:720px){#mobile{display:block}#hint{bottom:148px;font-size:9px}#task{bottom:145px;max-width:185px;font-size:10px}}
-</style></head><body>
-<div id="app"></div><div id="hud"><div id="brand" class="panel"><b>YURT SİMÜLATÖR</b>ABDÜLHAMİD HAN · GİRİŞ KATI</div><div id="clock" class="panel"><strong>16:00</strong>1. GÜN · SERBEST ZAMAN</div><div id="area" class="panel">GİRİŞ KORİDORU</div><div id="task" class="panel">Girişten ilerle. Sağdaki kapı yemekhaneye, soldaki kapı tuvalet/lavabo bölümüne açılır.</div><div id="hint" class="panel">WASD: yürü · Fare: bak · E: yakındaki kapıyı kullan</div></div>
-<div id="mobile"><div id="stick"><div id="nub"></div></div><div id="look"></div><button id="use">E</button></div>
-<div id="start"><div id="card"><h1>YURT SİMÜLATÖR</h1><p><b>Giriş koridoru — yeniden düzenlenmiş prototip</b></p><p>Geniş hol kaldırıldı. Giriş artık uzun ve dar bir koridor; yemekhane sağda, tuvalet/lavabo bölümü solda. Kapı açıklıkları duvar geometrisinin içinde bırakıldı.</p><p>Bilgisayar: WASD + fare + E. Telefon: joystick + sağ alanı sürükleme.</p><button id="enter">YURDA GİR</button></div></div>
-<script>
-(function(){
-  window.__yurtShowBootError=function(message){
-    let e=document.getElementById('boot-error');
-    if(!e){
-      e=document.createElement('div');e.id='boot-error';
-      e.style.cssText='position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,90vw);padding:20px;background:#171b1c;color:white;border:1px solid #c99;border-radius:12px;font:14px system-ui;text-align:center';
-      e.innerHTML='<b>3D simülasyon başlatılamadı</b><p id="boot-detail"></p><button onclick="location.reload()">YENİDEN DENE</button>';
-      document.body.appendChild(e);
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101713">
+  <meta name="description" content="ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU için geliştirilen gerçek zamanlı 3D keşif simülatörü.">
+  <title>Yurt Simülatör — Architectural Walkthrough</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+      }
     }
-    e.querySelector('#boot-detail').textContent=String(message||'WebGL veya Three.js yüklenemedi.');
-  };
-  window.addEventListener('error',e=>{if(e.message)window.__yurtShowBootError(e.message)});
-  window.addEventListener('unhandledrejection',e=>window.__yurtShowBootError(e.reason?.message||e.reason));
-  document.getElementById('enter').addEventListener('click',()=>{
-    document.getElementById('start').style.display='none';
-  });
-})();
-</script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script type="module">
-import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-const $=s=>document.querySelector(s),scene=new T.Scene();
-scene.background=new T.Color(0x9ca8a6);scene.fog=new T.Fog(0x9ca8a6,30,62);
-const cam=new T.PerspectiveCamera(72,innerWidth/innerHeight,.1,100);cam.position.set(0,1.65,7.2);
-const isMobile=matchMedia('(max-width:720px)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const renderer=new T.WebGLRenderer({antialias:!isMobile,powerPreference:'high-performance'});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6));renderer.shadowMap.enabled=!isMobile;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;$('#app').append(renderer.domElement);
-scene.add(new T.HemisphereLight(0xfff4e4,0x52606a,1.25));
-const sun=new T.DirectionalLight(0xffedcf,2.1);sun.position.set(-5,11,7);sun.castShadow=!isMobile;sun.shadow.mapSize.set(isMobile?512:1024,isMobile?512:1024);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;scene.add(sun);
-const mat=(color,roughness=.72,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
-const M={wall:mat(0xe5dfd2),wall2:mat(0xd4c8b5),wood:mat(0x986b46),woodDark:mat(0x573a2b),floor:mat(0xb9b4a9,.42),tile:mat(0xd8d6cf,.32),trim:mat(0x75513b),metal:mat(0x59666a,.3,.65),fabric:mat(0x526d70),fabric2:mat(0x806c5d),white:mat(0xf0eee7),glass:new T.MeshPhysicalMaterial({color:0xb9d5df,transparent:true,opacity:.35,roughness:.12}),green:mat(0x4b7550),black:mat(0x252a29)};
-const world=new T.Group();scene.add(world);
-const colliders=[];
-function box(p,x,y,z,w,h,d,m,cast=true,solid=true){
-  const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;p.add(o);
-  if(solid){
-    p.updateWorldMatrix(true,false);
-    const v=p.localToWorld(new T.Vector3(x,y,z));
-    colliders.push({minX:v.x-w/2,maxX:v.x+w/2,minY:v.y-h/2,maxY:v.y+h/2,minZ:v.z-d/2,maxZ:v.z+d/2});
-  }
-  return o;
-}
-function cylinder(p,x,y,z,r,h,m){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,20),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o}
-function pointLight(x,y,z,intensity=13,color=0xffe5c3,dist=8){const l=new T.PointLight(color,intensity,dist,2);l.position.set(x,y,z);l.castShadow=true;scene.add(l)}
-// Corridor: long, narrow entry axis. Door openings match the physical leaves.
-const DOOR_Z=-1.35,DOOR_WIDTH=1.35,CORRIDOR_BACK=-13.75,CORRIDOR_FRONT=8.75;
-box(world,0,-.15,-2.5,4.8,.3,22.5,M.floor,true,false);
-box(world,0,3.25,-2.5,4.8,.22,22.5,M.wall,true,false);
-for(let z=-12;z<=8;z+=2)box(world,0,.006,z,4.5,.012,.018,M.trim,false,false);
-for(const side of [-1,1]){
-  const x=side*2.4,doorMin=DOOR_Z-DOOR_WIDTH/2,doorMax=DOOR_Z+DOOR_WIDTH/2;
-  const backLen=doorMin-CORRIDOR_BACK,frontLen=CORRIDOR_FRONT-doorMax;
-  box(world,x,1.55,(CORRIDOR_BACK+doorMin)/2,.2,3.1,backLen,M.wall,true,true);
-  box(world,x,1.55,(doorMax+CORRIDOR_FRONT)/2,.2,3.1,frontLen,M.wall,true,true);
-  box(world,x,2.55,DOOR_Z,.2,1.1,DOOR_WIDTH,M.wall,true,true);
-  box(world,x,.13,(CORRIDOR_BACK+doorMin)/2,.12,.26,backLen,M.trim,true,true);
-  box(world,x,.13,(doorMax+CORRIDOR_FRONT)/2,.12,.26,frontLen,M.trim,true,true);
-  for(const z of [doorMin,doorMax])box(world,x,1.15,z,.24,2.3,.12,M.trim,true,true);
-}
-// Entrance and far-end walls, with a real opening at the entrance.
-box(world,-1.8,1.55,8.75,1.2,3.1,.2,M.wall);box(world,1.8,1.55,8.75,1.2,3.1,.2,M.wall);box(world,0,2.72,8.75,2.4,.76,.2,M.wall);
-// Upper landing doorway is left clear; side returns and header finish the far wall.
-box(world,-1.72,1.55,-13.75,1.35,3.1,.2,M.wall,true,true);
-box(world,1.72,1.55,-13.75,1.35,3.1,.2,M.wall,true,true);
-box(world,0,2.65,-13.75,2.1,1.0,.2,M.wall,true,true);
-// Entry door frame + glazed door leaves.
-for(const x of [-1.12,1.12])box(world,x,1.18,8.62,.12,2.36,.16,M.woodDark);
-box(world,0,2.42,8.62,2.35,.14,.16,M.woodDark);
-for(const x of [-.53,.53]){box(world,x,1.15,8.58,.95,2.2,.07,M.wood);box(world,x,1.12,8.53,.78,1.72,.025,M.glass)}
-// Dining room to the RIGHT (+X), directly through the right opening.
-box(world,7.5,-.15,-1.3,10.0,.3,10.2,M.tile);
-box(world,7.5,3.25,-1.3,10,.22,10.2,M.wall);
-box(world,12.5,1.55,-1.3,.2,3.1,10.2,M.wall);
-box(world,7.5,1.55,-6.4,10,3.1,.2,M.wall);
-box(world,7.5,1.55,3.8,10,3.1,.2,M.wall);
-// Washroom on the LEFT (-X), also with an open doorway.
-box(world,-7.0,-.15,-1.3,9.2,.3,10.2,M.tile);
-box(world,-7.0,3.25,-1.3,9.2,.22,10.2,M.wall);
-box(world,-11.6,1.55,-1.3,.2,3.1,10.2,M.wall);
-box(world,-7.0,1.55,-6.4,9.2,3.1,.2,M.wall);
-box(world,-7.0,1.55,3.8,9.2,3.1,.2,M.wall);
-// Door panels hinged open against the corridor walls; E toggles each one.
-function makeDoor(side,label){
-  const g=new T.Group();
-  g.position.set(side*2.3,0,DOOR_Z+DOOR_WIDTH/2);
-  world.add(g);
-  box(g,0,1.12,-DOOR_WIDTH/2,.08,2.24,DOOR_WIDTH,M.wood,true,false);
-  box(g,side*.045,1.12,-DOOR_WIDTH/2,.018,1.88,DOOR_WIDTH*.78,M.woodDark,false,false);
-  cylinder(g,side*.08,1.05,-.18,.035,.1,M.metal);
-  g.userData={side,label,open:false,targetOpen:false,angle:0,animating:false};
-  g.rotation.y=0;
-  return g;
-}
-const diningDoor=makeDoor(1,'Yemekhane'),washDoor=makeDoor(-1,'Tuvalet / lavabo');
-function sign(p,x,y,z,w,h,title,subtitle,rot=0){const c=document.createElement('canvas');c.width=512;c.height=180;const q=c.getContext('2d');q.fillStyle='#30443b';q.fillRect(0,0,512,180);q.strokeStyle='#d4bd93';q.lineWidth=8;q.strokeRect(8,8,496,164);q.fillStyle='#f7f0df';q.textAlign='center';q.font='bold 44px Arial';q.fillText(title,256,78);q.font='24px Arial';q.fillText(subtitle,256,128);const t=new T.CanvasTexture(c);const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.75}));o.position.set(x,y,z);o.rotation.y=rot;p.add(o)}
-sign(world,2.285,2.55,-1.35,1.8,.55,'YEMEKHANE','REFEKTÖR',Math.PI/2);
-sign(world,-2.285,2.55,-1.35,1.8,.55,'TUVALET','LAVABO',-Math.PI/2);
-sign(world,0,2.65,-13.62,2.7,.65,'GİRİŞ KATI','PANSİYON');
-function lamp(x,z){box(world,x,3.08,z,.62,.08,.28,M.woodDark,false);box(world,x,3.0,z,.52,.045,.22,M.white,false);const l=new T.PointLight(0xffe6c4,15,7,2);l.position.set(x,2.85,z);world.add(l)}
-for(const z of [6,2,-2,-6,-10])lamp(0,z);
-for(const side of [-1,1])for(const z of [-8,-4,0,4]){box(world,side*2.285,1.45,z,.025,2.5,.04,M.woodDark,false)}
-// Clearly visible dining furniture: table, chairs and two upholstered sofas.
-const dining=new T.Group();dining.position.set(7.5,0,-1.3);world.add(dining);
-function table(x,z){box(dining,x,.83,z,2.2,.14,1.05,M.wood);for(const dx of [-.92,.92])for(const dz of [-.38,.38])box(dining,x+dx,.4,z+dz,.1,.8,.1,M.woodDark)}
-function diningChair(x,z){box(dining,x,.52,z,.65,.12,.62,M.wood);box(dining,x,.95,z-.25,.65,.9,.12,M.wood);for(const dx of [-.25,.25])for(const dz of [-.23,.23])box(dining,x+dx,.25,z+dz,.07,.5,.07,M.woodDark)}
-table(-1.4,-1.3);for(const z of [-2.2,-.4]){diningChair(-2.8,z);diningChair(0,z)}
-table(2.0,-3.7);for(const z of [-4.5,-2.9]){diningChair(.6,z);diningChair(3.4,z)}
-function sofa(p,x,z,rot=0){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=rot;p.add(g);box(g,0,.42,0,2.05,.55,.82,M.fabric);box(g,0,.9,-.34,2.05,.82,.2,M.fabric2);for(const dx of [-.92,.92])box(g,dx,.75,0,.2,.7,.86,M.fabric2);for(const dx of [-.48,.48])box(g,dx,.75,.08,.82,.54,.16,M.fabric);for(const dx of [-.82,.82])for(const dz of [-.27,.27])box(g,dx,.17,dz,.09,.34,.09,M.woodDark)}
-sofa(dining,3.7,.9,0);sofa(dining,3.7,-1.2,0);
-box(dining,3.7,.24,-.1,1.1,.08,.65,M.wood);
-// Bathroom: models are loaded from the deployed /public/models/ folder.
-const bath=new T.Group();bath.position.set(-7,0,-1.3);world.add(bath);
-for(let i=0;i<3;i++){const z=-3.0+i*2.8;box(bath,-3.8,1.25,z,.12,2.5,2.5,M.wall2);box(bath,-3.8,2.5,z,.12,.16,2.5,M.woodDark)}
-function sinkFallback(){
-  for(let i=0;i<3;i++){
-    const z=-3.2+i*1.75;
-    box(bath,3.7,.78,z,.95,.12,.62,M.white,true,true);
-    const bowl=new T.Mesh(new T.SphereGeometry(1,24,16),M.white);bowl.scale.set(.42,.16,.28);bowl.position.set(3.7,.72,z);bath.add(bowl);
-    box(bath,3.7,.4,z,.2,.58,.2,M.white,true,true);
-  }
-}
-function mirrorFallback(){
-  for(let i=0;i<3;i++){
-    const z=-3.2+i*1.75;
-    box(bath,3.7,1.75,z-.36,.92,1.08,.045,M.metal,true,false);
-  }
-}
-// Windows and a modest stair core at the end of the corridor.
-box(world,0,1.9,-13.58,2.2,1.8,.035,M.glass);box(world,0,1.9,-13.54,.06,1.8,.06,M.white);
-// Tek merdiven kaynağı aşağıdaki STAIRS_* parametrelerinden üretilir.
-// GitHub Pages publishes the repository root, so the checked-in public directory is part of the URL.
-const loader=new GLTFLoader();
-const assetBase=new URL('./public/models/',document.baseURI).href;
-function addModel(file,parent,pos,scale=1,rot=0,fallback=null){
-  return new Promise(resolve=>{
-    loader.load(assetBase+file,g=>{
-      const model=g.scene;model.position.set(...pos);model.scale.setScalar(scale);model.rotation.y=rot;
-      model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
-      parent.add(model);resolve(true);
-    },undefined,error=>{
-      console.warn('Model load failed:',file,error);
-      if(fallback)fallback();resolve(false);
-    });
-  });
-}
-const assetLoads=[
-  addModel('Bathroom_Sink.glb',bath,[3.7,.1,-3.2],.01,0,sinkFallback),
-  addModel('Bathroom_Mirror1.glb',bath,[3.9,1.2,-3.2],.01,0,mirrorFallback)
-];
-// GLB props have conservative manual collision volumes because their source meshes are loaded asynchronously.
-colliders.push({minX:-3.9,maxX:-2.8,minY:0,maxY:1.2,minZ:-5.1,maxZ:-3.8});
+  </script>
+</head>
+<body>
+  <main id="app">
+    <div id="game-frame">
+      <canvas id="game-canvas" aria-label="Yurt binasının 3D keşif alanı"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
 
-const STAIRS_START_Z=-5.2,STAIR_STEP_DEPTH=.34,STAIR_STEP_HEIGHT=.18,STAIR_COUNT=18;
-const STAIRS_END_Z=STAIRS_START_Z-STAIR_STEP_DEPTH*STAIR_COUNT,STAIRS_HALF_WIDTH=1.08,UPPER_LANDING_END_Z=-13.55;
-const stairTreads=new T.InstancedMesh(new T.BoxGeometry(2.16,.12,STAIR_STEP_DEPTH),M.floor,STAIR_COUNT);
-const stairRisers=new T.InstancedMesh(new T.BoxGeometry(2.16,STAIR_STEP_HEIGHT,.045),M.woodDark,STAIR_COUNT);
-const stairMatrix=new T.Matrix4(),stairPosition=new T.Vector3(),stairScale=new T.Vector3(1,1,1),stairQuaternion=new T.Quaternion();
-for(let i=0;i<STAIR_COUNT;i++){
-  const zMid=STAIRS_START_Z-(i+.5)*STAIR_STEP_DEPTH,top=(i+1)*STAIR_STEP_HEIGHT;
-  stairPosition.set(0,top-.06,zMid);stairMatrix.compose(stairPosition,stairQuaternion,stairScale);stairTreads.setMatrixAt(i,stairMatrix);
-  stairPosition.set(0,(i+.5)*STAIR_STEP_HEIGHT,STAIRS_START_Z-(i+1)*STAIR_STEP_DEPTH);stairMatrix.compose(stairPosition,stairQuaternion,stairScale);stairRisers.setMatrixAt(i,stairMatrix);
-}
-stairTreads.instanceMatrix.needsUpdate=true;stairRisers.instanceMatrix.needsUpdate=true;
-world.add(stairTreads,stairRisers);
-const LANDING_TOP=STAIR_COUNT*STAIR_STEP_HEIGHT;
-const LANDING_BOTTOM=LANDING_TOP-.24;
-const LANDING_HEIGHT=1.04;
-const LANDING_CENTER_Z=(STAIRS_END_Z+UPPER_LANDING_END_Z)/2;
-const LANDING_DEPTH=STAIRS_END_Z-UPPER_LANDING_END_Z;
-// Landing top is aligned exactly with the top tread (no 4 cm floating step).
-box(world,0,LANDING_TOP-.12,LANDING_CENTER_Z,2.3,.24,LANDING_DEPTH,M.floor,true,false);
-// Guard rails continue the stairwell boundary around the upper platform.
-// A temporary end rail closes the unfinished upper-floor opening safely.
-for(const side of [-1,1]){
-  box(world,side*1.13,LANDING_TOP+LANDING_HEIGHT/2,LANDING_CENTER_Z,.09,LANDING_HEIGHT,LANDING_DEPTH,M.woodDark,false,false);
-  colliders.push({
-    minX:side>0?1.085:-1.175,maxX:side>0?1.175:-1.085,
-    minY:LANDING_TOP,maxY:LANDING_TOP+LANDING_HEIGHT,
-    minZ:UPPER_LANDING_END_Z,maxZ:STAIRS_END_Z
-  });
-}
-box(world,0,LANDING_TOP+LANDING_HEIGHT/2,UPPER_LANDING_END_Z+.06,2.3,LANDING_HEIGHT,.08,M.woodDark,false,false);
-colliders.push({
-  minX:-1.15,maxX:1.15,minY:LANDING_TOP,maxY:LANDING_TOP+LANDING_HEIGHT,
-  minZ:UPPER_LANDING_END_Z+.02,maxZ:UPPER_LANDING_END_Z+.10
-});
-for(const side of [-1,1]){
-  // Guard rails visually mark the stairwell; collision volumes keep the player on the flight.
-  const rail=box(world,side*1.13,2.35,(STAIRS_START_Z+STAIRS_END_Z)/2,.09,.12,STAIR_STEP_DEPTH*STAIR_COUNT,M.woodDark,false,false);
-  rail.rotation.x=Math.atan2(STAIR_STEP_HEIGHT*STAIR_COUNT,STAIR_STEP_DEPTH*STAIR_COUNT);
-  colliders.push({minX:side>0?1.07:-1.16,maxX:side>0?1.16:-1.07,minY:0,maxY:3.8,minZ:STAIRS_END_Z,maxZ:STAIRS_START_Z});
-}
-function floorHeight(x,z){
-  if(Math.abs(x)<=STAIRS_HALF_WIDTH){
-    if(z<STAIRS_START_Z&&z>STAIRS_END_Z){
-      const step=Math.min(STAIR_COUNT-1,Math.floor((STAIRS_START_Z-z)/STAIR_STEP_DEPTH));
-      return (step+1)*STAIR_STEP_HEIGHT;
-    }
-    if(z<=STAIRS_END_Z&&z>=UPPER_LANDING_END_Z)return LANDING_TOP;
-  }
-  return 0;
-}
-function isUpperRouteSupported(x,z){
-  const insideX=Math.abs(x)<=STAIRS_HALF_WIDTH-PLAYER_RADIUS;
-  const insideZ=z>=UPPER_LANDING_END_Z+PLAYER_RADIUS&&z<=STAIRS_START_Z+PLAYER_RADIUS;
-  return insideX&&insideZ;
-}
-const PLAYER_RADIUS=.28,PLAYER_HEIGHT=1.72;
-function circleHitsBox(x,z,b){
-  const qx=Math.max(b.minX,Math.min(x,b.maxX)),qz=Math.max(b.minZ,Math.min(z,b.maxZ));
-  return (x-qx)*(x-qx)+(z-qz)*(z-qz)<PLAYER_RADIUS*PLAYER_RADIUS;
-}
-let yaw=0,pitch=0,locked=false,joy={x:0,y:0},look=null;const keys={};
-function turn(dx,dy){yaw-=dx*.0022;pitch=Math.max(-1.15,Math.min(1.15,pitch-dy*.0022))}
-renderer.domElement.addEventListener('click',()=>{if(innerWidth>720&&!locked)renderer.domElement.requestPointerLock?.()});
-document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
-document.addEventListener('mousemove',e=>{if(locked)turn(e.movementX,e.movementY)});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')useDoor()});document.addEventListener('keyup',e=>keys[e.code]=false);
-const DOOR_THICKNESS=.08;
-const DOOR_CLEARANCE=PLAYER_RADIUS+DOOR_THICKNESS/2;
-function doorSegment(g,angle=g.userData.angle){
-  const side=g.userData.side;
-  const ax=side*2.3,az=DOOR_Z+DOOR_WIDTH/2;
-  return {ax,az,bx:ax+side*Math.sin(angle)*DOOR_WIDTH,bz:az-Math.cos(angle)*DOOR_WIDTH};
-}
-function pointSegmentDistanceSq(px,pz,s){
-  const vx=s.bx-s.ax,vz=s.bz-s.az,lengthSq=vx*vx+vz*vz;
-  const t=lengthSq===0?0:Math.max(0,Math.min(1,((px-s.ax)*vx+(pz-s.az)*vz)/lengthSq));
-  const dx=px-(s.ax+t*vx),dz=pz-(s.az+t*vz);
-  return dx*dx+dz*dz;
-}
-function doorSegmentHitsPlayer(g,x,z,angle=g.userData.angle){
-  return pointSegmentDistanceSq(x,z,doorSegment(g,angle))<DOOR_CLEARANCE*DOOR_CLEARANCE;
-}
-// Test the complete quarter-circle sweep, not just the leaf's start or end AABB.
-function doorSweepHitsPlayer(g,x,z){
-  const samples=20;
-  for(let i=0;i<=samples;i++){
-    const angle=(Math.PI/2)*(i/samples);
-    if(doorSegmentHitsPlayer(g,x,z,angle))return true;
-  }
-  return false;
-}
-function updateDoorAnimations(dt){
-  const step=2.8*dt;
-  for(const g of [diningDoor,washDoor]){
-    if(!g.userData.animating)continue;
-    if(doorSweepHitsPlayer(g,cam.position.x,cam.position.z)){
-      g.userData.animating=false;
-      g.userData.targetOpen=g.userData.open;
-      $('#task').textContent=g.userData.label+' kapısı hareket alanında biri olduğu için durduruldu.';
-      continue;
-    }
-    const target=g.userData.targetOpen?Math.PI/2:0;
-    const delta=target-g.userData.angle;
-    const next=g.userData.angle+Math.sign(delta)*Math.min(Math.abs(delta),step);
-    if(doorSegmentHitsPlayer(g,cam.position.x,cam.position.z,next)){
-      g.userData.animating=false;
-      g.userData.targetOpen=g.userData.open;
-      $('#task').textContent=g.userData.label+' kapısı çarpışmayı önlemek için durduruldu.';
-      continue;
-    }
-    g.userData.angle=next;
-    g.rotation.y=-g.userData.side*next;
-    if(Math.abs(target-next)<1e-5){
-      g.userData.angle=target;
-      g.userData.open=g.userData.targetOpen;
-      g.userData.animating=false;
-      $('#task').textContent=g.userData.label+' kapısı '+(g.userData.open?'açıldı.':'kapatıldı.');
-    }
-  }
-}
-function blocked(x,z){
-  if(x< -11.35||x>12.05||z<CORRIDOR_BACK+.18||z>CORRIDOR_FRONT-.18)return true;
-  const currentFeet=floorHeight(cam.position.x,cam.position.z);
-  const currentOnUpperRoute=currentFeet>2.5;
-  // On the upper flight/landing, reject unsupported side and end positions.
-  // The lower end remains traversable so the player can step back to the ground floor.
-  if(currentOnUpperRoute){
-    const inUpperSpan=z>=UPPER_LANDING_END_Z+PLAYER_RADIUS&&z<=STAIRS_START_Z+PLAYER_RADIUS;
-    if(inUpperSpan&&!isUpperRouteSupported(x,z))return true;
-    if(z<UPPER_LANDING_END_Z+PLAYER_RADIUS)return true;
-  }
-  const feet=floorHeight(x,z);
-  for(const b of colliders){
-    if(b.maxY<feet+.18||b.minY>feet+PLAYER_HEIGHT)continue;
-    if(circleHitsBox(x,z,b))return true;
-  }
-  for(const door of [diningDoor,washDoor]){
-    if(doorSegmentHitsPlayer(door,x,z))return true;
-  }
-  return false;
-}
-function toggleDoor(g){
-  if(g.userData.animating){
-    $('#task').textContent=g.userData.label+' kapısı hareket ediyor; bitmesini bekle.';
-    return;
-  }
-  if(doorSweepHitsPlayer(g,cam.position.x,cam.position.z)){
-    $('#task').textContent=g.userData.label+' kapısının hareket alanı boş değil. Biraz uzaklaş.';
-    return;
-  }
-  g.userData.targetOpen=!g.userData.open;
-  g.userData.animating=true;
-  $('#task').textContent=g.userData.label+' kapısı '+(g.userData.targetOpen?'açılıyor...':'kapanıyor...');
-}
-function useDoor(){
-  const choices=[diningDoor,washDoor].map(g=>({g,d:cam.position.distanceTo(new T.Vector3(g.userData.side*2.3,1,DOOR_Z))})).sort((a,b)=>a.d-b.d);
-  if(choices[0].d<2.85)toggleDoor(choices[0].g);
-  else $('#task').textContent='Kapı kullanmak için sağdaki veya soldaki kapıya yaklaş.';
-}
-const stick=$('#stick'),nub=$('#nub');let stickPointer=null,lookPointer=null;
-function resetInputs(){joy={x:0,y:0};look=null;stickPointer=null;lookPointer=null;nub.style.transform='translate(0,0)';for(const k in keys)keys[k]=false}
-function moveStick(e){
-  const r=stick.getBoundingClientRect();let x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,m=Math.hypot(x,y),lim=42;
-  if(m>lim){x=x/m*lim;y=y/m*lim}
-  joy={x:x/lim,y:y/lim};nub.style.transform='translate('+x+'px,'+y+'px)';
-}
-stick.addEventListener('pointerdown',e=>{stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e)});
-stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer)moveStick(e)});
-for(const type of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(type,e=>{if(e.pointerId===stickPointer){stickPointer=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}});
-const lookEl=$('#look');
-lookEl.addEventListener('pointerdown',e=>{lookPointer=e.pointerId;look={x:e.clientX,y:e.clientY};lookEl.setPointerCapture(e.pointerId)});
-lookEl.addEventListener('pointermove',e=>{if(e.pointerId===lookPointer&&look){turn(e.clientX-look.x,e.clientY-look.y);look={x:e.clientX,y:e.clientY}}});
-for(const type of ['pointerup','pointercancel','lostpointercapture'])lookEl.addEventListener(type,e=>{if(e.pointerId===lookPointer){lookPointer=null;look=null}});
-window.addEventListener('blur',resetInputs);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs()});
-$('#use').onclick=useDoor;
-$('#enter').addEventListener('click',()=>{if(!isMobile)renderer.domElement.requestPointerLock?.()});
-const clock=new T.Clock();let elapsed=0;
-function animate(){
-  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;
-  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;
-  const v=new T.Vector3(s,0,-f);if(v.lengthSq()>1)v.normalize();v.applyAxisAngle(new T.Vector3(0,1,0),yaw);
-  const speed=3.0,moveX=v.x*speed*dt,moveZ=v.z*speed*dt,steps=Math.max(1,Math.ceil(Math.hypot(moveX,moveZ)/.12));
-  for(let i=0;i<steps;i++){
-    const nx=cam.position.x+moveX/steps,nz=cam.position.z+moveZ/steps;
-    if(!blocked(nx,cam.position.z))cam.position.x=nx;
-    if(!blocked(cam.position.x,nz))cam.position.z=nz;
-  }
-  updateDoorAnimations(dt);
-  cam.position.y=floorHeight(cam.position.x,cam.position.z)+1.65;
-  cam.rotation.order='YXZ';cam.rotation.y=yaw;cam.rotation.x=pitch;
-  const minutes=960+Math.floor(elapsed*1.1);
-  $('#clock strong').textContent=String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
-  $('#area').textContent=cam.position.y>2.5?'ÜST KAT MERDİVENİ':cam.position.x>2.6?'YEMEKHANE':cam.position.x< -2.6?'TUVALET / LAVABO':'GİRİŞ KORİDORU';
-  renderer.render(scene,cam);
-  if(!window.__yurtReady){
-    window.__yurtReady=true;
-    const err=document.getElementById('boot-error');if(err)err.remove();
-  }
-}
-try{animate()}catch(e){console.error(e);window.__yurtShowBootError?.(e.message)}
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.2:1.6))});
-</script></body></html>
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Yurt Simülatör ana sayfa">
+          <span class="brand-mark">Y</span>
+          <span class="brand-copy"><strong>YURT SİMÜLATÖR</strong><small>ARCHITECTURAL WALKTHROUGH</small></span>
+        </a>
+        <div class="top-status">
+          <div class="status-chip"><span class="status-dot"></span><span>CANLI SAHNE</span></div>
+          <div class="status-chip" id="quality-chip">HIGH QUALITY</div>
+          <div class="status-chip status-clock" id="clock">16:00</div>
+        </div>
+      </header>
+
+      <section class="location-card" aria-live="polite">
+        <span class="eyebrow">ABDÜLHAMİD HAN FEN LİSESİ</span>
+        <strong id="area-name">GİRİŞ KORİDORU</strong>
+        <small id="area-detail">Giriş katı · Mimari keşif prototipi</small>
+      </section>
+
+      <section class="task-card">
+        <span class="eyebrow">KEŞİF REHBERİ</span>
+        <strong id="task-title">Yurdu keşfet</strong>
+        <p id="task-text">İlerleyerek sağdaki yemekhaneye ve soldaki tuvalet/lavabo bölümüne ulaş.</p>
+      </section>
+
+      <div class="interaction-hint" id="interaction-hint" hidden><kbd>E</kbd><span>Kapıyı kullan</span></div>
+      <div class="crosshair" aria-hidden="true"><i></i></div>
+
+      <div class="bottom-hint" id="desktop-hint">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> HAREKET</span>
+        <span><kbd>MOUSE</kbd> BAKIŞ</span>
+        <span><kbd>E</kbd> ETKİLEŞİM</span>
+        <span><kbd>ESC</kbd> MENÜ</span>
+      </div>
+
+      <div class="mobile-controls" id="mobile-controls">
+        <div class="joystick" id="joystick"><div class="joystick-thumb" id="joystick-thumb"></div></div>
+        <div class="look-zone" id="look-zone" aria-label="Bakış alanı"></div>
+        <button class="action-button" id="use-button" type="button">E</button>
+      </div>
+
+      <div class="menu-overlay" id="menu-overlay">
+        <div class="menu-card">
+          <div class="menu-kicker">3D ENVIRONMENT · BUILD 01</div>
+          <div class="menu-emblem">Y</div>
+          <p class="menu-school">ABDÜLHAMİD HAN FEN LİSESİ PANSİYONU</p>
+          <h1>Yurdu keşfet.</h1>
+          <p class="menu-description">Giriş katının yeniden modellenmiş, gerçek zamanlı 3D keşif prototipi.</p>
+          <div class="menu-facts">
+            <div><span>GÖRÜNÜM</span><b>FIRST PERSON</b></div>
+            <div><span>SAHNE</span><b>GİRİŞ KATI</b></div>
+            <div><span>KONTROL</span><b>PC + MOBİL</b></div>
+          </div>
+          <button class="start-button" id="start-button" type="button">YURDA GİR <span>→</span></button>
+          <p class="menu-footnote">Ölçüler, fotoğraf ve mimari planla doğrulanana kadar prototip varsayımıdır.</p>
+        </div>
+      </div>
+
+      <div class="loading-overlay" id="loading-overlay">
+        <div class="loader-brand">YURT <span>SIMULATOR</span></div>
+        <div class="loader-track"><i id="loader-progress"></i></div>
+        <p id="loader-label">3D SAHNE HAZIRLANIYOR</p>
+      </div>
+
+      <div class="error-toast" id="error-toast" role="alert" hidden></div>
+      <div class="debug-panel" id="debug-panel" hidden>
+        <b>RENDER TELEMETRY</b>
+        <span id="debug-fps">FPS —</span>
+        <span id="debug-calls">DRAW CALLS —</span>
+        <span id="debug-triangles">TRIANGLES —</span>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./src/app/main.js"></script>
+</body>
+</html>
