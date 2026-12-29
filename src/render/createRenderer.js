@@ -1,26 +1,63 @@
 /**
  * RENDERER — WebGL bağlamı, kalite profili ve yeniden boyutlandırma.
  *
- * Kalite profili gerçekten şunları değiştirir: piksel oranı (DPR), gölge açık/kapalı
- * ve gölge haritası boyutu, kenar yumuşatma (bağlam kurulurken), anizotropi,
- * aktif nokta ışığı sayısı ve ortam yansımaları. Profil değişiminde siyah kare
- * oluşmaması için yeniden boyutlandırma tek karede ve senkron yapılır.
+ * YASAM DÖNGÜSÜ SÖZLEŞMESİ (YS-05-01/02/04/05):
+ *   • Bağlamı biz kurar ve doğrularız; three'ye hazır bağlam verilir.
+ *   • `dispose()` bağlamı ÖLDÜRMEZ (`forceContextLoss` yok). Aynı canvas üzerinde
+ *     ikinci bir renderer kurulmaz; uygulama ömrü boyunca tek renderer yaşar.
+ *   • Profil değişimi runtime ayarlarıdır: piksel oranı, gölge aç/kapa, gölge boyutu.
+ *     Antialias bağlam kurulurken sabitlenir (belgelenmiş sınır).
+ *   • `resize` dinleyicisi dispose'da kaldırılır (sızıntı yok).
+ *   • Bağlam kaybı üst katmanda (main.js) `webglcontextlost/restored` ile yönetilir;
+ *     burada `isContextLost()` ve `assertHealthyContext()` ile teşhis edilir.
  */
 
 import * as THREE from 'three';
 
+const BASE_ATTRIBUTES = Object.freeze({
+  alpha: false,
+  depth: true,
+  stencil: false,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: false,
+  failIfMajorPerformanceCaveat: false
+});
+
+/**
+ * Bağlam sağlığını doğrular. Denetim 05'teki `null.precision` hatasının tam olarak
+ * oluştuğu yer `getShaderPrecisionFormat` çağrısıdır; burada null dönerse anlaşılır
+ * bir hata fırlatırız (Three.js'in içinde kriptik TypeError yerine).
+ */
+export function assertHealthyContext(context) {
+  if (!context) throw new Error('WebGL2 bağlamı oluşturulamadı.');
+  if (typeof context.isContextLost === 'function' && context.isContextLost()) {
+    throw new Error('GPU bağlamı kayıp (context lost). Sayfayı yenilemek yerine "Yeniden dene" düğmesini kullanın.');
+  }
+  const vertex = context.getShaderPrecisionFormat?.(context.VERTEX_SHADER, context.HIGH_FLOAT);
+  const fragment = context.getShaderPrecisionFormat?.(context.FRAGMENT_SHADER, context.HIGH_FLOAT);
+  if (!vertex || !fragment) {
+    throw new Error('GPU shader hassasiyeti okunamadı (WebGL bağlamı kullanılamıyor). Düşük kalitede yeniden deneyin.');
+  }
+  return true;
+}
+
+export function acquireContext(canvas, profile) {
+  const attributes = { ...BASE_ATTRIBUTES, antialias: Boolean(profile?.antialias) };
+  const context = canvas.getContext('webgl2', attributes);
+  if (!context) {
+    throw new Error('Bu tarayıcı WebGL2 sağlamıyor. Donanım hızlandırmayı açın veya güncel bir tarayıcı kullanın.');
+  }
+  assertHealthyContext(context);
+  return context;
+}
+
 export function createRenderer({ canvas, profile }) {
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: profile.antialias,
-    powerPreference: 'high-performance',
-    alpha: false,
-    stencil: false
-  });
+  const context = acquireContext(canvas, profile);
+  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: Boolean(profile.antialias) });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
-  renderer.shadowMap.enabled = profile.shadows;
+  renderer.shadowMap.enabled = Boolean(profile.shadows);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = true;
 
@@ -30,7 +67,7 @@ export function createRenderer({ canvas, profile }) {
 
   function applyProfile(next) {
     current = next;
-    renderer.shadowMap.enabled = next.shadows;
+    renderer.shadowMap.enabled = Boolean(next.shadows);
     renderer.shadowMap.needsUpdate = true;
     resize();
   }
@@ -47,8 +84,15 @@ export function createRenderer({ canvas, profile }) {
     renderer.render(scene, camera);
   }
 
+  function isContextLost() {
+    return typeof context.isContextLost === 'function' ? context.isContextLost() : false;
+  }
+
   function dispose() {
+    window.removeEventListener('resize', resize);
     renderer.dispose();
+    // DİKKAT: forceContextLoss() çağrılmaz. Aynı canvas üzerinde yeniden renderer
+    // kurmak, kayıp bağlamda getShaderPrecisionFormat → null → TypeError üretir.
   }
 
   resize();
@@ -56,10 +100,12 @@ export function createRenderer({ canvas, profile }) {
 
   return {
     renderer,
+    context,
     applyProfile,
     resize,
     render,
     dispose,
+    isContextLost,
     get info() {
       return {
         drawCalls: renderer.info.render.calls,
@@ -73,22 +119,38 @@ export function createRenderer({ canvas, profile }) {
   };
 }
 
-export async function applyEnvironment(renderer, scene, enabled) {
-  if (!enabled) return null;
-  try {
-    const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = new RoomEnvironment();
-    const texture = pmrem.fromScene(environment, 0.04).texture;
-    scene.environment = texture;
-    scene.environmentIntensity = 0.55;
-    environment.dispose?.();
-    pmrem.dispose();
-    return texture;
-  } catch (error) {
-    // Ortam yansıması kritik değildir: başarısız olursa sahne yine açılır.
-    console.warn('Ortam haritası oluşturulamadı, yansımasız devam ediliyor:', error);
+/**
+ * Ortam yansıması. PMREM render target'ı SAKLANIR ve teardown'da dispose edilir
+ * (YS-05-05). Hata durumunda sahne yansımasız açılır (WEBGL-005).
+ * @returns {Promise<null | {texture: THREE.Texture, target: THREE.WebGLRenderTarget}>}
+ */
+export async function createEnvironment(renderer, scene, enabled) {
+  if (!enabled) {
     scene.environment = null;
     return null;
   }
+  let pmrem = null;
+  try {
+    const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+    pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    const target = pmrem.fromScene(room, 0.04);
+    room.dispose?.();
+    scene.environment = target.texture;
+    scene.environmentIntensity = 0.55;
+    return { texture: target.texture, target };
+  } catch (error) {
+    console.warn('Ortam haritası oluşturulamadı, yansımasız devam ediliyor:', error);
+    scene.environment = null;
+    return null;
+  } finally {
+    pmrem?.dispose();
+  }
+}
+
+export function disposeEnvironment(environment, scene) {
+  if (!environment) return;
+  environment.target?.dispose?.();
+  environment.texture?.dispose?.();
+  if (scene) scene.environment = null;
 }

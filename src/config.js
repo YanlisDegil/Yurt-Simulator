@@ -11,8 +11,8 @@
  * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
  */
 
-export const VERSION = '2026.12.29-r2';
-export const CACHE_TAG = 'yurt-2026-12-29-r2';
+export const VERSION = '2026.12.29-r3';
+export const CACHE_TAG = 'yurt-2026-12-29-r3';
 export const UNIT = 'meter';
 
 export const BUILDING = Object.freeze({
@@ -125,13 +125,24 @@ export const QUALITY_PROFILES = Object.freeze({
 
 export const AUTO_QUALITY = Object.freeze({
   startProfile: 'medium',
-  sampleWindow: 2.0, // saniye
+  sampleWindow: 2.0, // saniye — SABİT süre; FPS'ten bağımsız (denetim YS-05-03)
+  minSamples: 20, // pencere kapanmadan önce gereken en az örnek
   downshiftFrameMs: 26,
   upshiftFrameMs: 14,
-  minChangeInterval: 7.0, // saniye — titrek profil değişimini engeller
+  minChangeInterval: 7.0, // saniye — iki profil değişimi arası en az süre
+  maxUpgrades: 2, // otomatik yükseltme sayısı; kullanıcı ayarı değişince sıfırlanır
   maxResolutionScale: 1.0,
   minResolutionScale: 0.6,
   step: 0.1
+});
+
+export const ORIENTATION = Object.freeze({
+  // Telefonlarda oyun yatay oynanır (master prompt kart 209/219).
+  requireLandscapeOnPhones: true,
+  lockOnStart: true, // Başla/Yatay başlat jestinde tam ekran + orientation.lock
+  gateTitle: 'Telefonu yatay çevir',
+  gateMessage: 'Yurt Simülatör yatay ekranda oynanır. Cihazı yan çevirin veya aşağıdaki düğmeyle tam ekrana geçin.',
+  gateAction: 'Yatay başlat'
 });
 
 export const SPAWN = Object.freeze({
