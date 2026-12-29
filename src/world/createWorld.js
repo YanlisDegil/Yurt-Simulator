@@ -398,17 +398,16 @@ export async function createWorld(renderer) {
   ];
 
   const loader = new GLTFLoader();
+  const sofaPosition = { x: diningRoom.centerX + 3.0, y: 0, z: diningRoom.centerZ + 1.6 };
   const assetResults = await Promise.allSettled([
-    addGLB(loader, "Couch_Medium1.glb", diningRoom.group,
-      { x: diningRoom.centerX + 3.0, y: 0, z: diningRoom.centerZ + 1.6 }, 2.15, colliders, true),
-    addGLB(loader, "Bathroom_Sink.glb", washroom.group,
-      { x: washroom.centerX - 3.0, y: 0, z: washroom.centerZ - 3.8 }, 0.95, colliders, true),
-    addGLB(loader, "Bathroom_Mirror1.glb", washroom.group,
-      { x: washroom.centerX - 3.0, y: 1.25, z: washroom.centerZ - 3.8 }, 0.95, colliders, false)
+    addGLB(loader, "Couch_Medium1.glb", diningRoom.group, sofaPosition, 2.15, colliders, true)
   ]);
 
   const assetWarnings = assetResults.filter((result) => result.status === "rejected");
-  if (assetWarnings.length) console.warn("Some optional GLB assets could not be loaded; procedural furnishings remain active.", assetWarnings);
+  if (assetWarnings.length) {
+    createFallbackSofa(makeBox, diningRoom.group, sofaPosition.x, sofaPosition.z, materials);
+    console.warn("The optional sofa GLB failed; a procedural fallback was created.", assetWarnings);
+  }
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(100, 100),
