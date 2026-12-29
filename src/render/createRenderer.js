@@ -75,13 +75,20 @@ export function createRenderer({ canvas, profile }) {
 
 export async function applyEnvironment(renderer, scene, enabled) {
   if (!enabled) return null;
-  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const environment = new RoomEnvironment();
-  const texture = pmrem.fromScene(environment, 0.04).texture;
-  scene.environment = texture;
-  scene.environmentIntensity = 0.55;
-  environment.dispose?.();
-  pmrem.dispose();
-  return texture;
+  try {
+    const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const environment = new RoomEnvironment();
+    const texture = pmrem.fromScene(environment, 0.04).texture;
+    scene.environment = texture;
+    scene.environmentIntensity = 0.55;
+    environment.dispose?.();
+    pmrem.dispose();
+    return texture;
+  } catch (error) {
+    // Ortam yansıması kritik değildir: başarısız olursa sahne yine açılır.
+    console.warn('Ortam haritası oluşturulamadı, yansımasız devam ediliyor:', error);
+    scene.environment = null;
+    return null;
+  }
 }
