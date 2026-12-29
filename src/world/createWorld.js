@@ -253,12 +253,14 @@ function buildCorridor(world, makeBox, materials) {
     }
   }
 
-  makeBox(world, -1.0, dimensions.ceilingHeight / 2, dimensions.corridorEndZ,
-    1.6, dimensions.ceilingHeight, 0.2, materials.wall, true, true);
-  makeBox(world, 1.0, dimensions.ceilingHeight / 2, dimensions.corridorEndZ,
-    1.6, dimensions.ceilingHeight, 0.2, materials.wall, true, true);
+  const entrySideWidth = (dimensions.corridorWidth - 2.4) / 2;
+  const entrySideCenter = (dimensions.corridorWidth / 2 + 1.2) / 2;
+  makeBox(world, -entrySideCenter, dimensions.ceilingHeight / 2, dimensions.corridorEndZ,
+    entrySideWidth, dimensions.ceilingHeight, 0.2, materials.wall, true, true);
+  makeBox(world, entrySideCenter, dimensions.ceilingHeight / 2, dimensions.corridorEndZ,
+    entrySideWidth, dimensions.ceilingHeight, 0.2, materials.wall, true, true);
   makeBox(world, 0, dimensions.ceilingHeight - 0.42, dimensions.corridorEndZ,
-    0.8, 0.84, 0.2, materials.wall, true, true);
+    2.4, 0.84, 0.2, materials.wall, true, true);
 
   makeBox(world, 0, dimensions.ceilingHeight / 2, dimensions.corridorStartZ,
     dimensions.corridorWidth, dimensions.ceilingHeight, 0.2, materials.wall, true, true);
