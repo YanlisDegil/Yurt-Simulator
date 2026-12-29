@@ -377,9 +377,9 @@ function createFallbackBunk(makeBox, parent, x, z, materials) {
 
 function buildDormitory(room, makeBox, materials) {
   const group = room.group;
-  for (const zOffset of [-2.45, 2.45]) {
-    createTable(makeBox, group, room.centerX + 2.25, room.centerZ + zOffset, materials);
-    createChair(makeBox, group, room.centerX + 1.12, room.centerZ + zOffset, materials, Math.PI / 2);
+  for (const zOffset of [-4.45, 4.45]) {
+    createTable(makeBox, group, room.centerX + 2.8, room.centerZ + zOffset, materials);
+    createChair(makeBox, group, room.centerX + 1.55, room.centerZ + zOffset, materials, Math.PI / 2);
   }
   makeBox(group, room.centerX - 3.4, 1.0, room.centerZ, 1.1, 2.0, 0.58, materials.woodDark, true, true);
   makeBox(group, room.centerX - 3.4, 2.05, room.centerZ, 1.12, 0.08, 0.6, materials.wood, true, false);
@@ -452,8 +452,8 @@ export async function createWorld(renderer) {
     const leftRoom = buildSideRoom(levelRoot, makeBox, materials, -1);
 
     addFloorSurface(walkableSurfaces, level, {
-      minX: -corridor.half + 0.04,
-      maxX: corridor.half - 0.04,
+      minX: -corridor.half,
+      maxX: corridor.half,
       minZ: CONFIG.world.corridorStartZ,
       maxZ: CONFIG.world.corridorEndZ
     });
