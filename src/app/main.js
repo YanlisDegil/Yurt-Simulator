@@ -194,7 +194,7 @@ async function boot() {
     bootStage = "oyuncu ve çarpışma sistemi";
     setLoading(74, "OYUNCU VE ÇARPIŞMA SİSTEMİ KURULUYOR");
     player = createPlayer(camera, worldData.colliders, worldData.doors, worldData.walkableSurfaces);
-    camera.position.set(player.state.x, player.state.eyeHeight, player.state.z);
+    camera.position.set(player.state.x, player.state.y + player.state.eyeHeight, player.state.z);
     camera.rotation.order = "YXZ";
 
     bootStage = "kontroller ve sahne bağlantısı";
@@ -237,7 +237,7 @@ async function boot() {
       started = true;
       menuOverlay.hidden = true;
       if (!isMobile) canvas.requestPointerLock?.();
-      report("Sol joystick ile yürü. Ekranın sağ tarafını sürükleyerek etrafına bak. Sağdaki yemekhane, soldaki tuvalet/lavabo bölümüdür.");
+      report("Sol joystick ile ilerle. Sağ alanı sürükleyerek bakışını döndür. Merdivende sol kola çık, sahanlıkta karşı kola dön.");
     });
 
     document.addEventListener("pointerlockchange", () => {
