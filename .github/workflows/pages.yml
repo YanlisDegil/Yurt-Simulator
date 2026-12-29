@@ -26,6 +26,12 @@ jobs:
           node-version: 20
       - name: Run module, import-path, asset and interaction smoke checks
         run: node scripts/smoke-test.mjs
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock playwright
+      - name: Install Chromium for browser verification
+        run: npx playwright install --with-deps chromium
+      - name: Run WebGL and gameplay browser tests
+        run: node scripts/browser-e2e.mjs
 
   deploy:
     if: github.ref == 'refs/heads/main'
