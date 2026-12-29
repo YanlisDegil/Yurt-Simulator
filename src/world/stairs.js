@@ -11,12 +11,7 @@ function addBeam(parent, colliders, start, end, thickness, material) {
   mesh.receiveShadow = true;
   parent.add(mesh);
   mesh.updateWorldMatrix(true, false);
-  const bounds = new THREE.Box3().setFromObject(mesh);
-  colliders.push({
-    minX: bounds.min.x, maxX: bounds.max.x,
-    minY: bounds.min.y, maxY: bounds.max.y,
-    minZ: bounds.min.z, maxZ: bounds.max.z
-  });
+  // Handrails are kept visual-only here; stair-side posts provide the physical edge guard.
 }
 
 export function buildStairwell({ world, makeBox, materials, colliders, walkableSurfaces }) {
@@ -27,11 +22,11 @@ export function buildStairwell({ world, makeBox, materials, colliders, walkableS
   const wallHeight = topY - bottomY;
   const centerY = bottomY + wallHeight / 2;
   const wallOffset = stairWidth / 2;
-  const shaftCenterZ = (corridorStartZ + farZ) / 2;
+  const shaftCenterZ = (corridorStartZ + farZ - 0.5) / 2;
 
   makeBox(world, -wallOffset, centerY, shaftCenterZ, 0.16, wallHeight, stairRun + 0.5, materials.wall, true, true);
   makeBox(world, wallOffset, centerY, shaftCenterZ, 0.16, wallHeight, stairRun + 0.5, materials.wall, true, true);
-  makeBox(world, 0, centerY, farZ - 0.25, stairWidth, wallHeight, 0.18, materials.wall, true, true);
+  makeBox(world, 0, centerY, farZ - 0.6, stairWidth, wallHeight, 0.18, materials.wall, true, true);
 
   const flights = 9;
   const tread = stairRun / flights;
@@ -55,11 +50,17 @@ export function buildStairwell({ world, makeBox, materials, colliders, walkableS
       makeBox(group, rightX, floorHeight / 2 + rise / 2, upperZ,
         flightWidth, rise, tread + 0.012, materials.floor, false, true);
 
-      for (const x of [leftX - flightWidth / 2 + 0.035, leftX + flightWidth / 2 - 0.035]) {
-        makeBox(group, x, rise + 0.48, z, 0.065, 0.96, 0.065, materials.woodDark, true, true);
+      for (const [x, outer] of [
+        [leftX - flightWidth / 2 + 0.035, true],
+        [leftX + flightWidth / 2 - 0.035, false]
+      ]) {
+        makeBox(group, x, rise + 0.48, z, 0.065, 0.96, 0.065, materials.woodDark, outer, true);
       }
-      for (const x of [rightX - flightWidth / 2 + 0.035, rightX + flightWidth / 2 - 0.035]) {
-        makeBox(group, x, floorHeight / 2 + rise + 0.48, upperZ, 0.065, 0.96, 0.065, materials.woodDark, true, true);
+      for (const [x, outer] of [
+        [rightX - flightWidth / 2 + 0.035, false],
+        [rightX + flightWidth / 2 - 0.035, true]
+      ]) {
+        makeBox(group, x, floorHeight / 2 + rise + 0.48, upperZ, 0.065, 0.96, 0.065, materials.woodDark, outer, true);
       }
     }
 
