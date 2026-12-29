@@ -62,7 +62,7 @@ kbd { min-width: 20px; display: inline-grid; place-items: center; padding: 3px 5
 .loader-track i { display: block; width: 0; height: 100%; background: var(--accent-strong); transition: width .2s; }
 .loading-overlay p { margin: 0; color: #aab5a6; font: 8px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .16em; }
 .loading-overlay.is-hidden { opacity: 0; pointer-events: none; }
-.error-toast { position: absolute; z-index: 15; top: 78px; right: 22px; max-width: 360px; padding: 11px 14px; border: 1px solid rgba(255,180,135,.4); background: rgba(48,24,16,.92); color: #ffd1b5; font-size: 11px; }
+.error-toast { position: absolute; z-index: 15; top: 78px; right: 22px; max-width: min(520px, calc(100vw - 30px)); max-height: 42vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 11px 14px; border: 1px solid rgba(255,180,135,.4); background: rgba(48,24,16,.96); color: #ffd1b5; font: 10px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .debug-panel { position: absolute; z-index: 5; right: 22px; bottom: 60px; display: grid; gap: 5px; padding: 11px 13px; border: 1px solid var(--line); background: rgba(10,16,13,.78); color: #dce4d2; font: 9px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .mobile-controls { display: none; }
 [hidden] { display: none !important; }
