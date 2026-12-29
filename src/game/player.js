@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { CONFIG } from "../config.js";
-import { doorBlocksPosition } from "../interaction/doors.js";
+import { CONFIG } from "../config.js?v=20261229-runtime-diagnostic-1";
+import { doorBlocksPosition } from "../interaction/doors.js?v=20261229-runtime-diagnostic-1";
 
 export function createPlayer(camera, colliders, doors) {
   const state = {
