@@ -60,3 +60,11 @@ Bu kontroller gerçek tarayıcı davranış testi, mimari ölçüm veya Android/
 ## Varlık lisansı
 
 public/models/ASSET-LICENSE.txt içindeki Quaternius CC0 1.0 kaynak/lisans notu korunmalıdır.
+
+
+## Mobil kontroller
+
+- Telefonu yatay konumda kullanın; portre konumunda yatay çevirme ekranı gösterilir.
+- Sol joystick hareket içindir.
+- Ekranın sağ tarafını sürükleyerek kamerayı yatay ve dikey döndürün.
+- `E` düğmesi yakındaki kapıyla etkileşim kurar.
