@@ -4,6 +4,7 @@ import { createRenderer, resizeRenderer } from "../render/createRenderer.js?v=20
 import { createWorld } from "../world/createWorld.js?v=20261229-audit-5";
 import { createPlayer } from "../game/player.js?v=20261229-audit-5";
 import { createInput } from "../controls/input.js?v=20261229-audit-5";
+import { createAdaptiveQuality } from "../render/adaptiveQuality.js?v=20261229-audit-5";
 import { requestDoorToggle, updateDoors, getDoorMeshes } from "../interaction/doors.js?v=20261229-audit-5";
 
 const $ = (selector) => document.querySelector(selector);
@@ -16,6 +17,7 @@ const errorToast = $("#error-toast");
 const isMobile = matchMedia("(max-width: 720px)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 let renderer;
+let adaptiveQuality;
 let worldData;
 let player;
 let inputSystem;
@@ -77,10 +79,8 @@ function findDoorUnderCrosshair(camera, doors, world) {
   const raycaster = new THREE.Raycaster();
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const intersections = raycaster.intersectObject(world, true);
-  const first = intersections.find((hit) => hit.distance <= 2.8);
-  if (!first) return null;
-  const root = first.object.userData.doorRoot;
-  return root || null;
+  const doorHit = intersections.find((hit) => hit.distance <= 2.8 && hit.object.userData.doorRoot);
+  return doorHit?.object.userData.doorRoot || null;
 }
 
 function createDebugToggle() {
@@ -104,8 +104,8 @@ function startLoop(camera) {
   function updateInteractionHint() {
     raycaster.setFromCamera(center, camera);
     const hits = raycaster.intersectObjects(worldData.world.children, true);
-    const first = hits.find((hit) => hit.distance <= 2.8);
-    const door = first ? first.object.userData.doorRoot : null;
+    const doorHit = hits.find((hit) => hit.distance <= 2.8 && hit.object.userData.doorRoot);
+    const door = doorHit?.object.userData.doorRoot || null;
     const hint = $("#interaction-hint");
     if (door) {
       hint.hidden = false;
@@ -151,6 +151,8 @@ function startLoop(camera) {
     player.update(inputSystem.input, dt);
     updateDoors(doors, dt, player.state, player.state.radius, report, worldData.colliders);
     currentArea();
+    const qualityLabel = adaptiveQuality?.sample(dt);
+    if (qualityLabel) $("#quality-chip").textContent = qualityLabel;
     updateInteractionHint();
 
     gameMinutes += dt * 0.28;
@@ -183,6 +185,7 @@ async function boot() {
     setLoading(8, "RENDERER BAŞLATILIYOR");
     const camera = new THREE.PerspectiveCamera(69, window.innerWidth / window.innerHeight, 0.1, 80);
     renderer = createRenderer(canvas, isMobile);
+    adaptiveQuality = createAdaptiveQuality(renderer, canvas, isMobile);
 
     bootStage = "createWorld / materyal ve geometri";
     setLoading(28, "PBR MATERYALLER VE IŞIK HAZIRLANIYOR");
@@ -213,7 +216,7 @@ async function boot() {
       report("Grafik sistemi geri yüklendi. Keşfe devam edebilirsin.");
     });
 
-    $("#quality-chip").textContent = isMobile ? "MOBILE PROFILE" : "HIGH PROFILE";
+    $("#quality-chip").textContent = adaptiveQuality.getLabel();
     $("#start-button").addEventListener("click", () => {
       if (isMobile) {
         const frame = $("#game-frame");
@@ -251,7 +254,8 @@ async function boot() {
           zones: worldData.roomZones.length,
           walkableSurfaces: worldData.walkableSurfaces.length,
           doors: worldData.doors.length,
-          assetsWithWarnings: worldData.assetWarnings.length
+          assetsWithWarnings: worldData.assetWarnings.length,
+          dpr: adaptiveQuality?.getDpr()
         }),
         moveFor: (input, seconds) => {
           const sample = {
