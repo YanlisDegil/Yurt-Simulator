@@ -4,53 +4,220 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101713">
-<title>Yurt Simülatör · Teknik Durum Raporu</title>
+<meta name="description" content="Yurt Simülatör güncel kaynak kodu teknik denetimi: çok katlı mimari, hareket, çarpışma, kapılar, grafik ve testler.">
+<title>Yurt Simülatör · Teknik Denetim 04</title>
 <style>
-:root{color-scheme:dark;--bg:#101713;--panel:#18221c;--line:#344438;--ink:#f0f0e3;--muted:#b2bcad;--accent:#c6d5a2;--gold:#f2c68d;font-family:Inter,system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#24372b,transparent 34%),var(--bg);color:var(--ink);line-height:1.65}.wrap{max-width:980px;margin:auto;padding:34px 20px}.eyebrow{font:10px ui-monospace,monospace;letter-spacing:.17em;color:var(--accent)}h1{font:500 clamp(32px,6vw,54px) Georgia,serif;line-height:1.05;margin:16px 0}h2{font-size:20px;margin:34px 0 12px}p,li{font-size:13px;color:var(--muted)}.hero,.card{border:1px solid var(--line);background:#18221cdd;padding:22px;border-radius:10px}.hero{padding:34px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card h3{font-size:15px;margin:0 0 7px}.pill{display:inline-block;padding:4px 8px;border:1px solid #5a6b50;color:var(--accent);font:9px ui-monospace,monospace;letter-spacing:.08em}.warn{color:var(--gold)}a{color:var(--accent)}code{color:#dce9c2;background:#202d23;padding:2px 4px;border-radius:3px}.foot{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-size:10px;color:#879583}@media(max-width:650px){.grid{grid-template-columns:1fr}.wrap{padding:18px 13px}.hero{padding:24px}}
+:root{color-scheme:dark;--bg:#0d1410;--panel:#17221b;--panel2:#1d2b21;--line:#35483a;--ink:#f0f2e9;--muted:#b1bcae;--soft:#849282;--accent:#c8daa5;--red:#ff9f91;--orange:#f1c18a;--blue:#a9c8ff;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 85% 0,#24382a 0,transparent 36%),var(--bg);color:var(--ink);line-height:1.65}
+.wrap{width:min(1040px,100% - 32px);margin:auto;padding:34px 0 60px}
+.hero,.panel,.finding{border:1px solid var(--line);background:#17221beF;border-radius:12px}
+.hero{padding:clamp(24px,5vw,48px);position:relative;overflow:hidden}
+.hero:after{content:"04";position:absolute;right:28px;top:-32px;font:190px Georgia,serif;color:#d8e6be0c;pointer-events:none}
+.kicker,.meta,.tag{font:10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase}
+.kicker{color:var(--accent)}h1{font:500 clamp(34px,6vw,57px)/1.05 Georgia,serif;letter-spacing:-.035em;margin:15px 0}
+.lead{max-width:740px;color:var(--muted);font-size:14px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.tag{padding:6px 9px;border:1px solid #4a5d49;border-radius:4px;color:#d7e3c7;background:#1a2a20}
+.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:17px 0 28px;color:var(--soft);font:10px ui-monospace,monospace}
+button{border:1px solid #657858;background:#c8daa5;color:#172218;padding:9px 13px;border-radius:5px;font-weight:750;cursor:pointer}
+h2{font-size:20px;margin:34px 0 12px;letter-spacing:-.02em}h3{font-size:15px;margin:0 0 8px}
+p,li{font-size:13px;color:var(--muted)}p{margin:7px 0 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.panel{padding:18px}.panel p{margin-top:6px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.metric{padding:15px;border:1px solid var(--line);background:#142019;border-radius:8px}
+.metric strong{display:block;font:25px Georgia,serif;color:var(--ink)}.metric span{font:9px ui-monospace,monospace;color:var(--soft);letter-spacing:.12em}
+.findings{display:grid;gap:10px}
+.finding{padding:18px}
+.finding-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:7px}
+.severity{font:9px ui-monospace,monospace;letter-spacing:.1em;padding:4px 7px;border-radius:4px;border:1px solid}
+.p0{color:var(--red);border-color:#8c4f49;background:#3a211f}.p1{color:var(--orange);border-color:#806344;background:#352a1e}.p2{color:var(--blue);border-color:#4e6688;background:#202c3d}
+.id{font:10px ui-monospace,monospace;color:var(--soft)}
+.finding h3{display:inline;font-size:15px}
+.finding p{font-size:12px;max-width:900px}
+.fix{margin-top:10px;padding:10px 12px;border-left:2px solid #9eb77f;background:#1b2a20;color:#d7dfd0;font-size:12px}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+ul{padding-left:19px;margin:8px 0 0}li{margin:5px 0}
+code{font:11px ui-monospace,monospace;color:#e4eccc;background:#253328;padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}
+.path-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.path-list a{display:block;padding:10px 11px;background:#142019;border:1px solid var(--line);border-radius:6px;font:11px ui-monospace,monospace;overflow-wrap:anywhere}
+.footer{border-top:1px solid var(--line);margin-top:36px;padding-top:16px;color:var(--soft);font-size:10px}
+.note{border-left:3px solid var(--orange);padding:12px 14px;background:#2c271e;border-radius:0 7px 7px 0}
+@media(max-width:680px){.wrap{width:min(100% - 22px,1040px);padding-top:12px}.grid,.path-list{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.metric{padding:11px}.metric strong{font-size:21px}.toolbar{align-items:flex-start}.hero:after{right:10px;font-size:130px}.finding{padding:14px}}
+@media print{body{background:#fff;color:#111}.wrap{width:100%;padding:0}.hero,.panel,.finding{background:#fff;color:#111;border-color:#aaa;break-inside:avoid}.lead,p,li,.footer,.toolbar{color:#333}.tag,.fix,.metric,.path-list a{background:#f4f4f4;color:#222;border-color:#ccc}.severity{background:#fff;color:#111;border-color:#888}.hero:after,button{display:none}a{color:#111}}
 </style>
 </head>
-<body><main class="wrap">
+<body>
+<main class="wrap">
 <header class="hero">
-<div class="eyebrow">YURT SIMÜLATÖR / ENGINEERING REPORT 03</div>
-<h1>Yeni mimari temel<br>teknik durum raporu.</h1>
-<p>HERONJI-PAGE içindeki Web 3D Field Manual esas alınarak hazırlanan yeniden yapım dalının kaynak kodu incelemesi.</p>
-<span class="pill">BRANCH: rebuild/heronji-field-manual</span>
-<span class="pill">THREE.JS r188</span>
-<span class="pill">WEBGL 2 BASELINE</span>
+<div class="kicker">YURT SIMÜLATÖR / ENGINEERING REPORT 04</div>
+<h1>Yeni sürümün<br>teknik denetimi.</h1>
+<p class="lead">29 Aralık 2026 tarihli <strong>main</strong> dalı kaynak kodu incelendi. Bu rapor, eski tek dosyalı sürümün yerine gelen modüler Three.js uygulamasını; özellikle bodrum + 3 normal kat hedefi, fizik, kapı etkileşimi, grafik hattı ve otomatik doğrulama açısından değerlendirir.</p>
+<div class="meta-row">
+<span class="tag">MAIN · 4ebe8a1</span>
+<span class="tag">THREE.JS r188</span>
+<span class="tag">WEBGL 2</span>
+<span class="tag">29 DEC 2026</span>
+<span class="tag">SOURCE AUDIT</span>
+</div>
 </header>
 
-<h2>Uygulanan temel kararlar</h2>
+<div class="toolbar">
+<span>İncelenen kaynak: YanlisDegil/Yurt-Simulator</span>
+<button onclick="window.print()">PDF olarak kaydet</button>
+</div>
+
+<h2>Genel sonuç</h2>
+<div class="panel">
+<h3>Modülerleşme ve görsel temel güçlenmiş; çok katlı simülatör hedefi henüz karşılanmıyor.</h3>
+<p>Yeni sürümde uygulama modüllere ayrılmış, PBR materyaller, ACES ton eşleme, mobil giriş ve GLB yedek modeli eklenmiş. Ancak oluşturulan dünya hâlâ tek bir giriş koridoru ile sağdaki yemekhane ve soldaki tuvalet/lavabo alanından ibaret. Kaynaklarda bodrum, birinci kat, ikinci kat, merdiven veya katlar arası geçiş sistemi bulunmuyor.</p>
+<div class="metrics">
+<div class="metric"><strong>4</strong><span>HEDEF SEVİYE</span></div>
+<div class="metric"><strong>1</strong><span>MODELLENEN KAT</span></div>
+<div class="metric"><strong>0</strong><span>MERDİVEN BAĞLANTISI</span></div>
+</div>
+</div>
+
+<h2>Doğrulanan olumlu gelişmeler</h2>
 <div class="grid">
-<article class="card"><h3>Modüler mimari</h3><p>Uygulama, render, dünya, materyal, oyuncu, giriş ve kapı etkileşimi ayrı ES modüllerine bölündü. Tek parça HTML içindeki oyun mantığı kaldırıldı.</p></article>
-<article class="card"><h3>Renk ve materyal hattı</h3><p>sRGB çıktı, ACES filmic ton eşleme, MeshStandardMaterial / MeshPhysicalMaterial ve prosedürel yüzey dokuları tanımlandı.</p></article>
-<article class="card"><h3>Işık ve tekrar kullanımı</h3><p>Bir ana yönlü gölge ışığı, çevresel aydınlatma, yerel pratik ışıklar ve tekrarlanan tavan armatürleri için InstancedMesh kullanıldı.</p></article>
-<article class="card"><h3>Hareket ve kapı</h3><p>Klavye tekrar olayı sınırlandı. Kapı hareketi animasyonlu ve oyuncu çevresindeki süpürme alanı örneklenerek kontrol ediliyor.</p></article>
-<article class="card"><h3>Varlık güvenilirliği</h3><p>GLB yükleme yolu modül konumuna göre belirleniyor. Koltuk modeli başarısız olursa prosedürel yedek oluşturuluyor.</p></article>
-<article class="card"><h3>Mobil yaşam döngüsü</h3><p>Dokunmatik joystick, bakış alanı, pointer iptali, sekme görünürlüğü, DPR sınırı ve canvas yeniden boyutlandırma ele alındı.</p></article>
+<article class="panel"><h3>Modüler kaynak yapısı</h3><p>Başlangıç, dünya, oyuncu, kontrol, kapı ve renderer kodları ayrı dosyalara taşınmış. Bu, önceki tek dosyalı yapıya göre daha yönetilebilir.</p></article>
+<article class="panel"><h3>Grafik hattı</h3><p>sRGB çıktı, ACES filmic ton eşleme, MeshStandardMaterial / MeshPhysicalMaterial ve prosedürel doku-kabartı haritaları kullanılıyor.</p></article>
+<article class="panel"><h3>Mobil kontrol</h3><p>Joystick, bakış alanı, pointer iptali, sekme görünürlüğü, blur ve pagehide durumlarında giriş temizliği ele alınmış.</p></article>
+<article class="panel"><h3>Kapı ve varlık yedeği</h3><p>Kapılar animasyonlu. Oyuncuyla süpürme alanı çakışırsa hareket durduruluyor. Koltuk GLB yüklenemezse prosedürel yedek oluşturuluyor.</p></article>
+<article class="panel"><h3>Tanılama</h3><p>F3 ile FPS, draw call ve üçgen sayısı gösteriliyor. WebGL bağlam kaybı ve başlangıç hataları için hata mesajı tutuluyor.</p></article>
+<article class="panel"><h3>Dağıtım</h3><p>4ebe8a1 commit'inde verify ve deploy işleri 29 Aralık 2026 tarihinde başarılı tamamlanmış. Bu, mevcut statik kontrollerin geçtiğini ve Pages dağıtım adımının başarıyla bittiğini gösterir.</p></article>
 </div>
 
-<h2>Bu dalda yapılan sahne</h2>
-<div class="card">
-<p>İlk dikey dilim; uzun ve dar giriş koridorunu, sağ yemekhane ve sol tuvalet/lavabo alanını, kapı boşluklarını, mobilyaları ve iç mekân aydınlatmasını içerir.</p>
-<p>Materyal sistemi duvar sıvası, seramik, ahşap, kumaş, metal ve cam için farklı yüzey tepkileri üretir. GLB koltuk ve prosedürel mobilya yedekleri birlikte kullanılır.</p>
+<h2>Kritik bulgular</h2>
+<div class="findings">
+<article class="finding">
+<div class="finding-top"><span class="severity p0">P0 · ENGELLEYİCİ</span><span class="id">YS-04-01</span></div>
+<h3>Bodrum + 3 kat mimarisi kodda yok</h3>
+<p><code>createWorld()</code> yalnızca bir koridor, bir yemekhane ve bir tuvalet/lavabo odası oluşturuyor. Kat tanımı, kat başına sahne grubu, bodrum geometrisi, merdiven kovası, sahanlık veya katlar arası bağlantı bulunmuyor. README de bodrum ve üst katları sonraki aşamaya bırakıyor.</p>
+<div class="fix"><strong>Gerekli düzeltme:</strong> Tek bir sürekli 3D dünya içinde Basement, Ground, First ve Second seviyelerini tanımla. Her seviyenin kotunu merkezi konfigürasyondan yönet; merdiven açıklıklarını, sahanlıkları, korkulukları ve bağlantıları gerçek geometriyle kur. Katları yalnızca aynı modelin kopyası olarak üretme.</div>
+<p><a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/world/createWorld.js">createWorld.js</a> · <a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/README.md">README.md</a></p>
+</article>
+
+<article class="finding">
+<div class="finding-top"><span class="severity p0">P0 · ENGELLEYİCİ</span><span class="id">YS-04-02</span></div>
+<h3>Oyuncu dikey hareket edemiyor</h3>
+<p><code>player.js</code> oyuncunun X/Z konumunu güncelliyor; kamera yüksekliği her karede sabit <code>eyeHeight</code> değerine ayarlanıyor. Yerçekimi, zemin algılama, düşme/yükselme, merdiven tırmanma veya aktif kat bilgisi yok. Bu nedenle merdiven eklemek tek başına katlar arasında gezmeyi sağlamaz.</p>
+<div class="fix"><strong>Gerekli düzeltme:</strong> Oyuncu için Y ekseni, hız/yerçekimi, zemin teması ve merdiven eğimine uygun hareket içeren bir controller oluştur. Kat değişimini oyuncunun dünya koordinatı ve destek yüzeyi üzerinden hesapla; kamerayı sabit Y'de tutma.</div>
+<p><a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/game/player.js">player.js</a> · <a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/config.js">config.js</a></p>
+</article>
+
+<article class="finding">
+<div class="finding-top"><span class="severity p0">P0 · ENGELLEYİCİ</span><span class="id">YS-04-03</span></div>
+<h3>Mevcut çarpışma sistemi çok katlı fizik için yetersiz</h3>
+<p>Oyuncu çarpışması ağırlıklı olarak X/Z düzleminde dairesel oyuncu sınırı ve AABB kutularıyla çalışıyor. Y kontrolü sabit oyuncu yüksekliğine göre filtreleniyor. Bu yaklaşım tek katlı blockout için kullanılabilir; üst üste katlarda yanlış katta çarpışma, zeminden geçme ve merdiven kenarında düşme sorunlarını güvenilir biçimde çözmez.</p>
+<div class="fix"><strong>Gerekli düzeltme:</strong> Kat kotu ve oyuncunun Y konumunu hesaba katan 3D çarpışma ve zemin desteği ekle. Merdiven, sahanlık, döşeme boşluğu, korkuluk ve oda collider'ları görsel geometriyle aynı parametrelerden üretilmeli.</div>
+<p><a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/game/player.js">player.js</a> · <a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/world/createWorld.js">createWorld.js</a></p>
+</article>
 </div>
 
-<h2>Henüz tamamlanmamış işler</h2>
-<div class="grid">
-<article class="card"><h3 class="warn">Mimari ölçü doğrulaması</h3><p>Koridor, kapı ve oda ölçüleri şimdilik blockout değerleridir. Gerçek fotoğraf, plan veya yerinde ölçü ile kalibre edilmelidir.</p></article>
-<article class="card"><h3 class="warn">Katların tamamlanması</h3><p>Bodrum, birinci kat ve ikinci kat bu ilk dikey dilimde henüz modellenmedi. Merdiven ve kat geçişleri sonraki üretim aşamasıdır.</p></article>
-<article class="card"><h3 class="warn">Gerçek cihaz testi</h3><p>Statik CI kontrolleri davranış testinin yerini tutmaz. Android, masaüstü tarayıcı ve farklı DPR cihazlarında görsel/performans testi yapılmalıdır.</p></article>
-<article class="card"><h3 class="warn">Fizik hassasiyeti</h3><p>İlk sürümde AABB + dairesel oyuncu sınırı kullanılıyor. Tam capsule controller veya fizik motoru henüz entegre edilmedi.</p></article>
+<h2>Yüksek öncelikli bulgular</h2>
+<div class="findings">
+<article class="finding">
+<div class="finding-top"><span class="severity p1">P1 · YÜKSEK</span><span class="id">YS-04-04</span></div>
+<h3>Alan/kat etiketi yalnızca X koordinatına bağlı</h3>
+<p><code>main.js</code> içindeki <code>currentArea()</code>, oyuncunun yalnızca X değerine bakarak yemekhane veya tuvalet adını gösteriyor. Metinler her durumda “Giriş katı” diyor. Z koordinatı ve kat kotu kullanılmadığından daha fazla oda ve kat geldiğinde HUD yanlış alan gösterecek.</p>
+<div class="fix"><strong>Gerekli düzeltme:</strong> Her oda için 3D sınır/hacim ve her kat için ayrı kimlik tanımla. HUD alanı, oyuncunun hangi katın hangi oda hacminde olduğuna göre belirlesin.</div>
+<p><a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/app/main.js">main.js</a></p>
+</article>
+
+<article class="finding">
+<div class="finding-top"><span class="severity p1">P1 · YÜKSEK</span><span class="id">YS-04-05</span></div>
+<h3>Kapı süpürme kontrolü çevredeki mimariyi test etmiyor</h3>
+<p><code>sweepBlocked()</code> ve animasyon güncellemesi, kapı kanadının oyuncuyla çakışmasını kontrol ediyor. Ancak kapı kanadının sabit duvar, mobilya, başka kapı veya oda donatılarıyla çakışmasını sınamıyor. Kapı animasyonu oyuncuya çarpmadan tamamlanabilir ama sahnedeki başka nesnelerin içinden geçebilir.</p>
+<div class="fix"><strong>Gerekli düzeltme:</strong> Kapı kanadının süpürme hacmini çevredeki statik collider'larla test et. Açılma ve kapanma yönleri için aynı çarpışma kuralını kullan; kapının menteşe ve kanat hacmini gerçek konumuyla eşleştir.</div>
+<p><a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/interaction/doors.js">doors.js</a></p>
+</article>
+
+<article class="finding">
+<div class="finding-top"><span class="severity p1">P1 · YÜKSEK</span><span class="id">YS-04-06</span></div>
+<h3>CI başarılı, fakat gerçek tarayıcı testi yok</h3>
+<p><code>smoke-test.mjs</code> modül sözdizimini, yerel import yollarını ve belirli kod ifadelerini kontrol ediyor. Workflow, uygulamayı Playwright benzeri gerçek bir tarayıcıda açmıyor; WebGL başlatmayı, kapı davranışını, merdiven geçişini, mobil etkileşimi veya ekran görüntüsünü doğrulamıyor. Başarılı Actions sonucu, simülatörün hatasız oynandığını kanıtlamaz.</p>
+<div class="fix"><strong>Gerekli düzeltme:</strong> Tarayıcı tabanlı E2E test ekle: sayfanın açılması, WebGL renderer, <code>__yurtBootError</code> oluşmaması, dört katta rota, duvar/zemin çarpışması, kapı engeli, mobil viewport ve konsol hataları test edilmeli.</div>
+<p><a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/scripts/smoke-test.mjs">smoke-test.mjs</a> · <a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/.github/workflows/pages.yml">pages.yml</a></p>
+</article>
 </div>
 
-<h2>Doğrulama sınırı</h2>
-<div class="card">
-<p>GitHub Actions modül sözdizimini, yerel import yollarını, GLB dosyalarını ve kritik kaynak kontrollerini doğrular. Bu, Three.js'in tarayıcıda sorunsuz başlatıldığını, bütün modellerin doğru göründüğünü veya FPS hedefinin karşılandığını tek başına kanıtlamaz.</p>
-<p>“Profesyonel seviye” son kararını vermek için aynı kamera rotasında ekran görüntüsü karşılaştırması, gerçek cihaz profili, frame-time ölçümü ve mimari referansla görsel QA gerekir.</p>
+<h2>İyileştirme bulguları</h2>
+<div class="findings">
+<article class="finding">
+<div class="finding-top"><span class="severity p2">P2 · İYİLEŞTİRME</span><span class="id">YS-04-07</span></div>
+<h3>İki GLB dosyası kontrol ediliyor ama sahnede yüklenmiyor</h3>
+<p>Smoke test, <code>Bathroom_Sink.glb</code> ve <code>Bathroom_Mirror1.glb</code> dosyalarının varlığını denetliyor. İncelenen <code>createWorld()</code> yükleme akışında yalnızca <code>Couch_Medium1.glb</code> çağrılıyor; lavabo ve ayna prosedürel geometriyle oluşturuluyor. Dosya varlığını kontrol etmek, modelin sahnede kullanıldığını göstermez.</p>
+<div class="fix"><strong>Gerekli düzeltme:</strong> Bu iki modeli gerçekten kullanacaksan GLB yükleme/yedek akışına bağla ve model başına collider üret. Kullanmayacaksan smoke testteki yanıltıcı zorunlu dosya kontrollerini kaldır.</div>
+<p><a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/world/createWorld.js">createWorld.js</a> · <a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/scripts/smoke-test.mjs">smoke-test.mjs</a></p>
+</article>
+
+<article class="finding">
+<div class="finding-top"><span class="severity p2">P2 · ÖLÇÜ DOĞRULAMASI</span><span class="id">YS-04-08</span></div>
+<h3>Koridor oranı gerçek bina ölçüsüyle doğrulanmalı</h3>
+<p>Konfigürasyonda koridor genişliği 3.6 m, uzunluğu 21 m olarak modellenmiş. Bu değerler prototip varsayımı. Kullanıcının tarif ettiği ince-uzun giriş koridoruna görsel olarak ne kadar uyduğu, plan/fotoğraf veya ölçü olmadan kesinleştirilemez.</p>
+<div class="fix"><strong>Gerekli düzeltme:</strong> Koridor genişliği, uzunluğu, kapı açıklıkları ve tavan yüksekliğini tek bir mimari ölçü tablosuyla kalibre et. Fotoğrafsız veya ölçüsüz değerleri gerçek bina ölçüsü gibi sunma.</div>
+<p><a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/config.js">config.js</a></p>
+</article>
+
+<article class="finding">
+<div class="finding-top"><span class="severity p2">P2 · PERFORMANS</span><span class="id">YS-04-09</span></div>
+<h3>Kalite profili sabit; cihaz yüküne göre uyarlanmıyor</h3>
+<p>Renderer masaüstünde gölgeyi açıyor, mobilde kapatıyor ve DPR için sabit üst sınırlar kullanıyor. Bu iyi bir başlangıç profili; ancak otomatik kalite düşürme, gerçek FPS hedefi, çözünürlük ölçekleme veya kullanıcı tarafından seçilen kalite kademesi henüz yok. HUD'daki “HIGH PROFILE” ibaresi tek başına yüksek performans/kalite kanıtı değildir.</p>
+<div class="fix"><strong>Gerekli düzeltme:</strong> Mobil ve masaüstü cihazlarda frame-time ölç. Gerekirse düşük/orta/yüksek profil, DPR ölçekleme ve gölge mesafesi ayarı ekle. Ortalama FPS yanında takılma ve 1% low değerlerini de ölç.</div>
+<p><a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/render/createRenderer.js">createRenderer.js</a> · <a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/config.js">config.js</a></p>
+</article>
 </div>
 
-<footer class="foot">
-<p>Kaynak depo: <a href="https://github.com/YanlisDegil/Yurt-Simulator">YanlisDegil/Yurt-Simulator</a> · Referans: <a href="https://yanlisdegil.github.io/Heronji-PAGE/">HERONJI-PAGE / Web 3D Field Manual</a></p>
-<p>Bu rapor kaynak kodu üzerinden hazırlanmıştır. Tarayıcı içi canlı kabul testi raporu değildir.</p>
+<h2>Önerilen düzeltme sırası</h2>
+<div class="panel">
+<ol>
+<li><strong>Kat mimarisi:</strong> Bodrum, zemin, birinci ve ikinci kat için kotları, döşemeleri ve oda planlarını tanımla.</li>
+<li><strong>Dolaşım:</strong> Üç merdiven bağlantısını; sahanlık, basamak, korkuluk ve döşeme boşluklarıyla oluştur.</li>
+<li><strong>Oyuncu fiziği:</strong> Y ekseni, yerçekimi, zemin teması, merdiven hareketi ve kat algılamasını uygula.</li>
+<li><strong>Çarpışma:</strong> Görsel geometri ve collider'ları aynı kaynak veriden üret; kapıların çevre nesneleriyle süpürme çakışmasını denetle.</li>
+<li><strong>Doğrulama:</strong> Tarayıcı E2E testleri, Android gerçek cihaz testi ve ekran görüntüsü/performans karşılaştırması ekle.</li>
+<li><strong>Görsel detay:</strong> Temel geometri ve fizik kararlı hâle geldikten sonra oda donatılarını ve gerçek GLB modellerini çoğalt.</li>
+</ol>
+</div>
+
+<h2>Kabul kriterleri</h2>
+<div class="panel">
+<ul>
+<li>Oyuncu bodrumdan başlayıp zemin, birinci ve ikinci kata tek ve kesintisiz dünyada ulaşabilmeli; aynı rotayı geri dönebilmeli.</li>
+<li>Merdiven basamaklarında veya sahanlıkta zeminden düşme, ani Y sıçraması ya da katlar arasında ışınlanma olmamalı.</li>
+<li>Oyuncu duvarlardan ve korkuluklardan geçememeli; döşeme boşluğundan düşmemeli.</li>
+<li>Kapılar oyuncuya ve sahnedeki sabit nesnelere çarpmadan hareket etmeli; engel varsa kontrollü durmalı.</li>
+<li>HUD doğru kat ve oda adını göstermeli.</li>
+<li>Android telefonda joystick ve bakış kontrolü birlikte çalışmalı; masaüstünde fare ve klavye kontrolü bozulmamalı.</li>
+<li>Tarayıcı testleri hata vermemeli; hedef telefon üzerinde FPS/frame-time ölçümü raporlanmalı.</li>
+</ul>
+</div>
+
+<h2>İncelenen kaynaklar</h2>
+<div class="path-list">
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/index.html">index.html</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/config.js">src/config.js</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/app/main.js">src/app/main.js</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/world/createWorld.js">src/world/createWorld.js</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/game/player.js">src/game/player.js</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/interaction/doors.js">src/interaction/doors.js</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/controls/input.js">src/controls/input.js</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/render/createRenderer.js">src/render/createRenderer.js</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/src/world/materials.js">src/world/materials.js</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/scripts/smoke-test.mjs">scripts/smoke-test.mjs</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/.github/workflows/pages.yml">.github/workflows/pages.yml</a>
+<a href="https://github.com/YanlisDegil/Yurt-Simulator/blob/main/README.md">README.md</a>
+</div>
+
+<div class="note" style="margin-top:18px">
+<strong>Denetim sınırı:</strong> Bu çalışma kaynak kodu ve GitHub Actions sonuçları üzerinden yapıldı. Actions'ın verify ve deploy işleri başarılı; ancak bu raporda canlı sayfanın gerçek tarayıcı görüntüsü, Android cihazda oynanış veya FPS ölçümü bağımsız olarak doğrulanmadı. Bu nedenle görsel kalite ve çalışma kararlılığı için kesin başarı iddiası yoktur.
+</div>
+
+<footer class="footer">
+<p>Rapor sürümü: 04 · İnceleme tarihi: 29 Aralık 2026 · İncelenen commit: <a href="https://github.com/YanlisDegil/Yurt-Simulator/commit/4ebe8a1c416c74b73e548e22c7c96e3a58cdd8f1">4ebe8a1c416c74b73e548e22c7c96e3a58cdd8f1</a></p>
+<p>Proje: <a href="https://github.com/YanlisDegil/Yurt-Simulator">YanlisDegil/Yurt-Simulator</a> · Canlı uygulama: <a href="https://yanlisdegil.github.io/Yurt-Simulator/">GitHub Pages</a></p>
 </footer>
-</main></body></html>
+</main>
+</body>
+</html>
