@@ -5,61 +5,73 @@ import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 
 const root = process.cwd();
-const htmlPath = path.join(root, "index.html");
-const html = fs.readFileSync(htmlPath, "utf8");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 
-assert.match(html, /new URL\('\.\/public\/models\//, "GLB path must point to public/models");
-assert.doesNotMatch(html, /['"]\.\/models\//, "Old broken ./models path must not return");
-assert.match(html, /function floorHeight\(/, "Stair floor-height function is missing");
-assert.match(html, /const LANDING_TOP=STAIR_COUNT\*STAIR_STEP_HEIGHT;/, "Landing height must share the stair parameter source");
-assert.match(html, /function isUpperRouteSupported\(x,z\)/, "Upper landing support bounds are missing");
-assert.match(html, /if\(inUpperSpan&&!isUpperRouteSupported\(x,z\)\)return true;/, "Unsupported upper-level positions must be blocked");
-assert.match(html, /minY:LANDING_TOP,maxY:LANDING_TOP\+LANDING_HEIGHT/, "Upper landing guardrails must participate in collision checks");
-assert.match(html, /UPPER_LANDING_END_Z\+\.02,maxZ:UPPER_LANDING_END_Z\+\.10/, "Unfinished far edge of the landing must be safely closed");
+assert.match(html, /three@0\.188\.0/, "Three.js must stay pinned to the reviewed r188 release");
+assert.match(html, /src\/app\/main\.js/, "HTML must load the modular application entry");
+assert.match(html, /styles\.css/, "The responsive interface stylesheet is missing");
+assert.match(html, /type="importmap"/, "Three.js and addon import map is required");
+assert.match(css, /@media \(max-width: 720px\)/, "Mobile layout rules are missing");
+assert.match(css, /safe-area-inset-bottom/, "Mobile safe-area handling is missing");
 
-assert.doesNotMatch(
-  html,
-  /for\s*\(let i\s*=\s*0\s*;\s*i\s*<\s*9\s*;\s*i\+\+\)\s*\{\s*const z\s*=\s*-10\.2/,
-  "Legacy nine-step staircase must not coexist with the parametrized stair"
-);
-assert.match(html, /const STAIRS_START_Z=-5\.2,STAIR_STEP_DEPTH=\.34,STAIR_STEP_HEIGHT=\.18,STAIR_COUNT=18;/,
-  "The parametrized staircase must remain the sole stair definition"
-);
-assert.equal((html.match(/new T\.InstancedMesh\(new T\.BoxGeometry\(2\.16/g) || []).length, 2,
-  "The single stair assembly must contain exactly one tread mesh and one riser mesh");
-
-assert.match(html, /function blocked\(x,z\)/, "Player collision resolver is missing");
-assert.match(html, /function doorSegment\(g,angle=g\.userData\.angle\)/, "Door leaf segment must follow its actual animated angle");
-assert.match(html, /function doorSweepHitsPlayer\(g,x,z\)/, "Door swing clearance test is missing");
-assert.match(html, /function updateDoorAnimations\(dt\)/, "Door animation controller is missing");
-assert.match(html, /if\(doorSweepHitsPlayer\(g,cam\.position\.x,cam\.position\.z\)\)/, "Door transitions must reject occupied swing space");
-assert.match(html, /updateDoorAnimations\(dt\)/, "Door animation must run from the frame loop");
-assert.doesNotMatch(html, /function doorRect\(g\)/, "Stale static door AABB must be removed");
-assert.match(html, /pointercancel/, "Mobile pointer cancellation must be handled");
-assert.match(html, /lostpointercapture/, "Lost pointer capture must reset controls");
-assert.match(html, /visibilitychange/, "Background-tab input reset is missing");
-assert.doesNotMatch(html, /setTimeout\(\(\)=>\{if\(!window\.__yurtReady\)/, "False four-second boot timeout must not return");
-
-for (const filename of ["Bathroom_Sink.glb", "Bathroom_Mirror1.glb"]) {
-  assert.ok(fs.existsSync(path.join(root, "public", "models", filename)), `Missing model asset: ${filename}`);
-}
-
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "yurt-inline-"));
-try {
-  const tags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-  let checked = 0;
-  for (const match of tags) {
-    const attributes = match[1] ?? "";
-    const source = match[2] ?? "";
-    if (/\btype\s*=\s*["']importmap["']/i.test(attributes) || !source.trim()) continue;
-    const filename = path.join(scratch, `inline-${checked}.mjs`);
-    fs.writeFileSync(filename, source, "utf8");
-    const result = spawnSync(process.execPath, ["--check", filename], { encoding: "utf8" });
-    assert.equal(result.status, 0, `Inline script ${checked} failed syntax check:\n${result.stderr || result.stdout}`);
-    checked++;
+const sourceRoot = path.join(root, "src");
+const sourceFiles = [];
+function walk(directory) {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) walk(fullPath);
+    else if (entry.isFile() && entry.name.endsWith(".js")) sourceFiles.push(fullPath);
   }
-  assert.ok(checked >= 2, "Expected the boot script and Three.js module to be checked");
-  console.log(`Yurt Simulator smoke checks passed. ${checked} inline scripts parsed; GLB paths and input/collision guards verified.`);
+}
+walk(sourceRoot);
+assert.ok(sourceFiles.length >= 7, "Expected a modular source tree, not a single HTML script");
+
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "yurt-modules-"));
+try {
+  for (let index = 0; index < sourceFiles.length; index += 1) {
+    const filename = sourceFiles[index];
+    const source = fs.readFileSync(filename, "utf8");
+    const checkedPath = path.join(scratch, "module-" + index + ".mjs");
+    fs.writeFileSync(checkedPath, source, "utf8");
+    const result = spawnSync(process.execPath, ["--check", checkedPath], { encoding: "utf8" });
+    assert.equal(result.status, 0, path.relative(root, filename) + " failed syntax validation:\n" + (result.stderr || result.stdout));
+
+    const importPattern = /from\s*["']([^"']+)["']/g;
+    for (const match of source.matchAll(importPattern)) {
+      const specifier = match[1];
+      if (!specifier.startsWith(".")) continue;
+      const resolved = path.resolve(path.dirname(filename), specifier);
+      assert.ok(fs.existsSync(resolved), path.relative(root, filename) + " imports missing file " + specifier);
+    }
+  }
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }
+
+const input = fs.readFileSync(path.join(sourceRoot, "controls", "input.js"), "utf8");
+const doors = fs.readFileSync(path.join(sourceRoot, "interaction", "doors.js"), "utf8");
+const world = fs.readFileSync(path.join(sourceRoot, "world", "createWorld.js"), "utf8");
+const materials = fs.readFileSync(path.join(sourceRoot, "world", "materials.js"), "utf8");
+const renderer = fs.readFileSync(path.join(sourceRoot, "render", "createRenderer.js"), "utf8");
+const main = fs.readFileSync(path.join(sourceRoot, "app", "main.js"), "utf8");
+
+assert.match(input, /event\.code === "KeyE" && !event\.repeat/, "E key must trigger once per press");
+assert.match(input, /pointercancel/, "Touch cancellation must reset mobile controls");
+assert.match(input, /visibilitychange/, "Background-tab input reset is required");
+assert.match(doors, /sweepBlocked/, "Door sweep collision must be active");
+assert.match(doors, /targetProgress/, "Door animation state is missing");
+assert.match(world, /InstancedMesh/, "Repeated fixtures must use instancing");
+assert.match(world, /GLTFLoader/, "GLB asset pipeline is missing");
+assert.match(world, /createFallbackSofa/, "Optional model failure must have a procedural fallback");
+assert.match(materials, /bumpMap/, "PBR surface relief maps are missing");
+assert.match(renderer, /ACESFilmicToneMapping/, "Color-managed filmic tonemapping is missing");
+assert.match(renderer, /SRGBColorSpace/, "Display output color space must be explicit");
+assert.match(main, /ResizeObserver/, "Canvas resize lifecycle is missing");
+assert.match(main, /webglcontextlost/, "GPU context-loss handling is missing");
+
+for (const filename of ["Couch_Medium1.glb", "Bathroom_Sink.glb", "Bathroom_Mirror1.glb"]) {
+  assert.ok(fs.existsSync(path.join(root, "public", "models", filename)), "Missing GLB asset: " + filename);
+}
+
+console.log("Yurt Simulator checks passed: " + sourceFiles.length + " JavaScript modules parsed, local imports resolved, mobile input and graphics guards verified.");
