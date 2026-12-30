@@ -1,0 +1,269 @@
+/**
+ * NPC DAVRANIŞI — program → durak → yürüyüş → diyalog.
+ *
+ * Saf simülasyon: Three.js/DOM yok. Konum, yön ve durum burada hesaplanır;
+ * çizim `src/render/npc-render.js`, arayüz `src/ui/dialogue.js` tarafından yapılır.
+ *
+ * Yürüyüş yolu: oda → en yakın kapı → koridor ekseni (x=0) → hedef kapı → hedef.
+ * Kapılar otomatik açılır: `onDoorApproach(x, z, floorId)` kancası verilirse
+ * NPC kapıya 1.6 m kalınca çağrılır (oyuncu kapıyı açmış gibi davranır).
+ */
+
+import { NPC_DEFINITIONS, stationFor, npcById } from '../world/npc-spec.js';
+import { windowAt } from './clock.js';
+
+const TALK_RANGE = 2.4;
+const TALK_DOT = 0.15;
+const ARRIVE_EPS = 0.08;
+const DOOR_TRIGGER = 1.6;
+
+function floorOf(plan, floorId) {
+  return plan.floorsById?.get?.(floorId) || plan.floors.find((f) => f.id === floorId);
+}
+
+function corridorX(plan, floorId) {
+  const floor = floorOf(plan, floorId);
+  const corridor = floor?.rooms.find((room) => room.kind === 'corridor');
+  if (!corridor) return 0;
+  return (corridor.bounds.minX + corridor.bounds.maxX) / 2;
+}
+
+function nearestDoor(plan, floorId, x, z) {
+  const doors = (plan.doors || []).filter((door) => door.floorId === floorId);
+  if (!doors.length) return null;
+  let best = null;
+  let bestDistance = Infinity;
+  for (const door of doors) {
+    const dx = door.center.x - x;
+    const dz = door.center.z - z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = door;
+    }
+  }
+  return best;
+}
+
+/** Oda → oda yolu (aynı kat). Aynı odadaysa doğrudan. */
+export function planRoute(plan, floorId, from, to) {
+  if (from.roomId && from.roomId === to.roomId) {
+    return [{ x: to.x, z: to.z }];
+  }
+  const cx = corridorX(plan, floorId);
+  const doorFrom = nearestDoor(plan, floorId, from.x, from.z);
+  const doorTo = nearestDoor(plan, floorId, to.x, to.z);
+  const points = [];
+  if (doorFrom) {
+    points.push({ x: doorFrom.center.x, z: doorFrom.center.z, doorId: doorFrom.id });
+    points.push({ x: cx, z: doorFrom.center.z });
+  }
+  if (doorTo) {
+    points.push({ x: cx, z: doorTo.center.z });
+    points.push({ x: doorTo.center.x, z: doorTo.center.z, doorId: doorTo.id });
+  } else if (points.length) {
+    points.push({ x: cx, z: to.z });
+  }
+  points.push({ x: to.x, z: to.z });
+  return points;
+}
+
+/**
+ * @param {{plan: object, definitions?: Array, onDoorApproach?: Function}} options
+ */
+export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApproach = null } = {}) {
+  const npcs = definitions.map((definition) => {
+    // Başlangıç: ev durağı. İlk karede program durağı farklıysa yürümeye başlar.
+    const station = definition.stations._default || stationFor(definition, 'free');
+    const floor = floorOf(plan, definition.floorId);
+    return {
+      definition,
+      id: definition.id,
+      name: definition.name,
+      x: station.x,
+      z: station.z,
+      y: floor ? floor.elevation : 0,
+      rotY: station.rotY || 0,
+      state: 'idle',
+      stationId: 'init',
+      roomId: station.roomId,
+      path: [],
+      pathIndex: 0,
+      walking: 0,
+      talkNode: null,
+      talkPartner: false,
+      clockLabel: '',
+      lastDoorId: null,
+      idlePhase: definition.id.charCodeAt(0) * 0.7
+    };
+  });
+
+  let lastPhase = null;
+  let talkingId = null;
+
+  function stationKey(definition, phaseId) {
+    const station = stationFor(definition, phaseId);
+    return `${station.roomId}:${station.x.toFixed(2)}:${station.z.toFixed(2)}`;
+  }
+
+  function setStation(npc, phaseId, phaseChanged) {
+    const station = stationFor(npc.definition, phaseId);
+    const key = stationKey(npc.definition, phaseId);
+    if (!phaseChanged && npc.stationId === key) return;
+    const from = { roomId: npc.roomId, x: npc.x, z: npc.z };
+    const target = { roomId: station.roomId, x: station.x, z: station.z };
+    const path = planRoute(plan, npc.definition.floorId, from, target);
+    npc.stationId = key;
+    npc.roomId = station.roomId;
+    npc.path = path;
+    npc.pathIndex = 0;
+    npc.arriveRotY = station.rotY || 0;
+    npc.state = path.length ? 'walk' : 'idle';
+    npc.stationLabel = station.label;
+  }
+
+  function update(dt, { clockMinutes, playerPosition = null } = {}) {
+    const phase = windowAt(clockMinutes);
+    const phaseChanged = phase.id !== lastPhase;
+    lastPhase = phase.id;
+
+    for (const npc of npcs) {
+      setStation(npc, phase.id, phaseChanged);
+      npc.clockLabel = phase.label;
+
+      // Konuşma sırasında yürümez; oyuncuya döner.
+      if (talkingId === npc.id) {
+        npc.state = 'talk';
+        if (playerPosition) {
+          npc.rotY = Math.atan2(playerPosition.x - npc.x, playerPosition.z - npc.z);
+        }
+        continue;
+      }
+      if (npc.state === 'talk') npc.state = 'idle';
+
+      if (npc.state === 'walk' && npc.path.length) {
+        let budget = npc.definition.speed * dt;
+        npc.walking += dt;
+        while (budget > 0 && npc.pathIndex < npc.path.length) {
+          const point = npc.path[npc.pathIndex];
+          const dx = point.x - npc.x;
+          const dz = point.z - npc.z;
+          const distance = Math.hypot(dx, dz);
+          if (distance <= ARRIVE_EPS) {
+            npc.pathIndex += 1;
+            continue;
+          }
+          if (point.doorId && point.doorId !== npc.lastDoorId && distance < DOOR_TRIGGER) {
+            npc.lastDoorId = point.doorId;
+            onDoorApproach?.({ x: npc.x, z: npc.z, floorId: npc.definition.floorId, doorId: point.doorId });
+          }
+          const step = Math.min(budget, distance);
+          npc.x += (dx / distance) * step;
+          npc.z += (dz / distance) * step;
+          npc.rotY = Math.atan2(dx, dz);
+          budget -= step;
+          if (step >= distance - ARRIVE_EPS) {
+            npc.pathIndex += 1;
+          }
+        }
+        if (npc.pathIndex >= npc.path.length) {
+          npc.path = [];
+          npc.pathIndex = 0;
+          npc.state = 'idle';
+          npc.rotY = npc.arriveRotY ?? npc.rotY;
+          npc.lastDoorId = null;
+        }
+      } else {
+        npc.walking = 0;
+        // Nefes alma/etrafa bakma: deterministik küçük salınım.
+        npc.idlePhase += dt * 0.6;
+      }
+    }
+    return npcs;
+  }
+
+  function list() {
+    return npcs.map((npc) => ({
+      id: npc.id,
+      name: npc.name,
+      role: npc.definition.role,
+      tag: npc.definition.tag,
+      x: npc.x,
+      y: npc.y,
+      z: npc.z,
+      rotY: npc.rotY,
+      state: npc.state,
+      walking: npc.state === 'walk',
+      stationLabel: npc.stationLabel || '',
+      clockLabel: npc.clockLabel,
+      idlePhase: npc.idlePhase
+    }));
+  }
+
+  /** Oyuncunun baktığı/yanında duran NPC. */
+  function pick(playerPosition, forward) {
+    if (!playerPosition) return null;
+    let best = null;
+    let bestScore = Infinity;
+    for (const npc of npcs) {
+      const dy = Math.abs(playerPosition.y - (npc.y + 0.9));
+      if (dy > 2.2) continue;
+      const dx = npc.x - playerPosition.x;
+      const dz = npc.z - playerPosition.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > TALK_RANGE) continue;
+      if (forward) {
+        const length = Math.hypot(forward.x, forward.z) || 1;
+        const dot = (dx / (distance || 1)) * (forward.x / length) + (dz / (distance || 1)) * (forward.z / length);
+        if (distance > 1.2 && dot < TALK_DOT) continue;
+      }
+      if (distance < bestScore) {
+        bestScore = distance;
+        best = { id: npc.id, name: npc.name, role: npc.definition.role, distance };
+      }
+    }
+    return best;
+  }
+
+  function beginTalk(id, nodeId = 'start') {
+    const npc = npcs.find((entry) => entry.id === id);
+    if (!npc) return null;
+    talkingId = id;
+    npc.state = 'talk';
+    npc.talkNode = nodeId;
+    return npc;
+  }
+
+  function endTalk() {
+    const npc = npcs.find((entry) => entry.id === talkingId);
+    if (npc) {
+      npc.state = 'idle';
+      npc.talkNode = null;
+    }
+    talkingId = null;
+  }
+
+  function talking() {
+    return talkingId;
+  }
+
+  function get(id) {
+    return npcs.find((npc) => npc.id === id) || null;
+  }
+
+  return {
+    update,
+    list,
+    pick,
+    beginTalk,
+    endTalk,
+    talking,
+    get,
+    count: npcs.length,
+    definitions
+  };
+}
+
+export function npcDefinition(id) {
+  return npcById(id);
+}

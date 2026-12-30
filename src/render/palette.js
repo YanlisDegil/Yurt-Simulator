@@ -40,7 +40,21 @@ export const PALETTE = Object.freeze({
   wallAccentWarm: 0xc9a880,
   wood: 0x9a6b43,
   woodDark: 0x5a4030,
-  wallDark: 0x8f8272
+  wallDark: 0x8f8272,
+
+  // NPC / karakter renkleri (Tur D). Kit hattı bunları da kullanabilir.
+  skin: 0xd7a074,
+  skinAlt: 0xb87d55,
+  skinPale: 0xe7c0a2,
+  hair: 0x241a14,
+  hairWarm: 0x402a1c,
+  eyeWhite: 0xf2f0ea,
+  iris: 0x3b2e24,
+  lips: 0xb0685c,
+  uniform: 0x2f4150,
+  uniformAlt: 0x415f70,
+  shirt: 0xd8dde2,
+  shoes: 0x1d2124
 });
 
 /** 0xRRGGBB → [0..1, 0..1, 0..1] (sRGB uzayında, GLB COLOR_0 için lineer değil). */

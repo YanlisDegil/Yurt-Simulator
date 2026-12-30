@@ -50,5 +50,14 @@ otomatik test ile kapatılanlar; cihaz testi gerektirenler ayrıca işaretlendi.
 | YS-05-15 | P2 | Node sürümü CI/belge farkı | **AÇIK** | Tur 3 (`.nvmrc` + CI sabitleme) |
 | YS-05-16 | P2 | Performans tablosu "ölçülen" izlenimi | **KAPANDI (metin)** | `docs/performance.md` §1: "kod sayımı, cihazda ölçülmedi" ibaresi + cihaz ölçümü yapılmadığı açıkça yazıldı |
 
+## Tur D kaydı (NPC + diyalog + gün programı)
+
+Bu tur denetim bulgusu kapatmaz; yeni işlevsellik ekler. Yeni gereksinimler
+`docs/testing.md` içinde **NPC-001…NPC-007** olarak izlenir (NPC-007 cihaz testi
+gerektirir). TD-04'ün kalan kısmı (Quaternius modelleri) aynen açıktır; NPC GLB hattı
+bu boşluğun ikinci gerçek ürünüdür (`public/models/npc/*.glb`). Yeni teknik borç:
+`docs/known-gaps.md` TD-09 (iskelet/skinning yok), TD-10 (NPC mobilya çarpışması +
+diyalog cihaz testi).
+
 **Cihaz testi gerektirenler:** WEBGL-001/003, AUTO-003, MOB-001 — kod + otomatik test var,
 gerçek telefon doğrulaması yapılmadı. Bu sürüm için "telefonda doğrulandı" denmez.

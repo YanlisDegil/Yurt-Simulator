@@ -43,6 +43,11 @@ import { createPlayer } from '../game/player.js';
 import { createInput } from '../controls/input.js';
 import { createHud } from '../ui/hud.js';
 import { createMapOverlay } from '../ui/map.js';
+import { createDialogueUi } from '../ui/dialogue.js';
+import { createGameClock } from '../game/clock.js';
+import { createNpcSystem } from '../game/npc-system.js';
+import { createNpcVisuals } from '../render/npc-render.js';
+import { resolveDialogueNode, npcById } from '../world/npc-spec.js';
 
 let canvas = document.getElementById('scene');
 const loading = document.getElementById('loading');
@@ -88,6 +93,11 @@ let player = null;
 let camera = null;
 let map = null;
 let input = null;
+let clock = null;
+let npcs = null;
+let npcVisuals = null;
+let dialogue = null;
+let shadowTimer = 0;
 
 let modelReady = false;
 let running = false;
@@ -246,6 +256,37 @@ async function boot() {
     environment = await createEnvironment(rendererApi.renderer, scene, profileOf(quality.profileId).environment);
     map = createMapOverlay({ plan, locator });
 
+    // --- NPC katmanı (Tur D): saat, davranış, çizim, diyalog --------------
+    clock = createGameClock({ startMinutes: 18 * 60 + 40, scale: 1 });
+    npcs = createNpcSystem({
+      plan,
+      onDoorApproach: ({ doorId }) => {
+        const door = doors?.state?.().find((entry) => entry.id === doorId);
+        if (door && door.target < 0.5) {
+          doors.toggle(doorId);
+          rendererApi?.requestShadowUpdate?.();
+        }
+      }
+    });
+    npcVisuals = createNpcVisuals({ scene, materials, system: npcs, quality: profileOf(quality.profileId) });
+    dialogue = createDialogueUi({
+      root: document.getElementById('dialogue'),
+      onOpen: () => {
+        input?.setEnabled(false);
+        input?.releasePointer();
+        needsRender = true;
+      },
+      onClose: () => {
+        npcs?.endTalk();
+        if (running && !map?.isOpen) {
+          input?.setEnabled(true);
+          if (!isCoarsePointer()) input?.requestPointerLock();
+        }
+        needsRender = true;
+      },
+      onChoice: (choice) => handleDialogueChoice(choice)
+    });
+
     ensureInput();
     input?.setEnabled(false);
 
@@ -322,9 +363,25 @@ async function applyVisualProfile(profile) {
     console.warn('Eski materyaller kapatılırken hata:', error);
   }
 
+  // NPC görselleri eski materyalleri kullanıyordu: yeniden kur (konum korunur).
+  try {
+    npcVisuals?.dispose?.();
+  } catch (error) {
+    console.warn('Eski NPC görselleri kapatılırken hata:', error);
+  }
+  npcVisuals = null;
+
   materials = built.materials;
   sceneApi = built.sceneApi;
   doors = built.doors;
+
+  if (npcs) {
+    try {
+      npcVisuals = createNpcVisuals({ scene, materials, system: npcs, quality: profile });
+    } catch (error) {
+      console.error('NPC görselleri yeniden kurulamadı:', error);
+    }
+  }
 
   for (const state of doorStates) {
     if (state.open > 0.001) doors.setOpen(state.id, state.open);
@@ -409,6 +466,12 @@ function resetRuntime() {
   running = false;
   modelReady = false;
   try {
+    dialogue?.dispose?.();
+  } catch { /* yoksay */ }
+  try {
+    npcVisuals?.dispose?.();
+  } catch { /* yoksay */ }
+  try {
     doors?.dispose?.();
   } catch { /* yoksay */ }
   try {
@@ -425,6 +488,10 @@ function resetRuntime() {
     map?.dispose?.();
   } catch { /* yoksay */ }
   doors = null;
+  npcVisuals = null;
+  npcs = null;
+  clock = null;
+  dialogue = null;
   sceneApi = null;
   materials = null;
   environment = null;
@@ -490,9 +557,51 @@ function ensureInput() {
   applyUserSettings();
 }
 
+function startDialogue(npcId) {
+  if (!npcs || !dialogue) return;
+  npcs.beginTalk(npcId);
+  const definition = npcById(npcId);
+  const node = resolveDialogueNode(npcId, 'start', { clock: clock?.minutes ?? 0 });
+  if (!node) return;
+  dialogue.open(node, { role: `${definition?.role ?? ''} · ${clock?.text() ?? ''}` });
+  needsRender = true;
+}
+
+function handleDialogueChoice(choice) {
+  const npcId = npcs?.talking();
+  if (!npcId) {
+    dialogue?.close();
+    return;
+  }
+  if (choice.effect === 'buy') {
+    // Ekonomi Tur F'de gelecek; şimdilik yalnızca bilgi mesajı.
+    hud.toast('Simit + çay alındı — 9 ₺', 3);
+  }
+  if (!choice.next) {
+    dialogue?.close();
+    return;
+  }
+  const node = resolveDialogueNode(npcId, choice.next, { clock: clock?.minutes ?? 0 });
+  if (!node) {
+    dialogue?.close();
+    return;
+  }
+  dialogue.setNode({ ...node, role: node.role ?? `${npcById(npcId)?.role ?? ''} · ${clock?.text() ?? ''}` });
+  needsRender = true;
+}
+
 function interact() {
   if (!modelReady || !running || map?.isOpen) return;
+  if (dialogue?.isOpen) return; // panel kendi 1–3/ESC tuşlarını yönetir
   const forward = player.getForward(new THREE.Vector3());
+
+  // 1) NPC konuşması (2.4 m ve bakış yönü)
+  const npc = npcs?.pick(player.position, forward);
+  if (npc) {
+    startDialogue(npc.id);
+    return;
+  }
+
   const door = doors.pick(player.position, forward);
   if (!door) {
     hud.toast('Yakında etkileşim yok');
@@ -596,6 +705,7 @@ async function startGame() {
 
 function pause(reason) {
   running = false;
+  if (dialogue?.isOpen) dialogue.close();
   menu?.classList.add('is-open');
   menu?.setAttribute('aria-hidden', 'false');
   input?.releasePointer();
@@ -631,6 +741,22 @@ function loop(now) {
   if (playable) {
     input.readKeys();
     player.update(dt, input);
+
+    // --- NPC + saat (Tur D) -------------------------------------------
+    clock?.tick(dt);
+    npcs?.update(dt, { clockMinutes: clock?.minutes ?? 0, playerPosition: player.position });
+    const npcFrame = npcVisuals?.update(dt, {
+      talkId: npcs?.talking() ?? null,
+      playerPosition: player.position
+    });
+    // NPC yürürken gölge haritası saniyede ~4 kez tazelenir (donmuş gölge + hareket).
+    shadowTimer += dt;
+    if (npcFrame?.anyWalking && shadowTimer > 0.25) {
+      rendererApi.requestShadowUpdate();
+      shadowTimer = 0;
+    }
+    hud.setClock(clock?.snapshot());
+
     // Gölge haritası dondurulmuş (YS-05-12): yalnızca kapı hareket ettiğinde yenilenir.
     if (doors.update(dt, player.position) > 0) rendererApi.requestShadowUpdate();
     sceneApi.updateLights(player.position);
@@ -639,8 +765,14 @@ function loop(now) {
     hud.setLocation(located.floorLabel, located.roomName);
 
     const forward = player.getForward(new THREE.Vector3());
-    const door = doors.pick(player.position, forward);
-    hud.setHint(door ? `${door.target > 0.5 ? 'E — Kapat' : 'E — Aç'} · ${door.label || 'Kapı'}` : '');
+    const nearNpc = dialogue?.isOpen ? null : npcs?.pick(player.position, forward);
+    const door = nearNpc ? null : doors.pick(player.position, forward);
+    if (nearNpc) {
+      hud.setHint(`E — Konuş · ${nearNpc.name}`);
+    } else {
+      hud.setHint(door ? `${door.target > 0.5 ? 'E — Kapat' : 'E — Aç'} · ${door.label || 'Kapı'}` : '');
+    }
+    dialogue?.update(dt);
     map?.update(player.state, player.state.yaw);
 
     // Kalite ölçümü YALNIZ oyun aktifken (YS-05-03): menü/sekme gizli örnek toplamaz.

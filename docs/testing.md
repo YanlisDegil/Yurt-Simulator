@@ -11,7 +11,7 @@
 | `npm run build` | `dist/` yayın derlemesi ve damgalama |
 | `npm run verify` | check + build + kontrol |
 
-Son çalıştırma sonuçları (bu sürüm): **109/109 test geçti**, **131/131 statik kontrol geçti**.
+Son çalıştırma sonuçları (bu sürüm): **148/148 test geçti**, **167/167 statik kontrol geçti**.
 Ortam: Node v22.22.3, tarayıcı yok.
 
 ## Otomatik kapsam
@@ -25,6 +25,12 @@ Ortam: Node v22.22.3, tarayıcı yok.
 | `tests/integration/world.test.mjs` | Parça/malzeme bütünlüğü, 0 yerleşim uyarısı, oda içinde kalma |
 | `tests/integration/physics.test.mjs` | Merdiven çıkış/iniş, bodrum, duvar, tavan, korkuluk, hareketli kapı |
 | `tests/integration/locate.test.mjs` | Aynı X/Z → farklı kat, Türkçe oda adı, bina dışı |
+| `tests/unit/npc-clock.test.mjs` | Gün programı pencereleri (etüt/teneffüs), saat sarma/duraklatma |
+| `tests/unit/npc-system.test.mjs` | NPC durak seçimi, rota, varış, konuşma, yakınlık, kapı kancası |
+| `tests/unit/npc-face.test.mjs` | Kafa üçgen bütçesi, 24 blendshape, bölgesellik, gövde segmentleri |
+| `tests/unit/npc-glb.test.mjs` | NPC GLB yazıcı/doğrulayıcı, isim eşliği, determinizm |
+| `tests/unit/npc-dialogue.test.mjs` | Diyalog ağacı kapanması, saate duyarlı metin, tek tüccar |
+| `tests/unit/dialogue-ui.test.mjs` | Diyalog paneli (mini DOM taklidi): daktilo, tuşlar, düğmeler, dispose, HUD saat alanı |
 
 ## Test kimliği matrisi
 
@@ -70,6 +76,13 @@ Ortam: Node v22.22.3, tarayıcı yok.
 | DEPLOY-001 | Alt yol uyumluluğu | Evet | göreli yollar + `smoke-test.mjs` |
 | DEPLOY-002 | Etiket tutarlılığı | Evet | `dist/` kontrolü |
 | DEPLOY-003 | Dağıtım sonrası durum kodları | CI | `pages.yml` post-deploy curl |
+| NPC-001 | Gün programı doğru fazı verir | Evet | `npc-clock.test.mjs` (19:00/20:00/20:15/21:30) |
+| NPC-002 | NPC program durağına yürür, duvardan geçmez | Evet | `npc-system.test.mjs` (rota koridoru + kapı noktası) |
+| NPC-003 | Konuşurken NPC durur ve oyuncuya döner | Evet | `npc-system.test.mjs` |
+| NPC-004 | Kafa 24 blendshape, bütçe içinde | Evet | `npc-face.test.mjs`, `npc-glb.test.mjs` |
+| NPC-005 | Diyalog ağacı kapanır, metin saate göre değişir | Evet | `npc-dialogue.test.mjs` |
+| NPC-006 | Sadece Sefa satış yapar | Evet | `npc-dialogue.test.mjs` |
+| NPC-007 | Diyalog paneli dokunmatikte çalışır | Hayır (tarayıcı) | Manuel M-10…M-13 |
 
 ## Manuel tarayıcı kontrol listesi
 
@@ -84,12 +97,26 @@ Ortam: Node v22.22.3, tarayıcı yok.
 | M-07 | Merdivenle 2. kata çık | HUD "2. Kat" gösterir; oda adı doğru |
 | M-08 | Kaliteyi düşük ↔ yüksek yap | DPR/gölge/doku farkı görülür, siyah kare olmaz |
 | M-09 | 5 dakika dolaş | FPS düşmez, bellek şişmez (DevTools) |
+| M-10 | 18:40'ta Kemal'e yaklaş, E | Diyalog açılır; metin serbest zaman metni; `1/2` tuşları ve dokunma çalışır |
+| M-11 | Saati 19:00'a bekle (etüt) | HUD "Birinci etüt" olur, saat vurgusu değişir; Semih etüt salonuna yürür, kapılar açılır |
+| M-12 | Teneffüste (20:00–20:15) Sefa'ya git, satın al | "Simit + çay alındı — 9 ₺" bildirimi çıkar, diyalog kapanır |
+| M-13 | Diyalog açıkken Esc / × ve telefon yönü | Panel kapanır, oyun girdisi geri gelir; daktilo `Enter`/dokunmayla atlanır |
 
-## Headless sahne testi (Tur C)
+## Headless sahne testi (Tur C/D)
 
 `tests/integration/scene.test.mjs` gerçek Three.js ile sahne kurar: materyaller,
 parça instancing'i, **kit nesneleri** (geometri + materyal grubu + instance sayısı),
-tabelalar ve dispose yolu. Tarayıcı olmadığı için canvas 2D sahtelenir; GPU çizimi
+tabelalar ve dispose yolu. Tur D'de aynı dosyaya NPC katmanı eklendi: 3 karakter,
+24 `morphTargetInfluences`, konuşurken `jawOpen` ağırlığının artması ve `dispose()`. Tarayıcı olmadığı için canvas 2D sahtelenir; GPU çizimi
 kapsam dışıdır. `three` çıplak import'u Node'da `tests/support/three-hooks.mjs`
 çözümleme kancasıyla `vendor/three/` altına yönlendirilir (tarayıcıda bu işi
 `index.html` import map'i yapar).
+
+## Mini DOM taklidi (Tur D)
+
+`tests/support/dom-stub.mjs` gerçek tarayıcı değildir: `createElement`, `textContent`,
+sınırlı `innerHTML`, `classList`, `dataset`, olay ve `querySelector` yüzeyini taklit eder.
+Diyalog panelinin daktilosu, seçenek düğmeleri, `1…9`/`Enter`/`Esc` yolları, `dispose()`
+ve HUD saat alanı bu taklit üzerinde test edilir (`tests/unit/dialogue-ui.test.mjs`).
+**Kapsam dışı:** CSS/düzen, gerçek dokunma, sanal klavye, erişilebilirlik ağacı —
+bunlar M-10…M-13 manuel adımlarına bırakılmıştır.

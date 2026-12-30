@@ -8,7 +8,7 @@
  * bpy ile kurar; böylece iki hat da **tek kaynaktan** beslenir.
  */
 
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,9 +50,17 @@ export function buildKitPartsDocument() {
 }
 
 function main() {
-  mkdirSync(outDir, { recursive: true });
+  const checkOnly = process.argv.includes('--check');
   const doc = buildKitPartsDocument();
   const target = join(outDir, 'kit-parts.json');
+  if (checkOnly) {
+    if (!existsSync(target)) throw new Error(`Eksik dosya: ${target}`);
+    const onDisk = readFileSync(target, 'utf8');
+    if (onDisk !== `${JSON.stringify(doc, null, 2)}\n`) throw new Error(`Güncel değil: ${target} (npm run assets:build)`);
+    console.log(`Doğrulandı: ${target} · ${doc.objects.length} nesne`);
+    return;
+  }
+  mkdirSync(outDir, { recursive: true });
   writeFileSync(target, `${JSON.stringify(doc, null, 2)}\n`);
   const parts = doc.objects.reduce((sum, object) => sum + object.partCount, 0);
   console.log(`Yazıldı: ${target} · ${doc.objects.length} nesne · ${parts} parça`);

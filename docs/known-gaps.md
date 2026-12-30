@@ -95,3 +95,38 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
 - **Gereken veri:** Oda bazlı mobilya envanteri.
 - **Sahip / sonraki adım:** `door-geometry.js` yay testini yerleşim doğrulamasına bağla.
 - **Kapatma testi:** `furniture` yerleşim testinde yay kesişimi.
+
+## TD-09 — NPC'lerde iskelet/skinning yok
+
+- **Etki:** Üç NPC; `src/world/npc-geometry.js`, `src/render/npc-render.js`
+- **Risk:** Omuz/kalça dönüşü, oturma pozu ve elle tutma (çay bardağı) ifade edilemiyor;
+  yürüyüş, segment mesh'lerinin döndürülmesiyle taklit ediliyor. Kol uzuvları gövdeye
+  sabit açıyla bağlı olduğu için hızlı dönüşlerde hafif "robotik" görünüm olabilir.
+- **Neden şimdi kapatılamıyor:** Sandbox'ta Blender yok; elle kemik/klip üretmek
+  doğrulanamaz (bkz. TD-02, tarayıcı testi yok).
+- **Geçici çözüm:** 14 segmentlik hiyerarşi + sinüzoidal kol/bacak salınımı; kafa
+  24 blendshape ile ifade edilir. GLB'ler morph target taşır (skin yok).
+- **Gereken veri:** Tercihen bir kare emekleme (rig) + idle/walk konuşma klipleri
+  veya Blender'lı CI imajı.
+- **Sahip / sonraki adım:** `tools/blender/` altına `rig_npc.py`; GLB'ye `skins`
+  eklenmesi `validate-npc.mjs` bütçesine girer.
+- **Kapatma testi:** `tests/unit/npc-glb.test.mjs` içinde `skins.length === 3` ve
+  klip süresi kontrolü; sahnede `SkinnedMesh` sayısı testi.
+
+## TD-10 — NPC mobilya çarpışması ve diyalog cihaz testi
+
+- **Etki:** Üç NPC; `src/game/npc-system.js`, `src/ui/dialogue.js`
+- **Risk:** (a) Rota yalnızca koridor/kapı iskeletini kullanır; masa/sandalye
+  çevresinden dolanma yok, NPC eşyanın içinden geçebilir. (b) Diyalog panelinin
+  dokunmatik davranışı (daktilo süresi, seçenek düğmesi boyutu, klavye açılınca
+  panelin kayması) gerçek telefonda denenmedi.
+- **Neden şimdi kapatılamıyor:** (a) NPC başına çarpışma sorgusu maliyeti ölçülmedi;
+  (b) ortamda tarayıcı/cihaz yok.
+- **Geçici çözüm:** Duraklar mobilya yerleşiminden sonra elle seçildi (masa arkası,
+  oda ortası); panel `pointer-events: auto` yalnız kartta, arka plan oyunu engellemiyor
+  ve `safe-area-inset-bottom` kullanıyor.
+- **Gereken veri:** (a) kare süresi ölçümü, (b) en az bir Android/iOS cihaz testi.
+- **Sahip / sonraki adım:** (a) `pick` benzeri ızgara sorgusuyla 0.4 m yarıçap
+  itmesi, (b) `docs/testing.md` M-10…M-13'ün gerçek cihazda işaretlenmesi.
+- **Kapatma testi:** (a) `npc-system.test.mjs` "NPC mobilya kutusuna girmez",
+  (b) M-13 işaretli ekran görüntüsü.

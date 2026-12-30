@@ -18,7 +18,10 @@ Dört kat (bodrum + zemin + 1. kat + 2. kat), gerçek merdivenler, kapılar ve m
 | Mobilya | Deklaratif veri; görsel parçalar ve çarpışma aynı ölçüden |
 | Kapılar | Animasyonlu kanat, açı-kutu senkron çarpışma, aynı anda çok kapı |
 | Kalite | Otomatik + düşük/orta/yüksek profiller (DPR, gölge, ışık, doku) |
-| Testler | 109 Node testi (birim + entegrasyon) + 131 statik kontrol |
+| NPC | Sefa, Semih, Kemal — program durakları, 24 blendshape kafa, GLB çıktısı |
+| Diyalog | Saate duyarlı veri ağacı, Türkçe panel, klavye/dokunmatik seçenekler |
+| Gün programı | Etüt 19:00–20:00, teneffüs 20:00–20:15, ikinci etüt 20:15–21:30 |
+| Testler | 148 Node testi (birim + entegrasyon) + 167 statik kontrol |
 
 Bu sürümde **tarayıcı içi otomatik test çalıştırılmadı** (geliştirme ortamında tarayıcı yok).
 Tarayıcı davranışı için `docs/testing.md` içindeki manuel kontrol listesi kullanılmalıdır.
@@ -44,7 +47,8 @@ harici CDN veya `npm install` gerekmez.
 | Koşma | `Shift` | — |
 | Bakış | Fare (tıklayınca kilitlenir) | Sağ yarıda sürükle |
 | Zıplama | `Space` | `↑` düğmesi |
-| Kapı aç/kapat | `E` | `E` düğmesi |
+| Kapı aç/kapat / konuş | `E` | `E` düğmesi |
+| Diyalog seçeneği | `1`…`9`, `Enter` atla | Seçenek düğmeleri |
 | Harita | `M` | `M` düğmesi |
 | Hata ayıklama | `F3` | — |
 | Menü | `Esc` | Menü düğmesi |
@@ -69,8 +73,12 @@ src/
   interaction/doors.js   Kapı kanatları, animasyon, hareketli çarpışma kutuları
   controls/input.js      Klavye, fare kilidi, çoklu dokunuş (joystick + bakış + E)
   game/player.js         Birinci şahıs kontrolcü
-  render/                Renderer, malzemeler, instancing sahne kurucusu
-  ui/                    HUD ve harita
+  game/clock.js          Gün programı + oyun saati
+  game/npc-system.js     NPC rota, yürüyüş, konuşma durumu
+  world/npc-spec.js      Karakter tanımları, duraklar, diyalog ağacı
+  world/npc-geometry.js  Kafa + 24 blendshape + gövde segmentleri
+  render/                Renderer, malzemeler, instancing sahne kurucusu, NPC görselleri
+  ui/                    HUD, harita, diyalog paneli
   app/main.js            Açılış, döngü, kalite yönetimi
 tests/unit               Saf mantık testleri
 tests/integration        Dünya, fizik, konum testleri
@@ -83,6 +91,7 @@ vendor/three/            three.js r188 + GLTFLoader, BufferGeometryUtils, RoomEn
 - [Mimari varsayımlar](docs/architecture-assumptions.md)
 - [Veri modeli ve ölçüm şeması](docs/data-model.md)
 - [Kontroller](docs/controls.md)
+- [NPC, diyalog ve gün programı](docs/npc-system.md)
 - [Testler ve test matrisi](docs/testing.md)
 - [Performans protokolü](docs/performance.md)
 - [Dağıtım](docs/deployment.md)
