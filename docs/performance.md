@@ -7,15 +7,17 @@ Bu tablo **koddan sayılan** değerlerdir. Gerçek telefon FPS'i bu depoda henü
 
 | Öğe | Değer | Not |
 |---|---|---|
-| Görsel parça | 5.699 | 1.413 mimari + 4.286 mobilya (Tur B döşemesi) |
+| Görsel parça (instancing) | 3.370 | 1.413 mimari + 1.957 mobilya (253 öğe artık kit hattında) |
+| Kit yerleşimi | 253 | 10 nesne türü, 22 ölçü varyantı, 138.016 üçgen (tüm bina) |
 | Mobilya öğesi | 558 | 434 → 558 (lamba, poster, raf, terlik, çanta, saat, sebiller, etüt masaları) |
-| InstancedMesh grubu | 49 / 257 / 403 | Düşük / Orta / Yüksek profilde kat+sektör ayrımı |
+| InstancedMesh grubu | 45+? / 232+61 / 355+… | Parça öbekleri + kit öbekleri (kat+sektör ayrımı) |
 | Kapı kanadı | 36 | Ayrı mesh (etkileşimli, birleştirilmez) |
 | Tabela | 66 → 4 birleşik geometri | Kat başına tek atlas dokusu |
 | Çarpışma kutusu | 661 | 327 mimari + 334 mobilya |
 | Yürüme yüzeyi | 94 | Döşeme + basamak + sahanlık |
 | Işık kaynağı | 72 tanım / 2–7 aktif | Havuz: oyuncuya en yakın N |
-| Çizim çağrısı (kare başına, tahmin) | ~85–130 | Yalnız oyuncunun katındaki öbekler + 4 tabela + kapı kanatları + zemin/gökyüzü |
+| Kit öbekleri (Orta profil) | 61 | 6 bodrum · 21 zemin · 15 birinci · 19 ikinci kat |
+| Çizim çağrısı (kare başına, tahmin) | ~100–140 | Yalnız oyuncunun katındaki öbekler + 4 tabela + kapı kanatları + zemin/gökyüzü |
 
 Statik mimari ve mobilya birleştirildiği için parça sayısı çizim çağrısına dönüşmez;
 **çizim çağrısı parça sayısından bağımsızdır**. Kat+sektör ayrımı sayesinde kamera bir
@@ -48,6 +50,12 @@ duvarlarda leke görüntüsü oluşmaz. Rastgelelik yoktur — aynı sahne her a
 görünür, testler tekrarlanabilir (`tests/unit/variation.test.mjs`).
 
 Bu sürümde tonlanan instance sayısı: **4.286** (tüm mobilya parçaları).
+
+**Kit nesneleri (Tur C):** 10 mobilya türü kendi geometrisiyle çizilir
+(`docs/asset-pipeline.md`). Nesne başına tek `InstancedMesh`; geometri
+`tür + ölçü` başına önbelleğe alınır (22 varyant). Orta profilde 61 kit öbeği,
+kat başına 6–21. Toplam kit üçgeni 138.016 (tüm bina); kat culling'i ile kare
+başına ~35.000.
 
 **Doku kabartması:** paylaşılan tek `grain` gürültü dokusu `bumpMap` olarak ahşap,
 koyu ahşap, fayans, terrazzo, beton ve sıva yüzeylerine bağlandı (bumpScale 0.006–0.02).

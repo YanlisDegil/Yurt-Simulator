@@ -9,6 +9,15 @@
   `addons/utils/BufferGeometryUtils.js`, `addons/utils/SkeletonUtils.js`,
   `addons/environments/RoomEnvironment.js`
 
+## Proje kit nesneleri (Tur C) — `public/models/kit/`
+
+- Üretim: `tools/assets/build-kit.mjs` (kaynak kod: `src/world/kit.js`)
+- Lisans: proje kodu ile aynı (bu depoda üretildi, dış varlık değil)
+- Dosyalar: 10 GLB + `kit-parts.json` (Blender girdisi), toplam 352 KB
+- Deterministik: aynı parça listesi bayt bayt aynı GLB'yi üretir
+  (`tests/unit/kit-glb.test.mjs` → "GLB yazıcı deterministik")
+- Blender çıktısı (`public/models/kit/blender/`) üretilirse aynı lisansla dağıtılır
+
 ## Quaternius — Ultimate House Interior Pack
 
 - Konum: `public/models/*.glb` (7 dosya) + `ASSET-LICENSE.txt`

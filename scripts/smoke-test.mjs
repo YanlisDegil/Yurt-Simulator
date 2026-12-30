@@ -64,6 +64,18 @@ const REQUIRED = [
   'src/render/scene.js',
   'src/render/instancing.js',
   'src/render/variation.js',
+  'src/render/palette.js',
+  'src/render/kit-instancing.js',
+  'src/world/kit.js',
+  'src/world/kit-geometry.js',
+  'tools/assets/build-kit.mjs',
+  'tools/assets/validate-kit.mjs',
+  'tools/assets/export-kit-parts.mjs',
+  'tools/blender/build_kit.py',
+  'tools/blender/validate.py',
+  'public/models/kit/kit-parts.json',
+  'public/models/kit/chair.glb',
+  'public/models/kit/waterDispenser.glb',
   'src/render/lifecycle.js',
   'src/game/quality-controller.js',
   'src/game/settings.js',
@@ -103,6 +115,11 @@ check('ayarlar paneli var (hassasiyet/FOV/invert)', /id="set-mouse"/.test(html) 
 check('instancing kat+sektör anahtarı kullanıyor (YS-05-11)', /groupPartsIntoBuckets/.test(read('src/render/scene.js')) && /sectorForZ/.test(read('src/render/instancing.js')));
 check('gölge haritası dondurulmuş (YS-05-12)', /shadowMap\.autoUpdate\s*=\s*false/.test(read('src/render/createRenderer.js')) && /requestShadowUpdate/.test(read('src/render/createRenderer.js')));
 check('kalite profillerinde instancing bütçesi var', ['low', 'medium', 'high'].every((id) => new RegExp(`id: '${id}'`).test(read('src/config.js'))) && (read('src/config.js').match(/instancingBudget:/g) || []).length >= 3);
+check('kit nesneleri sahnede instancing ile çiziliyor', /groupKitPlacements/.test(read('src/render/scene.js')) && /buildKitGeometry/.test(read('src/render/scene.js')));
+check('kit materyal grupları kayıtlı', ['kitSolid', 'kitMetal', 'kitGlass', 'kitEmissive'].every((k) => read('src/render/material-keys.js').includes(k)) && ['kitSolid', 'kitMetal', 'kitGlass', 'kitEmissive'].every((k) => read('src/render/materials.js').includes(k)));
+check('palet tek kaynak (materials.js ile aynı tonlar)', ['0xe9e2d4', '0x9a6b43', '0xc1663f', '0x5b7285'].every((hex) => read('src/render/materials.js').includes(hex) && read('src/render/palette.js').includes(hex)));
+check('montaj kit hattını kullanıyor', /hasKitModel/.test(read('src/world/assemble.js')) && /kitPlacements/.test(read('src/world/assemble.js')));
+check('kit GLB hattı paket betiklerine bağlı', /assets:build/.test(read('package.json')) && /assets:validate/.test(read('package.json')));
 check('prosedürel örnekleme bağlı (renk/ölçek sapması)', /setColorAt/.test(read('src/render/scene.js')) && /tintFor/.test(read('src/render/scene.js')) && /hash01/.test(read('src/render/variation.js')));
 check('duvar eşyaları montaj yüksekliğiyle asılıyor', /MOUNT_LIFT/.test(read('src/world/furniture.js')) && /mountLiftFor/.test(read('src/world/assemble.js')));
 check('Tur B mobilyaları yerleşimde kullanılıyor', ['deskLamp', 'poster', 'wallShelf', 'slippers', 'backpack', 'wallClock', 'waterDispenser', 'studyTable'].every((t) => read('src/world/furniture-layout.js').includes(`'${t}'`)));

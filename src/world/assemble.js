@@ -15,6 +15,7 @@
 import { buildArchitecture } from './architecture.js';
 import { buildFurnitureLayout } from './furniture-layout.js';
 import { buildFurnitureItem, mountLiftFor } from './furniture.js';
+import { hasKitModel } from './kit.js';
 
 function rotateOffset(x, z, yaw) {
   const cos = Math.cos(yaw);
@@ -40,6 +41,7 @@ export function itemBounds(item, elevation) {
 }
 
 export function assembleWorld(plan, options = {}) {
+  const kitEnabled = options.kit !== false;
   const architecture = buildArchitecture(plan);
   const layout = buildFurnitureLayout(plan);
   const floorById = new Map(plan.floors.map((floor) => [floor.id, floor]));
@@ -52,12 +54,49 @@ export function assembleWorld(plan, options = {}) {
     furnitureItems: layout.items.length,
     furnitureParts: 0,
     furnitureColliders: 0,
-    unlit: 0
+    unlit: 0,
+    kitItems: 0
   };
+
+  const kitPlacements = [];
 
   for (const item of layout.items) {
     const floor = floorById.get(item.floorId);
     const elevation = floor ? floor.elevation : 0;
+
+    // Kit nesnesi (Tur C): parçalar primitif hatta değil, kendi geometrisiyle
+    // instancing hattında çizilir. Çarpışma kutusu aynı ölçüden üretilir.
+    if (kitEnabled && !item.mount && hasKitModel(item.type)) {
+      kitPlacements.push({
+        id: item.id,
+        type: item.type,
+        x: item.x,
+        z: item.z,
+        elevation,
+        rotY: item.rotY || 0,
+        w: item.w,
+        d: item.d,
+        h: item.h,
+        floorId: item.floorId,
+        roomId: item.roomId
+      });
+      const kitSolid = item.solid !== false && item.h > 0.25;
+      if (kitSolid) {
+        const bounds = itemBounds(item, elevation);
+        colliders.push({
+          minX: bounds.minX, maxX: bounds.maxX,
+          minY: bounds.minY, maxY: bounds.maxY,
+          minZ: bounds.minZ, maxZ: bounds.maxZ,
+          tag: `furniture:${item.id}`,
+          floorId: item.floorId,
+          roomId: item.roomId
+        });
+        stats.furnitureColliders += 1;
+      }
+      stats.kitItems += 1;
+      continue;
+    }
+
     const built = buildFurnitureItem(item);
     if (built.unknown) stats.unlit += 1;
 
@@ -97,12 +136,14 @@ export function assembleWorld(plan, options = {}) {
 
   const allParts = [...parts, ...furnitureParts];
   stats.totalParts = allParts.length;
+  stats.kitPlacements = kitPlacements.length;
 
   return {
     plan,
     architecture,
     layout,
     parts: allParts,
+    kitPlacements,
     colliders,
     walkables: architecture.walkables,
     lights: architecture.lights,

@@ -14,7 +14,7 @@ belgelendi), **AÇIK** (bu sürümde ele alınmadı).
 | YS-04-04 | Alan/kat etiketi yalnızca X'e bağlı | **KAPANDI** | `src/world/locate.js` (kat = kot aralığı, oda = dikdörtgen testi), `tests/integration/locate.test.mjs` |
 | YS-04-05 | Kapı süpürme kontrolü çevredeki mimariyi test etmiyor | **KISMEN** | Kanat yayı çarpışması ve kapı çarpışma kutusu var (`door-geometry.js`, `doors.js`); mobilya kapı yayına girmiyor (`furniture-layout.js` yay bölgesi kontrolü). Kapının *duvar nişi* ile çakışması ayrı test edilmiyor (TD-02). |
 | YS-04-06 | CI başarılı, fakat gerçek tarayıcı testi yok | **KISMEN** | CI artık statik + birim + entegrasyon + derleme + dağıtım sonrası HTTP kontrolü çalıştırıyor. **Tarayıcı içi otomatik test hâlâ yok** (ortamda tarayıcı bulunmuyor); manuel liste `docs/testing.md` M-01…M-09. |
-| YS-04-07 | İki GLB kontrol ediliyor ama sahnede yüklenmiyor | **AÇIK** | Bu sürümde mobilya tamamen prosedürel üretiliyor; GLB yükleme hattı kaldırıldı. Lisans dosyası korunuyor. Yeniden bağlanması TD-04. |
+| YS-04-07 | İki GLB kontrol ediliyor ama sahnede yüklenmiyor | **KISMEN** | Tur C: kit GLB hattı bağlandı — 10 nesne `public/models/kit/*.glb`, sahnede instancing ile çiziliyor (`docs/asset-pipeline.md`); Quaternius modelleri hâlâ yüklenmiyor (TD-04). |
 | YS-04-08 | Koridor oranı gerçek bina ölçüsüyle doğrulanmalı | **AÇIK** | 2.30 m değeri blokout; `docs/architecture-assumptions.md` A-05. Doğrulama verisi yok. |
 | YS-04-09 | Kalite profili sabit; cihaz yüküne göre uyarlanmıyor | **KAPANDI** | `src/config.js` profilleri, `src/render/createRenderer.js`, `src/app/main.js` otomatik kalite (histerezis 7 s, en fazla 2 yükseltme), `tests` + `docs/performance.md` |
 

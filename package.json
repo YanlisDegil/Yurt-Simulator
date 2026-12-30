@@ -11,8 +11,10 @@
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:integration": "node --test tests/integration/*.test.mjs",
     "smoke": "node scripts/smoke-test.mjs",
+    "assets:build": "node tools/assets/build-kit.mjs",
+    "assets:validate": "node tools/assets/build-kit.mjs --check && node tools/assets/validate-kit.mjs",
     "check": "node scripts/smoke-test.mjs && node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
-    "verify": "npm run check && npm run build && node scripts/smoke-test.mjs"
+    "verify": "npm run check && npm run assets:validate && npm run build && node scripts/smoke-test.mjs"
   },
   "engines": {
     "node": ">=20"

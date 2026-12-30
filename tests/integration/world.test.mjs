@@ -109,3 +109,37 @@ test('Tur B: oda döşemesi zengin (lamba, terlik, çanta, çalışma masası)',
   assert.ok(counts.studyTable >= 4, `etüt masası ${counts.studyTable}`);
   assert.ok(world.layout.warnings.length === 0, 'yerleşim uyarısı var');
 });
+
+test('Tur C: kit nesneleri primitif hattan çıkarıldı, çarpışmalar aynı', () => {
+  const kitTypes = new Set(['chair', 'desk', 'bunk', 'wardrobe', 'table', 'bookshelf', 'bin', 'plant', 'bench', 'waterDispenser']);
+  assert.ok(world.kitPlacements.length > 200, `kit yerleşimi ${world.kitPlacements.length}`);
+  for (const placement of world.kitPlacements) {
+    assert.ok(kitTypes.has(placement.type), `beklenmeyen kit türü: ${placement.type}`);
+    for (const key of ['x', 'z', 'elevation', 'rotY', 'w', 'd', 'h']) {
+      assert.ok(Number.isFinite(placement[key]), `${placement.type}: ${key} sayı değil`);
+    }
+    assert.ok(placement.floorId && placement.roomId, `${placement.type}: kat/oda yok`);
+  }
+  const primitiveItems = world.layout.items.filter((i) => kitTypes.has(i.type));
+  assert.equal(primitiveItems.length, world.kitPlacements.length + primitiveItems.filter((i) => i.mount).length);
+  assert.ok(world.stats.kitItems > 200, `stats.kitItems ${world.stats.kitItems}`);
+  // Kit kapalıyken parça sayısı daha yüksek, çarpışma kutuları aynı olmalı.
+  const primitiveOnly = assembleWorld(plan, { kit: false });
+  assert.equal(primitiveOnly.kitPlacements.length, 0);
+  assert.ok(primitiveOnly.stats.totalParts > world.stats.totalParts, 'kit parça sayısını azaltmalı');
+  assert.equal(primitiveOnly.colliders.length, world.colliders.length);
+});
+
+test('Tur C: kit yerleşimleri odalarının içinde', () => {
+  const rooms = new Map();
+  for (const floor of world.plan.floors) {
+    for (const room of floor.rooms) rooms.set(room.id, room);
+  }
+  for (const placement of world.kitPlacements) {
+    const room = rooms.get(placement.roomId);
+    assert.ok(room, `oda yok: ${placement.roomId}`);
+    const { minX, maxX, minZ, maxZ } = room.bounds;
+    assert.ok(placement.x >= minX - 0.01 && placement.x <= maxX + 0.01, `${placement.type}: x oda dışında`);
+    assert.ok(placement.z >= minZ - 0.01 && placement.z <= maxZ + 0.01, `${placement.type}: z oda dışında`);
+  }
+});

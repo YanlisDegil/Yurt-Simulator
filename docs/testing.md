@@ -11,7 +11,7 @@
 | `npm run build` | `dist/` yayın derlemesi ve damgalama |
 | `npm run verify` | check + build + kontrol |
 
-Son çalıştırma sonuçları (bu sürüm): **88/88 test geçti**, **107/107 statik kontrol geçti**.
+Son çalıştırma sonuçları (bu sürüm): **109/109 test geçti**, **131/131 statik kontrol geçti**.
 Ortam: Node v22.22.3, tarayıcı yok.
 
 ## Otomatik kapsam
@@ -84,3 +84,12 @@ Ortam: Node v22.22.3, tarayıcı yok.
 | M-07 | Merdivenle 2. kata çık | HUD "2. Kat" gösterir; oda adı doğru |
 | M-08 | Kaliteyi düşük ↔ yüksek yap | DPR/gölge/doku farkı görülür, siyah kare olmaz |
 | M-09 | 5 dakika dolaş | FPS düşmez, bellek şişmez (DevTools) |
+
+## Headless sahne testi (Tur C)
+
+`tests/integration/scene.test.mjs` gerçek Three.js ile sahne kurar: materyaller,
+parça instancing'i, **kit nesneleri** (geometri + materyal grubu + instance sayısı),
+tabelalar ve dispose yolu. Tarayıcı olmadığı için canvas 2D sahtelenir; GPU çizimi
+kapsam dışıdır. `three` çıplak import'u Node'da `tests/support/three-hooks.mjs`
+çözümleme kancasıyla `vendor/three/` altına yönlendirilir (tarayıcıda bu işi
+`index.html` import map'i yapar).
