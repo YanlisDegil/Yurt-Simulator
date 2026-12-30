@@ -3,7 +3,11 @@
  *
  * Plandan çizilir: odalar, koridor, merdiven boşlukları, kapılar ve oyuncu oku.
  * Kat değiştirme düğmeleri (bodrum / zemin / 1 / 2) haritayı yeniden çizer.
+ * Düğme listesi `src/data/floors.js` sözleşmesinden üretilir; böylece beşinci bir
+ * kat etiketi arayüze sızamaz (ALAN 04).
  */
+
+import { floorOptions, isKnownFloor } from '../data/floors.js';
 
 const KIND_COLORS = {
   corridor: '#2b3137',
@@ -146,7 +150,8 @@ export function createMapOverlay({ plan, locator, onFloorChange }) {
   }
 
   function setFloor(nextId) {
-    floorId = nextId;
+    // Bilinmeyen kat kimliği gelirse varsayılana düş; harita çökmez.
+    floorId = isKnownFloor(nextId) ? nextId : plan.floors[1]?.id || plan.floors[0].id;
     if (title) title.textContent = locator.floorById(floorId)?.label || '';
     if (floorList) {
       for (const button of floorList.querySelectorAll('[data-floor]')) {
@@ -180,7 +185,21 @@ export function createMapOverlay({ plan, locator, onFloorChange }) {
     if (open) draw();
   }
 
+  /** Kat düğmelerini sözleşmeden yeniden üretir (statik HTML'e güvenmez). */
+  function renderFloorButtons() {
+    if (!floorList) return;
+    floorList.textContent = '';
+    for (const option of floorOptions()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.floor = option.id;
+      button.textContent = option.label;
+      floorList.append(button);
+    }
+  }
+
   if (floorList) {
+    renderFloorButtons();
     for (const button of floorList.querySelectorAll('[data-floor]')) {
       button.addEventListener('pointerdown', (event) => event.stopPropagation());
       button.addEventListener('click', (event) => {

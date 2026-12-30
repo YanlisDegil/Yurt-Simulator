@@ -132,3 +132,16 @@ veya Blender kurulu makinede yapılır. Tarayıcı kabuğu Blender'a bağımlı 
 - **Yansıma/AO yok:** SSAO veya ekran uzayı efektleri mobil bütçesi nedeniyle
   eklenmedi; derinlik hissi ışık/doku ile veriliyor.
 - **Blender çıktısı** depoda yok (üretmek için Blender gerekir); belge ve betikler var.
+
+## Tur F — dolaşım düzeltmesinin görsel etkisi
+
+`tests/unit/circulation.test.mjs` yazılırken yapısal bir hata bulundu: duvar üretimi
+aynı hücrenin iki yanını da duvar saydığı için **1. ve 2. katta koridor her oda
+bölmesinde boydan boya kapanıyordu**. Düzeltmeden sonra:
+
+- Duvar parçası 64 → 71 (koridoru kesen birleşik koşular iki ayrı oda duvarına bölündü).
+- Koridorda görsel engel kalmadı; süpürgelik 305 parça, z-fighting 0 çift.
+- Işık/gölge ayarları değişmedi; yeni duvar yüzeyleri aynı `wall` materyalini kullanır.
+
+> Görsel doğrulama yine **yapılmadı**: bu ortamda tarayıcı/GPU yok. Ekran görüntüsü
+> listesi `docs/evidence.md` içinde; üretildiğinde oraya eklenecek.

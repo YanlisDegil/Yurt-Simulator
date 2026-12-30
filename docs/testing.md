@@ -131,3 +131,21 @@ Diyalog panelinin daktilosu, seçenek düğmeleri, `1…9`/`Enter`/`Esc` yollar�
 ve HUD saat alanı bu taklit üzerinde test edilir (`tests/unit/dialogue-ui.test.mjs`).
 **Kapsam dışı:** CSS/düzen, gerçek dokunma, sanal klavye, erişilebilirlik ağacı —
 bunlar M-10…M-13 manuel adımlarına bırakılmıştır.
+
+## Dolaşım ve kanıt denetimleri (Tur F / ALAN 01–05)
+
+| Komut | Ne yapar | Test |
+|---|---|---|
+| `npm run plan` | `docs/roadmap.md` 56 alanı, durum kodlarını ve kanıt zorunluluğunu denetler | `tests/unit/product-vision.test.mjs` |
+| `npm run repo` | `main` SHA'sı, `VERSION`/`CACHE_TAG`, `vendor/three` revizyonu, `index.html` import map etiketi | `tests/unit/repo-integrity.test.mjs` |
+| `npm run evidence` | Kanıt sınıfları, 7 zorunlu ekran görüntüsü, sürüm kayıtları; "HTTP 200 ⇒ grafik doğrulandı" kestirmesini reddeder | `tests/unit/evidence.test.mjs` |
+| `npm test` (circulation) | Yürünebilirlik ızgarası: girişten her kata ve her kapıya yol, duvar bandı, oyuncu payı | `tests/unit/circulation.test.mjs` |
+
+`tests/unit/circulation.test.mjs` gerçek bir yapı hatasını yakaladı: duvar üretimi
+"aynı hücrenin iki yanı" durumunu duvar saydığı için koridor her oda bölmesinde
+boydan boya kapanıyordu. Düzeltme `src/world/plan.js` içinde; ayrıntı
+`docs/architecture-assumptions.md` → *Dolaşım omurgası denetimi (ALAN 05)*.
+
+**Kapsam dışı:** Bu testler oyuncunun gerçekten *yürüdüğünü* değil, ızgarada yol
+bulunduğunu kanıtlar; kapsül çarpışması ayrı test edilir (`player` testleri) ve
+cihazda yürüme hissi doğrulanmamıştır.

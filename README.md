@@ -23,7 +23,7 @@ Dört kat (bodrum + zemin + 1. kat + 2. kat), gerçek merdivenler, kapılar ve m
 | Diyalog | Saate duyarlı veri ağacı, Türkçe panel, klavye/dokunmatik seçenekler |
 | Gün programı | Etüt 19:00–20:00, teneffüs 20:00–20:15, ikinci etüt 20:15–21:30 |
 | Görsel kalite | z-fighting yok (ölçülen 0 çakışma), ahşap/rıht/burunlu merdiven, süpürgelik |
-| Testler | 164 Node testi (birim + entegrasyon) + 181 statik kontrol |
+| Testler | 200 Node testi (birim + entegrasyon) + 184+ statik kontrol |
 
 Bu sürümde **tarayıcı içi otomatik test çalıştırılmadı** (geliştirme ortamında tarayıcı yok).
 Tarayıcı davranışı için `docs/testing.md` içindeki manuel kontrol listesi kullanılmalıdır.
@@ -35,7 +35,10 @@ npm run serve      # http://0.0.0.0:4173 (statik sunucu, bağımlılık yok)
 npm test           # birim + entegrasyon testleri
 npm run smoke      # statik sözleşme kontrolleri
 npm run build      # dist/ (yayın derlemesi, CACHE_TAG damgalı)
-npm run verify     # check + build + tekrar kontrol
+npm run verify     # repo + plan + evidence + check + asset doğrulama + build
+npm run plan       # docs/roadmap.md: 56 alanın durumu ve kanıtı
+npm run repo       # depo bütünlüğü: main SHA, sürüm etiketi, three revizyonu
+npm run evidence   # kanıt defteri: sınıf, ekran görüntüsü, sürüm kaydı
 ```
 
 Node 20+ gerekir. Kurulum adımı yoktur: three.js `vendor/three/` altında paketlenmiştir,

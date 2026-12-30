@@ -17,6 +17,7 @@
  */
 
 import { BUILDING } from '../config.js';
+import { FLOOR_CONTRACT, FLOOR_ORDER, floorOptions } from './floors.js';
 
 const HALF_CORRIDOR = BUILDING.corridorWidth / 2; // 1.15
 const X_WEST = -7.4;
@@ -85,9 +86,9 @@ const groundLeft = [
 
 const GROUND = {
   id: 'ground',
-  label: 'Giriş Katı',
-  shortLabel: '0',
-  elevation: 0,
+  label: FLOOR_CONTRACT.ground.label,
+  shortLabel: FLOOR_CONTRACT.ground.shortLabel,
+  elevation: FLOOR_CONTRACT.ground.elevation,
   height: BUILDING.floorHeight,
   description: 'Giriş koridoru, yemekhane, ıslak hacim ve yönetim alanları',
   cells: [
@@ -393,9 +394,9 @@ const LEVEL1_RIGHT = splitRange(Z_HALL_SOUTH, Z_SOUTH, 5);
 
 const LEVEL1 = studentRoomFloor({
   id: 'level-1',
-  label: '1. Kat',
-  shortLabel: '1',
-  elevation: BUILDING.floorHeight,
+  label: FLOOR_CONTRACT['level-1'].label,
+  shortLabel: FLOOR_CONTRACT['level-1'].shortLabel,
+  elevation: FLOOR_CONTRACT['level-1'].elevation,
   description: 'Öğrenci odaları ve kat holü',
   leftBands: LEVEL1_LEFT,
   rightBands: LEVEL1_RIGHT,
@@ -410,9 +411,9 @@ const LEVEL2_RIGHT_ROOMS = [splitRange(Z_HALL_SOUTH, 2.12, 2)[0], splitRange(Z_H
 
 const LEVEL2 = studentRoomFloor({
   id: 'level-2',
-  label: '2. Kat',
-  shortLabel: '2',
-  elevation: BUILDING.floorHeight * 2,
+  label: FLOOR_CONTRACT['level-2'].label,
+  shortLabel: FLOOR_CONTRACT['level-2'].shortLabel,
+  elevation: FLOOR_CONTRACT['level-2'].elevation,
   description: 'Öğrenci odaları, ortak banyo ve etüt salonu',
   leftBands: LEVEL2_LEFT_ROOMS,
   rightBands: LEVEL2_RIGHT_ROOMS,
@@ -465,9 +466,9 @@ const LEVEL2 = studentRoomFloor({
 
 const BASEMENT = {
   id: 'basement',
-  label: 'Bodrum',
-  shortLabel: 'B',
-  elevation: -BUILDING.floorHeight,
+  label: FLOOR_CONTRACT.basement.label,
+  shortLabel: FLOOR_CONTRACT.basement.shortLabel,
+  elevation: FLOOR_CONTRACT.basement.elevation,
   height: BUILDING.floorHeight,
   description: 'Bodrum holü ve işlevi doğrulanmamış geçici alanlar',
   cells: [

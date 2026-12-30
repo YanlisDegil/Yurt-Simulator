@@ -45,3 +45,43 @@ olarak değerlendirilmemelidir. Kodda `provisional: true` veya yorum satırıyla
 3. `npm test` çalıştırılır: `tests/unit/plan.test.mjs` alan/kot/merdiven tutarlılığını,
    `tests/integration/world.test.mjs` mobilya yerleşimini (0 uyarı) doğrular.
 4. `provisional` işaretleri kaldırılır ve bu belgedeki satır "doğrulandı" olarak işaretlenir.
+
+## Karar kaydı — kat sayısı ve "3. Kat" ifadesi (ALAN 04)
+
+- **Karar:** Ana seviye sayısı **dört**tür: `basement`, `ground`, `level-1`, `level-2`
+  (kotlar −3.2 / 0 / 3.2 / 6.4 m). Tek kaynak `src/data/floors.js` (`FLOOR_CONTRACT`).
+- **Belirsizlik:** Kullanıcı bir noktada "3. Kat" ifadesini kullandı. Bu, beşinci bir tam
+  kat olarak yorumlanmadı; 12. sınıf alanı `grade-12-wing` alt bölgesi olarak 2. kata
+  bağlandı. `raisesFloorCount: false`.
+- **Neden:** Beşinci kat eklemek merdiven kuyusu, döşeme deliği, yangın kaçışı ve kot
+  zincirini değiştirir; doğrulanmamış bir sözlü ifade için bu yapısal risk alınmaz.
+- **Doğrulama:** `tests/unit/floor-contract.test.mjs` — dört kat, sözleşme etiketleri,
+  haritada yalnız dört düğme, aynı X/Z'de kat ayrımı, alt bölgenin kat sayısını
+  artırmadığı.
+- **Geri alma:** Kullanıcı "3. Kat" için gerçek plan verirse `floors.js`'e beşinci kayıt
+  eklenir; `validateFloors` ve harita düğmeleri otomatik güncellenir, ancak merdiven ve
+  döşeme deliği ayrıca ölçülmelidir.
+
+## Dolaşım omurgası denetimi (ALAN 05)
+
+**Bulgu (P0, düzeltildi):** `src/world/plan.js` duvarları, hücre sınırı çizgilerini
+tarayarak üretiyordu. Bir çizginin iki yanındaki *doluluk sayısı* 2 ise duvar
+ekleniyordu; ancak bu iki taraf **aynı hücre** olabilir. Koridor tek hücre olduğu için
+her oda bölme çizgisi (z = −1.84 / 2.12 / 6.08 / 10.04) koridorun içinden geçen tam
+genişlikte (14.8 m) bir duvar üretiyordu. Sonuç: 1. ve 2. katta koridor her ~4 metrede
+kapanıyor, güneydeki odalara yürüyerek geçilemiyordu.
+
+**Düzeltme:** duvar yalnızca iki **farklı** hücre arasında üretilir
+(`a.id !== b.id`); aynı hücrenin iki yanı duvar üretmez. Dış duvar kuralı, bir tarafta
+hücre olmaması olarak korunur.
+
+**Etki:**
+- Duvar parçası sayısı 64 → 71 (koridor üstünden geçen birleşik koşular, iki ayrı oda
+  duvarına bölündü; koridorda duvar kalmadı).
+- Süpürgelik 305 parça sabit; z-fighting 0 çift.
+- Dört katta da giriş/merdiven portalından **bütün kapılara** yürüyüş var.
+
+**Kanıt:** `tests/unit/circulation.test.mjs` (9 test) — yürünebilirlik ızgarası
+(`src/world/circulation.js`), 0.2 m hücre, 0.28 m oyuncu payı, duvar kalınlığı bandı,
+kapı açıklıklarında kesme; "hiçbir duvar aynı hücrenin iki yanını kapatmaz" ve
+"girişten her kata ve her kapıya kesintisiz yürüyüş var" testleri.

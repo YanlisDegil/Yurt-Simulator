@@ -1,0 +1,15 @@
+{
+  "description": "Denetlenen ana sürüm. main SHA değişince docs/repo-baseline.json güncellenir ve farklar yeniden incelenir.",
+  "mainCommit": "d5c76abf1fc81da3fa81d52e1cab4d85ce4b96ae",
+  "mainCommitShort": "d5c76ab",
+  "mainDate": "2026-12-30",
+  "version": "2026.12.30-r8",
+  "cacheTag": "yurt-2026-12-30-r8",
+  "packageVersion": "2.0.0",
+  "threeRevision": "188",
+  "allowedBranchPrefix": "arena/",
+  "notes": [
+    "three r188 vendor/three altında; import map sürüm etiketini CACHE_TAG'den alır.",
+    "main'e doğrudan force push yok; her iş paketi kendi dalında ilerler."
+  ]
+}

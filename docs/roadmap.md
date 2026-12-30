@@ -1,0 +1,71 @@
+# Yol haritası — 56 iş alanı (master prompt)
+
+Bu tablo **tek ilerleme kaydıdır**. Her satır ilgili alanın durumunu ve kanıtını taşır.
+Durum kodları:
+
+- **TAMAM** — kod + otomatik test var, kabul kriteri karşılanıyor.
+- **KISMEN** — bir kısmı var; eksik kısım kanıt sütununda yazılı.
+- **AÇIK** — bu sürümde ele alınmadı.
+- **BLOKE** — dış veri/ortam gerekiyor (cihaz, Blender, gerçek ölçü).
+
+`npm run plan` bu tabloyu doğrular ve özet üretir (`scripts/plan-status.mjs`).
+Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunludur.
+
+| # | Alan | Durum | Kanıt / eksik |
+|---|---|---|---|
+| 01 | Ürün vizyonu ve teslim tanımı | KISMEN | product-vision.md + roadmap.md + plan-status.mjs + 5 test; döngü adımları 37/39/41/53 açık |
+| 02 | Kaynak sürümü ve depo bütünlüğü | TAMAM | repo-baseline.json + repo-integrity.mjs + 6 test + audit raporu |
+| 03 | Canlı site ve kanıt standardı | KISMEN | evidence.md + evidence-report.mjs + 8 test; 7 ekran görüntüsü ve cihaz testi yok (ortamda tarayıcı yok) |
+| 04 | Kat sayısı ve kat adlandırma sözleşmesi | TAMAM | src/data/floors.js + 8 test; harita düğmeleri sözleşmeden |
+| 05 | Bina ayak izi ve ana dolaşım omurgası | TAMAM | circulation.js + 9 test; P0 koridor duvarı hatası düzeltildi |
+| 06 | Bodrum kat ve geçici alanlar | KISMEN | bodrum odaları var |
+| 07 | Zemin kat ana koridoru | KISMEN | giriş koridoru var |
+| 08 | Zemin kat yemekhane | KISMEN | yemekhane var (g-dining) |
+| 09 | Zemin kat müdür ve personel odaları | KISMEN | müdür/personel odaları var |
+| 10 | Birinci kat oda planı | KISMEN | 1. kat odaları var |
+| 11 | İkinci kat yeni oda sıralaması | KISMEN | 2. kat odaları var |
+| 12 | 102 numaralı oda - oyuncunun ana odası | KISMEN | oda 201 var; 102 eşlemesi yok |
+| 13 | Tenis odası | AÇIK | — |
+| 14 | Öğretmenin kaldığı oda | AÇIK | — |
+| 15 | Sol kanat etüt salonu | KISMEN | l2-study var |
+| 16 | 12. sınıflar küçük bölümü | AÇIK | — |
+| 17 | Tuvalet, banyo ve ıslak hacimler | KISMEN | ıslak hacimler var |
+| 18 | Kapılar, menteşeler ve duvar açıklıkları | KISMEN | kapı geometrisi + test var |
+| 19 | Pencereler, cephe ve dış mekân | KISMEN | pencere/cephe var |
+| 20 | Mimari veri modeli ve tek doğruluk kaynağı | KISMEN | plan tek kaynak; veri modeli doc var |
+| 21 | Oyuncu fiziği ve kapsül çarpışması | KISMEN | kapsül fizik + test |
+| 22 | Mobilya yerleşimi ve dolaşım kuralları | KISMEN | yerleşim doğrulaması var |
+| 23 | Mevcut nesne kataloğu ve kalite eşiği | KISMEN | 10 kit nesnesi |
+| 24 | Etkileşimli nesne sistemi | AÇIK | — |
+| 25 | GLB varlık hattı ve Quaternius modelleri | KISMEN | kit GLB hattı; Quaternius yüklenmiyor |
+| 26 | Blender kabuk ve varlık üretim hattı | KISMEN | shell JSON + bpy betikleri |
+| 27 | PBR malzemeler ve yüzey kimliği | KISMEN | PBR materyaller var |
+| 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight |
+| 29 | Z-fighting, yüzey ofsetleri ve geometri temizliği | TAMAM | zfight.test.mjs — 0 çakışma |
+| 30 | Instancing, sector culling ve LOD | KISMEN | instancing + sektör; LOD yok |
+| 31 | NPC karakter görsel kimliği | KISMEN | prosedürel NPC görselleri |
+| 32 | NPC rig, animasyon ve yüz ifadeleri | KISMEN | 24 blendshape; rig yok |
+| 33 | NPC rota bulma ve engel kaçınma | KISMEN | koridor rotası; engel kaçınma yok |
+| 34 | Diyalog sistemi ve Türkçe metin standardı | KISMEN | diyalog ağacı + TR metin |
+| 35 | Semih - işlevsel etüt başkanı ve yoklama | AÇIK | yoklama mekaniği yok |
+| 36 | Gün döngüsü ve zaman yöneticisi | TAMAM | clock.js + npc-clock.test.mjs |
+| 37 | Görev yöneticisi ve görev veri modeli | AÇIK | — |
+| 38 | Ana hikâye, bölümler ve ilerleme | AÇIK | — |
+| 39 | Yurt Parası ekonomisi ve denge | AÇIK | — |
+| 40 | Sefa mağazası - tek tüccar kuralı | KISMEN | Sefa satış diyaloğu var, mağaza yok |
+| 41 | Envanter, slotlar ve eşya durumu | AÇIK | — |
+| 42 | Yiyecekler, gofret ve tüketim davranışı | AÇIK | — |
+| 43 | Eşya ödülleri, koleksiyon ve görev objeleri | AÇIK | — |
+| 44 | Kemal ve diğer arkadaş NPC görevleri | AÇIK | — |
+| 45 | Gece modu ve soyut risk göstergesi | AÇIK | — |
+| 46 | Ses sistemi ve ortam akustiği | AÇIK | — |
+| 47 | Görsel efektler, ambiyans ve hava | AÇIK | — |
+| 48 | Quest HUD ve bildirim mimarisi | AÇIK | — |
+| 49 | Harita, kat seçimi ve navigasyon | KISMEN | harita var; navigasyon yok |
+| 50 | Mağaza, envanter ve görev panelleri UX | AÇIK | — |
+| 51 | Mobil yatay kontrol sistemi | KISMEN | joystick/E |
+| 52 | Masaüstü kontroller ve erişilebilirlik | KISMEN | fare+klavye |
+| 53 | Kayıt sistemi ve sürüm migrasyonu | AÇIK | — |
+| 54 | Kalite profilleri ve cihaz uyarlaması | KISMEN | 3 kalite profili + otomatik |
+| 55 | Bellek yönetimi ve kaynak temizliği | KISMEN | dispose yolları var |
+| 56 | CI, E2E, görsel regresyon ve sürüm yayını | KISMEN | CI verify+deploy; E2E yok |
