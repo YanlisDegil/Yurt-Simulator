@@ -14,6 +14,19 @@ import { subtractRects } from '../core/math.js';
 
 const EPS = 1e-6;
 
+/**
+ * YÜZEY AYIRMA (z-fighting) OFSETLERİ.
+ *
+ * Aynı düzlemde üst üste binen iki yatay yüz, GPU derinlik tamponunda aynı değeri
+ * alır ve kamera hareket ettikçe "piksel piksel" parıldar. Bu yüzden her yatay
+ * yüzeyin kotu birbirinden en az `SURFACE_EPS` ayrılır:
+ *   • duvar üstü, üst katın zemin kaplamasının 1 mm altında biter,
+ *   • dış zemin (çim/asfalt) bina zemininin altında kalır,
+ *   • burun profilleri basamak kaplamasının içine gömülür.
+ */
+const SURFACE_EPS = 0.021;
+const TERRAIN_TOP = -0.06;
+
 function box(mat, c, s, options = {}) {
   return {
     kind: 'box',
@@ -113,8 +126,8 @@ function addWindowFrame(parts, colliders, win, wallThickness, elevation) {
   const inward = wallThickness / 2 + 0.075;
   parts.push(
     wallDir === 'x'
-      ? box('sill', [center, elevation + sill - 0.025, line + normal.z * inward], [width + 0.1, 0.05, 0.2])
-      : box('sill', [line + normal.x * inward, elevation + sill - 0.025, center], [0.2, 0.05, width + 0.1])
+      ? box('sill', [center, elevation + sill - 0.02, line + normal.z * inward], [width + 0.1, 0.05, 0.2])
+      : box('sill', [line + normal.x * inward, elevation + sill - 0.02, center], [0.2, 0.05, width + 0.1])
   );
 
   // Cam engeli: oyuncu pencereden geçemez
@@ -170,7 +183,12 @@ function buildWalls(plan) {
 
   plan.walls.forEach((wall, wallIndex) => {
     const y0 = wall.elevation;
-    const y1 = wall.elevation + wall.height;
+    // Üst kat zemin kaplaması `elevation + height - 0.02`de başlar; duvarı 1 mm
+    // altta bitirerek aynı düzlemde iki yüz oluşmasını engelliyoruz.
+    // Köşelerde dik duvarlar hacim olarak kesişir; üst kotlarını 2.5 mm farklı
+    // tutarak kesişen bölgede de çakışan yatay yüz bırakmıyoruz.
+    const topTrim = SURFACE_EPS + (wall.dir === 'z' ? 0.0025 : 0);
+    const y1 = wall.elevation + wall.height - topTrim;
     // İç duvarlarda deterministik renk çeşitliliği: monokrom beyaz kutu hissini kırar.
     const accent = wallIndex % 9 === 4 ? 'wallAccent' : wallIndex % 11 === 7 ? 'wallAccentWarm' : 'wall';
     const mat = wall.exterior ? 'facade' : accent;
@@ -276,6 +294,10 @@ function buildStairs(plan) {
     const lower = stair.lowerElevation;
     const upper = stair.upperElevation;
 
+    const TREAD = 0.045; // ahşap basamak kaplaması
+    const RISER = 0.014; // rıht kaplaması kalınlığı
+    const lastTopByFlight = { east: lower, west: lower + stair.totalRise / 2 };
+
     for (const step of stair.steps) {
       const { rect, topY } = step;
       const width = rect.maxX - rect.minX;
@@ -284,14 +306,49 @@ function buildStairs(plan) {
       const cz = (rect.minZ + rect.maxZ) / 2;
       const height = topY - lower;
       if (height <= EPS) continue;
-      const part = box('stone', [cx, lower + height / 2, cz], [width, height, depth]);
-      parts.push(part);
+      const rise = Math.max(0.06, topY - (lastTopByFlight[step.flight] ?? lower));
+      lastTopByFlight[step.flight] = topY;
 
-      // Kaymaz burun şeridi
+      // Basamağın alçalan tarafı: rıht kaplamasının oturacağı yüz.
       const ascendingTowardNegativeZ = step.flight === 'east';
+      const descendSign = ascendingTowardNegativeZ ? 1 : -1; // alçalan taraf +Z (east) / −Z (west)
+      const faceZ = ascendingTowardNegativeZ ? rect.maxZ : rect.minZ;
+
+      // Taşıyıcı gövde (beton): kaplama kalınlığı kadar alçak biter ve rıht
+      // kaplamasına yer açmak için alçalan yüzden 1.4 cm içeride durur.
+      parts.push(
+        box(
+          'stone',
+          [cx, lower + (height - TREAD) / 2, cz - (descendSign * RISER) / 2],
+          [width, Math.max(0.02, height - TREAD), Math.max(0.02, depth - RISER)]
+        )
+      );
+      // Ahşap basamak kaplaması: 1 cm öne taşan burun payı ile.
+      parts.push(
+        box('stairTread', [cx, topY - TREAD / 2, cz], [width - 0.012, TREAD, depth + 0.01], {
+          shadow: 'receive'
+        })
+      );
+
+      // Rıht yüzü: basamağın alçalan tarafındaki dikey kaplama (gövdenin önünde).
+      const riserZ = faceZ - (descendSign * RISER) / 2;
+      parts.push(
+        box('stairRiser', [cx, topY - TREAD - rise / 2, riserZ], [width - 0.02, rise + 0.004, RISER], {
+          solid: false,
+          shadow: 'both'
+        })
+      );
+
+      // Kaymaz metal burun: kaplamanın **basılan** ön kenarında (alçalan taraf),
+      // 3 mm gömülü, 7 mm dışarıda.
       const noseDepth = 0.05;
-      const noseZ = ascendingTowardNegativeZ ? rect.minZ + noseDepth / 2 : rect.maxZ - noseDepth / 2;
-      parts.push(box('metal', [cx, topY - 0.006, noseZ], [width, 0.012, noseDepth], { shadow: 'receive', solid: false }));
+      const noseZ = faceZ - (descendSign * noseDepth) / 2;
+      parts.push(
+        box('metal', [cx, topY + 0.002, noseZ], [width - 0.01, 0.01, noseDepth], {
+          shadow: 'receive',
+          solid: false
+        })
+      );
 
       walkables.push({ ...rect, y: topY, tag: `stair:${stair.id}:${step.flight}:${step.index}` });
     }
@@ -303,9 +360,12 @@ function buildStairs(plan) {
     const lcx = (landing.rect.minX + landing.rect.maxX) / 2;
     const lcz = (landing.rect.minZ + landing.rect.maxZ) / 2;
     parts.push(
-      box('ceiling', [lcx, landing.topY - 0.19, lcz], [lw, 0.22, ld], { shadow: 'both' })
+      box('ceiling', [lcx, landing.topY - 0.21, lcz], [lw, 0.22, ld], { shadow: 'both' })
     );
-    parts.push(box('stone', [lcx, landing.topY - 0.02, lcz], [lw, 0.04, ld], { shadow: 'receive' }));
+    parts.push(box('stone', [lcx, landing.topY - 0.06, lcz], [lw, 0.08, ld], { shadow: 'receive' }));
+    parts.push(
+      box('stairTread', [lcx, landing.topY - 0.01, lcz], [lw - 0.02, 0.02, ld - 0.02], { shadow: 'receive' })
+    );
     walkables.push({ ...landing.rect, y: landing.topY, tag: `stair:${stair.id}:landing` });
 
     // Orta duvar / parapet
@@ -314,11 +374,16 @@ function buildStairs(plan) {
     const pd = parapet.rect.maxZ - parapet.rect.minZ;
     const pcx = (parapet.rect.minX + parapet.rect.maxX) / 2;
     const pcz = (parapet.rect.minZ + parapet.rect.maxZ) / 2;
-    const parapetHeight = parapet.topY - lower;
+    // Üstü üst kat zemin kaplamasının (elevation − 0.02) 1 mm altında: aynı
+    // düzlemde iki yüz kalmaz. Küpeşte kapağı bu yüksekliğe oturur.
+    const parapetTop = parapet.topY - SURFACE_EPS;
+    const parapetHeight = parapetTop - lower;
     const parapetPart = box('wall', [pcx, lower + parapetHeight / 2, pcz], [pw, parapetHeight, pd]);
     parts.push(parapetPart);
     addCollider(colliders, parapetPart, `stair:${stair.id}:parapet`);
-    parts.push(box('wood', [pcx, parapet.topY + 0.03, pcz], [pw + 0.06, 0.06, pd], { solid: false }));
+    parts.push(
+      box('woodDark', [pcx, parapetTop + 0.03, pcz], [pw + 0.06, 0.06, pd + 0.02], { solid: false })
+    );
 
     // Küpeşteler ve dikmeler (görsel)
     const railHeight = BUILDING.stair.handrailHeight;
@@ -349,6 +414,16 @@ function buildStairs(plan) {
 
     for (const flight of flights) {
       const midZ = (flight.fromZ + flight.toZ) / 2;
+      // Yan kiriş (stringer): basamakların yanındaki ahşap taşıyıcı, merdiveni
+      // "kutu yığını" olmaktan çıkarır. İki yanda ince levha.
+      for (const x of [flight.rect.minX + 0.012, flight.rect.maxX - 0.012]) {
+        parts.push(
+          box('woodDark', [x, (flight.fromY + flight.toY) / 2 + 0.32, midZ], [0.024, 0.34, railLength], {
+            rot: [flight.angle, 0, 0],
+            solid: false
+          })
+        );
+      }
       const midY = (flight.fromY + flight.toY) / 2 + railHeight;
       for (const x of [flight.rect.minX + 0.05, flight.rect.maxX - 0.05]) {
         parts.push(
@@ -379,6 +454,121 @@ function buildStairs(plan) {
   }
 
   return { parts, colliders, walkables, lights };
+}
+
+/**
+ * SÜPÜRGELİK (skirting) — oda kenarlarında 9 cm yüksekliğinde ahşap bordür.
+ *
+ * İç mekânı "kutu" hissinden çıkarır: duvar ile zemin arasındaki keskin birleşimi
+ * kapatır. Kapı ve geçiş açıklıkları duvar açıklık listesinden okunur, bordür
+ * oralarda kesilir. Duvarın iç yüzünden 8 mm dışarıda durur ve zemin kaplamasının
+ * 1 mm üstünde başlar; böylece hiçbir yatay yüz başka bir yüzle aynı düzleme
+ * gelmez (z-fighting yok).
+ */
+function buildSkirting(plan) {
+  const parts = [];
+  const HEIGHT = 0.09;
+  const THICK = 0.018;
+  const GAP = 0.008;
+  const DOOR_MARGIN = 0.08;
+
+  const wallsByLine = new Map();
+  for (const wall of plan.walls) {
+    const key = `${wall.dir}|${wall.line.toFixed(3)}`;
+    if (!wallsByLine.has(key)) wallsByLine.set(key, { thickness: wall.thickness, openings: [] });
+    const entry = wallsByLine.get(key);
+    entry.thickness = Math.max(entry.thickness, wall.thickness);
+    for (const opening of wall.openings) {
+      entry.openings.push([opening.start - DOOR_MARGIN, opening.end + DOOR_MARGIN]);
+    }
+  }
+
+  function segmentsWithoutOpenings(dir, line, from, to) {
+    const entry = wallsByLine.get(`${dir}|${line.toFixed(3)}`);
+    // Kenarı kesen açıklıklar (kapı/geçiş) + kenarı dik kesen duvarlar.
+    const cuts = (entry?.openings || []).slice();
+    const perpDir = dir === 'z' ? 'x' : 'z';
+    for (const wall of wallsByDir.get(perpDir) || []) {
+      const a = Math.min(wall.start, wall.end);
+      const b = Math.max(wall.start, wall.end);
+      // Duvarın boyu kenar çizgisini kapsıyor mu? (dik duvar, kenarı keser)
+      if (line < a - 0.06 || line > b + 0.06) continue;
+      const half = wall.thickness / 2 + 0.004;
+      const center = wall.line;
+      if (center + half <= from || center - half >= to) continue;
+      cuts.push([center - half, center + half]);
+    }
+    let segments = [[from, to]];
+    for (const [start, end] of cuts.slice().sort((a, b) => a[0] - b[0])) {
+      const next = [];
+      for (const [a, b] of segments) {
+        if (end <= a || start >= b) {
+          next.push([a, b]);
+          continue;
+        }
+        if (start > a) next.push([a, start]);
+        if (end < b) next.push([end, b]);
+      }
+      segments = next;
+    }
+    return segments.filter(([a, b]) => b - a > 0.12);
+  }
+
+  const insetFor = (dir, line) => {
+    const entry = wallsByLine.get(`${dir}|${line.toFixed(3)}`);
+    return (entry ? entry.thickness / 2 : 0.06) + GAP + THICK / 2;
+  };
+
+  // Kenarın uçlarındaki dik duvarların yarı kalınlığı kadar kısalt: bordür
+  // köşede komşu duvarın gövdesine girmesin (duvar içinde kaybolan tahta).
+  const wallsByDir = new Map();
+  for (const wall of plan.walls) {
+    if (!wallsByDir.has(wall.dir)) wallsByDir.set(wall.dir, []);
+    wallsByDir.get(wall.dir).push(wall);
+  }
+  const perpendicularHalfThickness = (dir, line, acrossCoord) => {
+    let half = 0;
+    for (const wall of wallsByDir.get(dir) || []) {
+      if (Math.abs(wall.line - line) > 0.05) continue;
+      const a = Math.min(wall.start, wall.end);
+      const b = Math.max(wall.start, wall.end);
+      if (acrossCoord < a - 0.02 || acrossCoord > b + 0.02) continue;
+      half = Math.max(half, wall.thickness / 2);
+    }
+    return half;
+  };
+
+  for (const floor of plan.floors) {
+    const centerY = floor.elevation + 0.001 + HEIGHT / 2;
+    for (const room of floor.rooms) {
+      if (room.kind === 'stair') continue;
+      for (const rect of room.rects || []) {
+        const edges = [
+          { dir: 'z', line: rect.minX, from: rect.minZ, to: rect.maxZ, sign: 1 },
+          { dir: 'z', line: rect.maxX, from: rect.minZ, to: rect.maxZ, sign: -1 },
+          { dir: 'x', line: rect.minZ, from: rect.minX, to: rect.maxX, sign: 1 },
+          { dir: 'x', line: rect.maxZ, from: rect.minX, to: rect.maxX, sign: -1 }
+        ];
+        for (const edge of edges) {
+          const inset = insetFor(edge.dir, edge.line) * edge.sign;
+          const perpDir = edge.dir === 'z' ? 'x' : 'z';
+          const from = edge.from + perpendicularHalfThickness(perpDir, edge.from, edge.line);
+          const to = edge.to - perpendicularHalfThickness(perpDir, edge.to, edge.line);
+          if (to - from <= 0.12) continue;
+          for (const [a, b] of segmentsWithoutOpenings(edge.dir, edge.line, from, to)) {
+            const center = (a + b) / 2;
+            const length = b - a;
+            parts.push(
+              edge.dir === 'z'
+                ? box('trim', [edge.line + inset, centerY, center], [THICK, HEIGHT, length], { shadow: 'both' })
+                : box('trim', [center, centerY, edge.line + inset], [length, HEIGHT, THICK], { shadow: 'both' })
+            );
+          }
+        }
+      }
+    }
+  }
+  return { parts };
 }
 
 function buildGuards(plan) {
@@ -446,8 +636,8 @@ function buildRoof(plan) {
       if (w <= EPS || d <= EPS) continue;
       const cx = (piece.minX + piece.maxX) / 2;
       const cz = (piece.minZ + piece.maxZ) / 2;
-      parts.push(box('ceiling', [cx, roofY - thickness / 2, cz], [w, thickness, d]));
-      parts.push(box('roof', [cx, roofY + 0.008, cz], [w, 0.02, d], { shadow: 'both', solid: false }));
+      parts.push(box('ceiling', [cx, roofY - thickness / 2 - 0.004, cz], [w, thickness - 0.008, d]));
+      parts.push(box('roof', [cx, roofY - 0.003, cz], [w, 0.008, d], { shadow: 'both', solid: false }));
     }
   }
 
@@ -465,7 +655,7 @@ function buildRoof(plan) {
     { dir: 'z', line: northBlock.maxX, a: northBlock.minZ, b: northBlock.maxZ }
   ];
   for (const seg of segments) {
-    const part = wallPiece(seg.dir, seg.line, seg.a, seg.b, roofY, roofY + parapet, t, 'facade', colliders, 'roof:parapet');
+    const part = wallPiece(seg.dir, seg.line, seg.a, seg.b, roofY - 0.02, roofY + parapet, t, 'facade', colliders, 'roof:parapet');
     if (part) parts.push(part);
   }
 
@@ -494,11 +684,14 @@ function buildExterior(plan) {
   const spanZ = 110;
   const cx = (site.xMin + site.xMax) / 2;
   const cz = (site.zMin + site.zMax) / 2;
-  parts.push(box('grass', [cx, -0.6, cz], [spanZ, 1.2, spanX], { shadow: 'receive' }));
+  // Çim üst yüzü bina zemininin 6 cm altında: iç zemin kaplamasıyla aynı düzleme
+  // gelirse (eski durum) tüm zemin kat boyunca z-fighting oluşuyordu.
+  parts.push(box('grass', [cx, TERRAIN_TOP - 0.6, cz], [spanZ, 1.2, spanX], { shadow: 'receive' }));
 
-  // Giriş önü asfalt/toprak yol
-  parts.push(box('asphalt', [0, -0.02, site.zMax + 5.5], [12, 0.06, 11], { shadow: 'receive' }));
-  parts.push(box('asphalt', [0, -0.035, site.zMax + 0.6], [7.2, 0.09, 1.6], { shadow: 'receive' }));
+  // Giriş önü asfalt/toprak yol — iki katman farklı kotlarda (üst üste binse de
+  // aynı düzleme gelmez).
+  parts.push(box('asphalt', [0, -0.075, site.zMax + 5.5], [12, 0.06, 11], { shadow: 'receive' }));
+  parts.push(box('asphalt', [0, -0.07, site.zMax + 0.6], [7.2, 0.09, 1.6], { shadow: 'receive' }));
 
   // Ağaçlar (deterministik, sadece dış görünüm)
   const trees = [
@@ -587,17 +780,35 @@ export function buildArchitecture(plan) {
   const roof = buildRoof(plan);
   const exterior = buildExterior(plan);
   const guards = buildGuards(plan);
+  const skirting = buildSkirting(plan);
   const lighting = buildLighting(plan);
 
   return {
-    parts: [...walls.parts, ...slabs.parts, ...stairs.parts, ...roof.parts, ...exterior.parts, ...guards.parts, ...lighting.parts],
+    parts: [
+      ...walls.parts,
+      ...slabs.parts,
+      ...stairs.parts,
+      ...roof.parts,
+      ...exterior.parts,
+      ...guards.parts,
+      ...skirting.parts,
+      ...lighting.parts
+    ],
     colliders: [...walls.colliders, ...stairs.colliders, ...roof.colliders, ...guards.colliders],
     walkables: [...slabs.walkables, ...stairs.walkables],
     lights: [...lighting.lights, ...stairs.lights],
     signs: walls.signs,
     roof: { y: roof.roofY, skylight: roof.skylight },
     stats: {
-      partCount: walls.parts.length + slabs.parts.length + stairs.parts.length + roof.parts.length + exterior.parts.length + guards.parts.length + lighting.parts.length,
+      partCount:
+        walls.parts.length +
+        slabs.parts.length +
+        stairs.parts.length +
+        roof.parts.length +
+        exterior.parts.length +
+        guards.parts.length +
+        skirting.parts.length +
+        lighting.parts.length,
       colliderCount: walls.colliders.length + stairs.colliders.length + roof.colliders.length + guards.colliders.length,
       walkableCount: slabs.walkables.length + stairs.walkables.length,
       lightCount: lighting.lights.length + stairs.lights.length

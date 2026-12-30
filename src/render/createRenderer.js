@@ -56,7 +56,8 @@ export function createRenderer({ canvas, profile }) {
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: Boolean(profile.antialias) });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  // ACES + hafif pozlama: iç mekân beyazları yanmadan daha dolgun görünür.
+  renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = Boolean(profile.shadows);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Statik güneş + statik mimari: gölge haritası yalnızca istendiğinde çizilir

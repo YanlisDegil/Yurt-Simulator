@@ -18,10 +18,12 @@ Dört kat (bodrum + zemin + 1. kat + 2. kat), gerçek merdivenler, kapılar ve m
 | Mobilya | Deklaratif veri; görsel parçalar ve çarpışma aynı ölçüden |
 | Kapılar | Animasyonlu kanat, açı-kutu senkron çarpışma, aynı anda çok kapı |
 | Kalite | Otomatik + düşük/orta/yüksek profiller (DPR, gölge, ışık, doku) |
+| Blender | Kabuk (duvar/döşeme/merdiven/süpürgelik) `shell-parts.json` + bpy betikleri |
 | NPC | Sefa, Semih, Kemal — program durakları, 24 blendshape kafa, GLB çıktısı |
 | Diyalog | Saate duyarlı veri ağacı, Türkçe panel, klavye/dokunmatik seçenekler |
 | Gün programı | Etüt 19:00–20:00, teneffüs 20:00–20:15, ikinci etüt 20:15–21:30 |
-| Testler | 148 Node testi (birim + entegrasyon) + 167 statik kontrol |
+| Görsel kalite | z-fighting yok (ölçülen 0 çakışma), ahşap/rıht/burunlu merdiven, süpürgelik |
+| Testler | 164 Node testi (birim + entegrasyon) + 181 statik kontrol |
 
 Bu sürümde **tarayıcı içi otomatik test çalıştırılmadı** (geliştirme ortamında tarayıcı yok).
 Tarayıcı davranışı için `docs/testing.md` içindeki manuel kontrol listesi kullanılmalıdır.
@@ -92,6 +94,7 @@ vendor/three/            three.js r188 + GLTFLoader, BufferGeometryUtils, RoomEn
 - [Veri modeli ve ölçüm şeması](docs/data-model.md)
 - [Kontroller](docs/controls.md)
 - [NPC, diyalog ve gün programı](docs/npc-system.md)
+- [Görsel kalite: z-fighting, merdiven, ışık, Blender kabuğu](docs/visual-quality.md)
 - [Testler ve test matrisi](docs/testing.md)
 - [Performans protokolü](docs/performance.md)
 - [Dağıtım](docs/deployment.md)

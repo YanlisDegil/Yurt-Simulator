@@ -130,3 +130,19 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
   itmesi, (b) `docs/testing.md` M-10…M-13'ün gerçek cihazda işaretlenmesi.
 - **Kapatma testi:** (a) `npc-system.test.mjs` "NPC mobilya kutusuna girmez",
   (b) M-13 işaretli ekran görüntüsü.
+
+## TD-11 — Görsel düzeltmeler cihazda gözle doğrulanmadı
+
+- **Etki:** Tüm katlar; `src/world/architecture.js`, `src/render/materials.js`, `src/render/scene.js`
+- **Risk:** Z-fighting sayısal olarak sıfırlandı (`tests/unit/zfight.test.mjs`), ancak
+  GPU'da gerçekten parıldamadığı, gölge akmasının tamamen gittiği ve yeni dokuların
+  mobilde 60 FPS koruduğu **ölçülmedi**. Gölge bias değerleri donanıma göre ince ayar
+  isteyebilir.
+- **Neden şimdi kapatılamıyor:** Geliştirme ortamında tarayıcı/GPU ve cihaz yok;
+  ekran görüntüsü alınamıyor.
+- **Geçici çözüm:** Yatay yüzler en az 1 mm ayrıldı (`SURFACE_EPS`), kamera `near`
+  0.1'e çekildi, gölge kamerası sıkılaştırıldı; malzeme dokuları kalite profiline bağlı.
+- **Gereken veri:** Telefon/masaüstü ekran kaydı + FPS ölçümü.
+- **Sahip / sonraki adım:** `docs/testing.md` M-14/M-15'in işaretlenmesi; gerekirse
+  `sun.shadow.bias` profil başına ayarlanabilir hâle getirilir.
+- **Kapatma testi:** M-14/M-15 kaydı + PERF-003 baseline.

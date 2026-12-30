@@ -11,7 +11,7 @@
 | `npm run build` | `dist/` yayın derlemesi ve damgalama |
 | `npm run verify` | check + build + kontrol |
 
-Son çalıştırma sonuçları (bu sürüm): **148/148 test geçti**, **167/167 statik kontrol geçti**.
+Son çalıştırma sonuçları (bu sürüm): **164/164 test geçti**, **181/181 statik kontrol geçti**.
 Ortam: Node v22.22.3, tarayıcı yok.
 
 ## Otomatik kapsam
@@ -31,6 +31,9 @@ Ortam: Node v22.22.3, tarayıcı yok.
 | `tests/unit/npc-glb.test.mjs` | NPC GLB yazıcı/doğrulayıcı, isim eşliği, determinizm |
 | `tests/unit/npc-dialogue.test.mjs` | Diyalog ağacı kapanması, saate duyarlı metin, tek tüccar |
 | `tests/unit/dialogue-ui.test.mjs` | Diyalog paneli (mini DOM taklidi): daktilo, tuşlar, düğmeler, dispose, HUD saat alanı |
+| `tests/unit/zfight.test.mjs` | Aynı düzlemde örtüşen yatay yüz = 0; dış zemin/duvar kotları; merdiven katmanları |
+| `tests/unit/skirting.test.mjs` | Süpürgelik: kat dağılımı, kapı kesme, zemin boşluğu, duvara gömülmeme |
+| `tests/unit/shell-export.test.mjs` | Blender kabuk belgesi (bayt bayt güncel, plan uyumu, palet, sözleşme) |
 
 ## Test kimliği matrisi
 
@@ -83,6 +86,12 @@ Ortam: Node v22.22.3, tarayıcı yok.
 | NPC-005 | Diyalog ağacı kapanır, metin saate göre değişir | Evet | `npc-dialogue.test.mjs` |
 | NPC-006 | Sadece Sefa satış yapar | Evet | `npc-dialogue.test.mjs` |
 | NPC-007 | Diyalog paneli dokunmatikte çalışır | Hayır (tarayıcı) | Manuel M-10…M-13 |
+| VIS-001 | Zemin parıldamaz (z-fighting yok) | Evet (sayısal) | `zfight.test.mjs` — 0 çakışan yüz |
+| VIS-002 | Dış zemin bina kotunun altında | Evet | `zfight.test.mjs` |
+| VIS-003 | Merdiven basamakları kaplamalı/rıhtlı/burunlu | Evet | `zfight.test.mjs` + `world.test.mjs` malzeme listesi |
+| VIS-004 | Süpürgelik kapıları kesmez | Evet | `skirting.test.mjs` |
+| VIS-005 | Blender kabuk belgesi güncel | Evet | `shell-export.test.mjs` |
+| VIS-006 | Parıldama cihazda gözle doğrulandı | Hayır (cihaz) | Manuel M-14 |
 
 ## Manuel tarayıcı kontrol listesi
 
@@ -101,6 +110,8 @@ Ortam: Node v22.22.3, tarayıcı yok.
 | M-11 | Saati 19:00'a bekle (etüt) | HUD "Birinci etüt" olur, saat vurgusu değişir; Semih etüt salonuna yürür, kapılar açılır |
 | M-12 | Teneffüste (20:00–20:15) Sefa'ya git, satın al | "Simit + çay alındı — 9 ₺" bildirimi çıkar, diyalog kapanır |
 | M-13 | Diyalog açıkken Esc / × ve telefon yönü | Panel kapanır, oyun girdisi geri gelir; daktilo `Enter`/dokunmayla atlanır |
+| M-14 | Giriş koridorunda yürü, zemine bak | Zemin parıldamaz; duvar dibinde titreyen şerit yok (z-fighting kapandı) |
+| M-15 | Merdivene çık | Basamaklarda ahşap kaplama, açık rıht ve metal burun görünür; renkler zeminden ayrışır |
 
 ## Headless sahne testi (Tur C/D)
 

@@ -11,8 +11,8 @@
  * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
  */
 
-export const VERSION = '2026.12.30-r7';
-export const CACHE_TAG = 'yurt-2026-12-30-r7';
+export const VERSION = '2026.12.30-r8';
+export const CACHE_TAG = 'yurt-2026-12-30-r8';
 export const UNIT = 'meter';
 
 export const BUILDING = Object.freeze({
@@ -43,7 +43,7 @@ export const BUILDING = Object.freeze({
 
 export const CAMERA = Object.freeze({
   fov: 72,
-  near: 0.05,
+  near: 0.1, // derinlik hassasiyeti: near/far oranı küçüldükçe z-fighting azalır
   far: 150,
   pitchLimit: 1.45, // ~83°, kamera baş aşağı dönmez
   eyeHeight: 1.62

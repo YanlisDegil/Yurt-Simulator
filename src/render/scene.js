@@ -229,29 +229,40 @@ export function buildScene(world, { materials, quality, scene }) {
   scene.add(signsGroup);
 
   // ---- Işıklar ----
-  const ambient = new THREE.AmbientLight(0xe6edf5, quality.ambient ?? 0.55);
+  // Amaç: pencereden gelen sıcak güneş + soğuk gökyüzü dolgusu. Gölge akması
+  // (shadow acne) zeminde "karıncalanma" gibi göründüğü için bias değerleri
+  // normalBias ile birlikte daraltıldı; gölge kamerası binayı sıkı sarar.
+  const ambient = new THREE.AmbientLight(0xe6edf5, quality.ambient ?? 0.5);
   scene.add(ambient);
-  const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x5a4632, 0.34);
+  const hemi = new THREE.HemisphereLight(0xd5e4ff, 0x6a5340, 0.42);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff2df, 2.6);
-  sun.position.set(18, 26, 14);
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.5);
+  sun.position.set(17, 24, 12);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = quality.shadows;
   if (quality.shadows) {
     sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
     const cam = sun.shadow.camera;
-    cam.left = -26;
-    cam.right = 26;
-    cam.top = 26;
-    cam.bottom = -26;
-    cam.near = 1;
-    cam.far = 80;
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.035;
+    cam.left = -24;
+    cam.right = 24;
+    cam.top = 24;
+    cam.bottom = -24;
+    cam.near = 2;
+    cam.far = 70;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.normalBias = 0.02;
     cam.updateProjectionMatrix();
   }
   scene.add(sun);
   scene.add(sun.target);
+
+  // Gölge düşürmeyen dolgu ışığı: güneşe ters yönden, iç mekânda siyah kalan
+  // yüzeyleri açar (maliyeti yok: ışık başına tek geçiş, gölge yok).
+  const fill = new THREE.DirectionalLight(0xc6dcff, 0.45);
+  fill.position.set(-14, 10, -12);
+  fill.target.position.set(0, 3.2, 4);
+  scene.add(fill);
+  scene.add(fill.target);
 
   // Nokta ışığı havuzu: yalnızca en yakın `count` ışık aktif
   const poolSize = Math.max(0, quality.lightPool || 0);
@@ -312,6 +323,8 @@ export function buildScene(world, { materials, quality, scene }) {
     sun.shadow?.map?.dispose();
     scene.remove(sun);
     scene.remove(sun.target);
+    scene.remove(fill);
+    scene.remove(fill.target);
     for (const light of pool) scene.remove(light);
   }
 
@@ -319,6 +332,7 @@ export function buildScene(world, { materials, quality, scene }) {
     group: geometry,
     signs: signsGroup,
     sun,
+    fill,
     ambient,
     hemi,
     pool,
