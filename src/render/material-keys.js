@@ -39,4 +39,4 @@ export const MATERIAL_KEYS = Object.freeze([
   'woodDark'
 ]);
 
-export const EXTRA_MATERIAL_KEYS = Object.freeze(['wallDark']);
+export const EXTRA_MATERIAL_KEYS = Object.freeze(['wallDark', 'kitSolid', 'kitMetal', 'kitGlass', 'kitEmissive']);

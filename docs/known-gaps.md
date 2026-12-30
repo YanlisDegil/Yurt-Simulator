@@ -37,13 +37,19 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
 - **Sahip / sonraki adım:** Veri gelince `building.js` hücre ölçüleri + `config.js` sabitleri.
 - **Kapatma testi:** `plan.test.mjs` alan/kot testleri güncel değerlerle; `provisional` kaldırılır.
 
-## TD-04 — GLB varlık hattı bağlı değil
+## TD-04 — GLB varlık hattı bağlı değil (Tur C'de KISMEN kapandı)
 
 - **Etki:** Dekor katmanı (P3); `src/render/`, `public/models/`
 - **Risk:** Model çeşitliliği prosedürel mobilyayla sınırlı; dosyalar atıl duruyor (YS-04-07).
-- **Neden şimdi kapatılamıyor:** Yükleme hattı ve ölçek eşlemesi tarayıcıda doğrulanamıyor;
-  test edilmemiş kod yayına alınmıyor.
-- **Geçici çözüm:** Prosedürel mobilya (P1) tam kapsamlı; lisans dosyası korunuyor.
+- **Durum (Tur C):** Kit hattı bağlandı — 10 nesne (`chair`, `desk`, `bunk`, `wardrobe`,
+  `table`, `bookshelf`, `bin`, `plant`, `bench`, `waterDispenser`) artık GLB olarak
+  üretiliyor, doğrulanıyor ve sahnede instancing ile çiziliyor
+  (`docs/asset-pipeline.md`, `tests/unit/kit-glb.test.mjs`). 253 yerleşim kit hattında.
+- **Kalan:** Quaternius CC0 modelleri (`Door_1`, `Window_Large1`, `Bed_Bunk`…) hâlâ
+  yüklenmiyor; kapı/pencere geometrisi primitif. Bu, kit hattına taşınacak (Tur D+).
+- **Neden şimdi kapatılamıyor:** Quaternius modellerinin ölçek eşlemesi tarayıcıda
+  doğrulanamıyor; ölçü tablosu hazır ama görsel doğrulama yok.
+- **Geçici çözüm:** Kit hattı + prosedürel mobilya (P1) tam kapsamlı; lisans korunuyor.
 - **Gereken veri:** Hangi modelin hangi mobilyayı değiştireceği kararı + tarayıcı doğrulaması.
 - **Sahip / sonraki adım:** `src/render/assets.js` (manifest + refcount + lazy load) ve
   ölçek tablosu `docs/asset-licenses.md`.

@@ -11,8 +11,8 @@
  * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
  */
 
-export const VERSION = '2026.12.29-r5';
-export const CACHE_TAG = 'yurt-2026-12-29-r5';
+export const VERSION = '2026.12.30-r6';
+export const CACHE_TAG = 'yurt-2026-12-30-r6';
 export const UNIT = 'meter';
 
 export const BUILDING = Object.freeze({

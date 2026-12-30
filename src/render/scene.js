@@ -12,6 +12,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groupPartsIntoBuckets } from './instancing.js';
 import { tintFor, scaleJitterFor, isDecoratedPart } from './variation.js';
+import { buildKitGeometry } from '../world/kit-geometry.js';
+import { KIT_BUILDERS } from '../world/kit.js';
+import { groupKitPlacements, dimensionKey } from './kit-instancing.js';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 12, 1);
@@ -85,6 +88,77 @@ export function buildScene(world, { materials, quality, scene }) {
   }
 
   scene.add(geometry);
+
+  // ---- Kit nesneleri (Tur C): tür + ölçü başına tek geometri, instancing ----
+  const kitGeometryCache = new Map();
+  const kitGeometries = [];
+  const kitMeshes = [];
+  let kitTriangles = 0;
+
+  function kitGeometryFor(type, variant) {
+    const cacheKey = `${type}|${variant}`;
+    const cached = kitGeometryCache.get(cacheKey);
+    if (cached) return cached;
+    const [w, d, h] = variant.split('x').map(Number);
+    const built = KIT_BUILDERS[type]?.({ type, w, d, h });
+    if (!built) return null;
+    const geometryData = buildKitGeometry(built.parts);
+    const byGroup = new Map();
+    for (const group of geometryData.groups) {
+      const buffer = new THREE.BufferGeometry();
+      buffer.setAttribute('position', new THREE.Float32BufferAttribute(group.positions, 3));
+      buffer.setAttribute('normal', new THREE.Float32BufferAttribute(group.normals, 3));
+      buffer.setAttribute('color', new THREE.Float32BufferAttribute(group.colors, 3));
+      buffer.setIndex(group.indices);
+      buffer.computeBoundingSphere();
+      byGroup.set(group.name, buffer);
+      kitGeometries.push(buffer);
+    }
+    const entry = { byGroup, triCount: geometryData.triCount };
+    kitGeometryCache.set(cacheKey, entry);
+    return entry;
+  }
+
+  const kitGrouped = groupKitPlacements(world.kitPlacements || [], world.plan.floors, {
+    maxBuckets: Math.max(40, Math.round((quality.instancingBudget || 220) * 0.6)),
+    sectorSize: quality.sectorSize || 9.4
+  });
+  const _kitPos = new THREE.Vector3();
+  const _kitQuat = new THREE.Quaternion();
+  const _kitScale = new THREE.Vector3(1, 1, 1);
+  const _kitMatrix = new THREE.Matrix4();
+  for (const bucket of kitGrouped.buckets.values()) {
+    const variant = bucket.variant || dimensionKey(bucket.placements[0]);
+    const entry = kitGeometryFor(bucket.type, variant);
+    if (!entry) continue;
+    for (const [groupName, buffer] of entry.byGroup) {
+      const materialKey = `kit${groupName[0].toUpperCase()}${groupName.slice(1)}`;
+      const material = materials.get(materialKey);
+      const instanced = new THREE.InstancedMesh(buffer, material, bucket.placements.length);
+      instanced.name = `kit:${bucket.type}:${variant}:${groupName}`;
+      instanced.castShadow = quality.shadows && groupName !== 'glass';
+      instanced.receiveShadow = groupName !== 'glass';
+      bucket.placements.forEach((placement, index) => {
+        _kitPos.set(placement.x, placement.elevation + (placement.lift || 0), placement.z);
+        _kitQuat.setFromAxisAngle(Y_AXIS, placement.rotY || 0);
+        _kitMatrix.compose(_kitPos, _kitQuat, _kitScale);
+        instanced.setMatrixAt(index, _kitMatrix);
+        const [r, g, b] = tintFor(
+          { entityType: 'furniture', entityId: placement.id, c: [placement.x, placement.elevation, placement.z] },
+          0
+        );
+        _color.setRGB(r, g, b);
+        instanced.setColorAt(index, _color);
+      });
+      instanced.instanceMatrix.needsUpdate = true;
+      if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
+      instanced.computeBoundingSphere();
+      instanced.frustumCulled = true;
+      geometry.add(instanced);
+      kitMeshes.push(instanced);
+      kitTriangles += entry.triCount * bucket.placements.length;
+    }
+  }
 
   // ---- Oda etiketleri: kat başına tek atlas + tek geometri ----
   const signsGroup = new THREE.Group();
@@ -227,6 +301,8 @@ export function buildScene(world, { materials, quality, scene }) {
       scene.remove(mesh);
       mesh.dispose();
     }
+    for (const mesh of kitMeshes) mesh.dispose();
+    for (const g of kitGeometries) g.dispose();
     for (const g of signGeometries) g.dispose();
     for (const item of signMaterials) item.dispose && item.dispose();
     scene.remove(geometry);
@@ -255,6 +331,13 @@ export function buildScene(world, { materials, quality, scene }) {
       truncated: grouped.truncated,
       tintedInstances
     },
-    instanceCount: world.parts.length
+    instanceCount: world.parts.length,
+    kit: {
+      meshes: kitMeshes.length,
+      placements: (world.kitPlacements || []).length,
+      variants: kitGrouped.variantCount,
+      granularity: kitGrouped.granularity,
+      triangles: kitTriangles
+    }
   };
 }

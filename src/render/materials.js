@@ -155,7 +155,23 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
     lightPanel: new THREE.MeshStandardMaterial({ color: 0xfaf7ef, emissive: 0xfff0d2, emissiveIntensity: 1.6, roughness: 0.4 }),
     roof: toledo(0x6f6b63, 0.9),
     asphalt: toledo(0x4a4b4d, 0.95),
-    grass: toledo(0x7f8f5f, 0.95, { map: grass })
+    grass: toledo(0x7f8f5f, 0.95, { map: grass }),
+
+    // Kit nesneleri (Tur C) tek geometride vertex rengi taşır; bu dört materyal
+    // malzeme grubunu temsil eder. Rengi vertex'ten alır (color = beyaz).
+    kitSolid: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.72, metalness: 0.02 }),
+    kitMetal: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.3, metalness: 0.82 }),
+    kitGlass: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.1,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    }),
+    kitEmissive: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: 0xfff0d2, emissiveIntensity: 1.1, roughness: 0.5 })
   };
 
   const missing = [...MATERIAL_KEYS, ...EXTRA_MATERIAL_KEYS].filter((key) => !materials[key]);
