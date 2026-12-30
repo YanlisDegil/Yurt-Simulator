@@ -1,20 +1,63 @@
 # Performans protokolü
 
-## 1. Sahne bütçesi (bu sürüm, ölçülen)
+## 1. Sahne bütçesi (bu sürüm — kod sayımı, cihazda ölçülmedi)
+
+Bu tablo **koddan sayılan** değerlerdir. Gerçek telefon FPS'i bu depoda henüz
+ölçülmedi (bkz. `docs/known-gaps.md`); cihaz ölçümü yapılmadan "ölçüldü" denmez.
 
 | Öğe | Değer | Not |
 |---|---|---|
-| Görsel parça | 5.259 | 1.413 mimari + 3.846 mobilya |
-| InstancedMesh grubu | 44 | `kind|malzeme|gölge` başına bir çizim çağrısı |
+| Görsel parça | 5.699 | 1.413 mimari + 4.286 mobilya (Tur B döşemesi) |
+| Mobilya öğesi | 558 | 434 → 558 (lamba, poster, raf, terlik, çanta, saat, sebiller, etüt masaları) |
+| InstancedMesh grubu | 49 / 257 / 403 | Düşük / Orta / Yüksek profilde kat+sektör ayrımı |
 | Kapı kanadı | 36 | Ayrı mesh (etkileşimli, birleştirilmez) |
 | Tabela | 66 → 4 birleşik geometri | Kat başına tek atlas dokusu |
-| Çarpışma kutusu | 674 | 325 mimari + 349 mobilya |
+| Çarpışma kutusu | 661 | 327 mimari + 334 mobilya |
 | Yürüme yüzeyi | 94 | Döşeme + basamak + sahanlık |
 | Işık kaynağı | 72 tanım / 2–7 aktif | Havuz: oyuncuya en yakın N |
-| Tahmini çizim çağrısı | ~120 | 44 instanced + 4 tabela + 72 kapı parçası + zemin/gökyüzü |
+| Çizim çağrısı (kare başına, tahmin) | ~85–130 | Yalnız oyuncunun katındaki öbekler + 4 tabela + kapı kanatları + zemin/gökyüzü |
 
 Statik mimari ve mobilya birleştirildiği için parça sayısı çizim çağrısına dönüşmez;
-**çizim çağrısı parça sayısından bağımsızdır**.
+**çizim çağrısı parça sayısından bağımsızdır**. Kat+sektör ayrımı sayesinde kamera bir
+kattayken diğer üç katın instance'ları frustum dışında kalır ve GPU'ya gitmez.
+
+## 1b. Instancing ve culling (Tur B — YS-05-11 / YS-05-12)
+
+`src/render/instancing.js` parçaları `kat|sektör|geometri|malzeme|gölge` anahtarıyla
+öbeklere ayırır. Sektör = z ekseninde `sectorSize` metre genişliğinde dilim.
+
+| Profil | `sectorSize` | Öbek bütçesi | Gerçek öbek | Ayrıştırma |
+|---|---|---|---|---|
+| Düşük | 28 m | 90 | 49 | global (tüm bina tek öbek seti) |
+| Orta | 18 m | 300 | 257 | kat + sektör |
+| Yüksek | 9.4 m | 520 | 403 | kat + sektör (4 dilim) |
+
+Bütçe aşılırsa ayrıştırma sırayla **sektör → kat → global** düşer; mobilde draw-call
+patlaması olmaz. Her öbek `InstancedMesh` + `computeBoundingSphere()` olduğu için
+three.js frustum culling'i gerçekten çalışır.
+
+Ölçülen kat dağılımı (Orta profil, öbek sayısı): bodrum 52 · zemin 70 · 1. kat 68 ·
+2. kat 67.
+
+**Prosedürel örnekleme (tekrar hissi kırma):** `src/render/variation.js` her instance'a
+parçanın varlık kimliğinden türetilen **deterministik** ton verir:
+`setColorAt()` ile taban renk 0.90–1.07 arasında çarpılır, ±0.02 sıcak/soğuk sapma eklenir.
+Küçük dekor parçaları (≤0.8 m) ayrıca 0.975–1.025 arası ölçek sapması alır; büyük
+parçalar nötr kalır ki derzler açılmasın. Mimari (duvar/döşeme/basamak) **tamamen nötr**:
+duvarlarda leke görüntüsü oluşmaz. Rastgelelik yoktur — aynı sahne her açılışta aynı
+görünür, testler tekrarlanabilir (`tests/unit/variation.test.mjs`).
+
+Bu sürümde tonlanan instance sayısı: **4.286** (tüm mobilya parçaları).
+
+**Doku kabartması:** paylaşılan tek `grain` gürültü dokusu `bumpMap` olarak ahşap,
+koyu ahşap, fayans, terrazzo, beton ve sıva yüzeylerine bağlandı (bumpScale 0.006–0.02).
+Ek doku belleği: profil başına bir 128²/256²/512² gri harita.
+
+**Gölge dondurma:** `renderer.shadowMap.autoUpdate = false`; gölge haritası yalnızca
+kapı hareket ettiğinde (`doors.update()` > 0 → `requestShadowUpdate()`), sahne/profil
+yeniden kurulduğunda ve ilk karede çizilir. Statik güneş + statik mimari için kare
+başına gölge geçişi tamamen kalkar (YS-05-12). Dinamik nesne eklendiğinde (NPC) aynı
+`requestShadowUpdate()` çağrılmalıdır.
 
 ## 2. Kalite profilleri
 

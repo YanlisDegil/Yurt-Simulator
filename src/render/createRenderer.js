@@ -59,7 +59,10 @@ export function createRenderer({ canvas, profile }) {
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = Boolean(profile.shadows);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = true;
+  // Statik güneş + statik mimari: gölge haritası yalnızca istendiğinde çizilir
+  // (YS-05-12). Kapı hareketi/profil değişimi/resize bunu tetikler.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   let current = profile;
   let width = 1;
@@ -84,6 +87,11 @@ export function createRenderer({ canvas, profile }) {
     renderer.render(scene, camera);
   }
 
+  /** Gölge haritasını bir sonraki karede yeniden çiz (kapı hareketi, sahne değişimi). */
+  function requestShadowUpdate() {
+    renderer.shadowMap.needsUpdate = true;
+  }
+
   function isContextLost() {
     return typeof context.isContextLost === 'function' ? context.isContextLost() : false;
   }
@@ -104,6 +112,7 @@ export function createRenderer({ canvas, profile }) {
     applyProfile,
     resize,
     render,
+    requestShadowUpdate,
     dispose,
     isContextLost,
     get info() {

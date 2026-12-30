@@ -388,6 +388,121 @@ const BUILDERS = {
     };
   },
 
+
+  /** Masa lambası: taban, gövde, eğik başlık (ışık paneli malzemesi). */
+  deskLamp(item) {
+    const h = item.h || 0.42;
+    return {
+      parts: [
+        cyl('metal', [0, 0.02, 0], 0.09, 0.04),
+        cyl('metal', [0, h * 0.45, 0], 0.018, h * 0.85),
+        b('metal', [0, h * 0.88, 0], [0.03, 0.03, 0.16], { rot: [0.6, 0, 0] }),
+        cyl('lightPanel', [0, h * 0.93, 0.1], 0.085, 0.09, { rot: [0.5, 0, 0] }),
+        cyl('black', [0, h * 0.93, 0.1], 0.088, 0.012, { rot: [0.5, 0, 0] })
+      ]
+    };
+  },
+
+  /** Duvara asılı poster: çerçeve + baskı. */
+  poster(item) {
+    const { w, h } = item;
+    return {
+      parts: [
+        b('woodDark', [0, (h || 0.9) / 2, 0], [w || 0.7, h || 0.9, 0.03]),
+        b('accent', [0, (h || 0.9) / 2, 0.018], [(w || 0.7) - 0.06, (h || 0.9) - 0.06, 0.006]),
+        b('paper', [0, (h || 0.9) * 0.72, 0.022], [(w || 0.7) * 0.62, 0.06, 0.004])
+      ]
+    };
+  },
+
+  /** Küçük duvar rafı: konsollar, tahta ve iki kitap. */
+  wallShelf(item) {
+    const { w, d } = item;
+    const shelfW = w || 0.8;
+    const shelfD = d || 0.22;
+    return {
+      parts: [
+        b('woodDark', [0, 0, 0], [shelfW, 0.04, shelfD]),
+        b('metal', [-shelfW / 2 + 0.06, -0.08, -shelfD / 2 + 0.03], [0.03, 0.16, 0.03]),
+        b('metal', [shelfW / 2 - 0.06, -0.08, -shelfD / 2 + 0.03], [0.03, 0.16, 0.03]),
+        b('paper', [-shelfW * 0.2, 0.08, 0], [0.05, 0.12, 0.16]),
+        b('accent', [-shelfW * 0.1, 0.06, 0], [0.04, 0.09, 0.15], { rot: [0, 0.12, 0] }),
+        cyl('ceramic', [shelfW * 0.25, 0.09, 0], 0.04, 0.1)
+      ]
+    };
+  },
+
+  /** Terlik çifti. */
+  slippers(item) {
+    return {
+      parts: [
+        b('fabricBlue', [-0.08, 0.025, 0], [0.1, 0.05, 0.24]),
+        b('fabricBlue', [0.08, 0.025, 0], [0.1, 0.05, 0.24]),
+        b('paper', [-0.08, 0.056, -0.04], [0.09, 0.012, 0.1]),
+        b('paper', [0.08, 0.056, -0.04], [0.09, 0.012, 0.1])
+      ]
+    };
+  },
+
+  /** Sırt çantası. */
+  backpack(item) {
+    const h = item.h || 0.45;
+    return {
+      parts: [
+        b('fabricBlue', [0, h * 0.5, 0], [0.32, h, 0.18]),
+        b('black', [0, h * 0.82, -0.1], [0.06, 0.16, 0.03]),
+        b('black', [0, h * 0.5, 0.1], [0.24, 0.05, 0.02]),
+        b('accent', [0, h * 0.38, 0.095], [0.18, 0.12, 0.02])
+      ]
+    };
+  },
+
+  /** Duvar saati: çerçeve, kadran, akrep/yelkovan. */
+  wallClock(item) {
+    const r = (item.w || 0.32) / 2;
+    return {
+      parts: [
+        cyl('black', [0, 0, 0], r, 0.05),
+        cyl('paper', [0, 0, 0.03], r * 0.86, 0.012),
+        b('black', [0, r * 0.3, 0.04], [0.014, r * 0.62, 0.006]),
+        b('black', [r * 0.22, 0, 0.042], [r * 0.44, 0.012, 0.006], { rot: [0, 0, 0.4] })
+      ]
+    };
+  },
+
+  /** Su sebili: gövde, damacana, iki musluk. */
+  waterDispenser(item) {
+    const h = item.h || 1.05;
+    return {
+      parts: [
+        b('paper', [0, h * 0.42, 0], [0.34, h * 0.84, 0.34]),
+        b('black', [0, h * 0.84, 0], [0.36, 0.04, 0.36]),
+        cyl('glass', [0, h * 0.98, 0], 0.14, 0.3),
+        b('metal', [-0.07, h * 0.55, 0.18], [0.05, 0.05, 0.06]),
+        b('accent', [0.07, h * 0.55, 0.18], [0.05, 0.05, 0.06])
+      ]
+    };
+  },
+
+  /** Etüt masası: uzun tabla + iki lamba + kablo kanalı. */
+  studyTable(item) {
+    const { w, d } = item;
+    const parts = [
+      b('wood', [0, 0.74, 0], [w, 0.05, d]),
+      b('woodDark', [0, 0.7, 0], [w - 0.1, 0.06, d - 0.1]),
+      b('metal', [0, 0.15, 0], [w - 0.4, 0.03, 0.04])
+    ];
+    for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) {
+      parts.push(b('metal', [x, 0.37, 0], [0.06, 0.7, d - 0.12]));
+    }
+    for (const x of [-w * 0.28, w * 0.28]) {
+      parts.push(cyl('metal', [x, 0.79, -d * 0.28], 0.05, 0.03));
+      parts.push(cyl('metal', [x, 0.87, -d * 0.28], 0.012, 0.16));
+      parts.push(cyl('lightPanel', [x, 0.95, -d * 0.22], 0.07, 0.06));
+    }
+    return { parts };
+  },
+
   bin(item) {
     return {
       parts: [cyl('metal', [0, 0.3, 0], 0.16, 0.6), cyl('black', [0, 0.61, 0], 0.17, 0.03)]
@@ -470,6 +585,29 @@ const BUILDERS = {
     };
   }
 };
+
+/**
+ * DUVARA ASILAN EŞYALARIN YÜKSEKLİĞİ (metre, zemin kotundan itibaren).
+ * Önceden tüm `mount: true` eşyalar zemine oturuyordu: panolar, saatler ve
+ * aynalar yerde duruyordu. Montaj yüksekliği artık tür başına tanımlı.
+ */
+export const MOUNT_LIFT = Object.freeze({
+  noticeboard: 1.35,
+  whiteboard: 1.05,
+  painting: 1.42,
+  poster: 1.5,
+  mirror: 1.05,
+  wallClock: 2.05,
+  wallShelf: 1.45,
+  curtain: 0.55,
+  extinguisher: 0.95,
+  paperTowel: 1.1,
+  sign: 1.6
+});
+
+export function mountLiftFor(type) {
+  return MOUNT_LIFT[type] ?? 1.2;
+}
 
 export function buildFurnitureItem(item) {
   const builder = BUILDERS[item.type];

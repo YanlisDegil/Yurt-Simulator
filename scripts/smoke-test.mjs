@@ -62,6 +62,8 @@ const REQUIRED = [
   'src/render/createRenderer.js',
   'src/render/materials.js',
   'src/render/scene.js',
+  'src/render/instancing.js',
+  'src/render/variation.js',
   'src/render/lifecycle.js',
   'src/game/quality-controller.js',
   'src/game/settings.js',
@@ -98,6 +100,12 @@ check('yükleme katmanı var', /id="loading"/.test(html));
 check('yön kapısı var (kart 209/219)', /id="rotate-gate"/.test(html) && /id="rotate-button"/.test(html));
 check('hatada yeniden dene düğmeleri var', /id="retry-button"/.test(html) && /id="safe-button"/.test(html));
 check('ayarlar paneli var (hassasiyet/FOV/invert)', /id="set-mouse"/.test(html) && /id="set-touch"/.test(html) && /id="set-fov"/.test(html) && /id="set-invert"/.test(html));
+check('instancing kat+sektör anahtarı kullanıyor (YS-05-11)', /groupPartsIntoBuckets/.test(read('src/render/scene.js')) && /sectorForZ/.test(read('src/render/instancing.js')));
+check('gölge haritası dondurulmuş (YS-05-12)', /shadowMap\.autoUpdate\s*=\s*false/.test(read('src/render/createRenderer.js')) && /requestShadowUpdate/.test(read('src/render/createRenderer.js')));
+check('kalite profillerinde instancing bütçesi var', ['low', 'medium', 'high'].every((id) => new RegExp(`id: '${id}'`).test(read('src/config.js'))) && (read('src/config.js').match(/instancingBudget:/g) || []).length >= 3);
+check('prosedürel örnekleme bağlı (renk/ölçek sapması)', /setColorAt/.test(read('src/render/scene.js')) && /tintFor/.test(read('src/render/scene.js')) && /hash01/.test(read('src/render/variation.js')));
+check('duvar eşyaları montaj yüksekliğiyle asılıyor', /MOUNT_LIFT/.test(read('src/world/furniture.js')) && /mountLiftFor/.test(read('src/world/assemble.js')));
+check('Tur B mobilyaları yerleşimde kullanılıyor', ['deskLamp', 'poster', 'wallShelf', 'slippers', 'backpack', 'wallClock', 'waterDispenser', 'studyTable'].every((t) => read('src/world/furniture-layout.js').includes(`'${t}'`)));
 check('yemekhane ev tipi masa üretiyor', /fabric/.test(read('src/world/furniture.js')) && /örtü|tablecloth|masa örtüsü/i.test(read('src/world/furniture.js')));
 check('duvar aksan renkleri kayıtlı', /wallAccent/.test(read('src/render/material-keys.js')) && /wallAccent/.test(read('src/render/materials.js')));
 check('manifest bağlı ve yatay yönlü', /rel="manifest"/.test(html) && /"orientation"\s*:\s*"landscape"/.test(read('public/manifest.webmanifest')));
