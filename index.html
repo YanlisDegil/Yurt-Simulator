@@ -12,7 +12,7 @@
     <link rel="manifest" href="./public/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="stylesheet" href="./styles.css?v=yurt-2026-12-29-r3" />
+    <link rel="stylesheet" href="./styles.css?v=yurt-2026-12-29-r4" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23141a1f'/%3E%3Cpath d='M16 46V22l16-8 16 8v24H16z' fill='none' stroke='%237fd7a6' stroke-width='4'/%3E%3Crect x='28' y='32' width='8' height='14' fill='%237fd7a6'/%3E%3C/svg%3E"
@@ -20,7 +20,7 @@
     <script type="importmap">
       {
         "imports": {
-          "three": "./vendor/three/three.module.js?v=yurt-2026-12-29-r3",
+          "three": "./vendor/three/three.module.js?v=yurt-2026-12-29-r4",
           "three/addons/": "./vendor/three/addons/"
         }
       }
@@ -108,6 +108,31 @@
               </ul>
             </div>
           </div>
+          <details class="settings-panel" id="settings-panel">
+            <summary>Ayarlar</summary>
+            <div class="settings-grid">
+              <label class="setting-row" for="set-mouse">
+                <span>Fare hassasiyeti</span>
+                <input type="range" id="set-mouse" min="0.4" max="2.2" step="0.05" value="1" data-ui />
+                <output id="out-mouse" for="set-mouse">1.00×</output>
+              </label>
+              <label class="setting-row" for="set-touch">
+                <span>Dokunmatik hassasiyet</span>
+                <input type="range" id="set-touch" min="0.5" max="2" step="0.05" value="1" data-ui />
+                <output id="out-touch" for="set-touch">1.00×</output>
+              </label>
+              <label class="setting-row" for="set-fov">
+                <span>Görüş açısı</span>
+                <input type="range" id="set-fov" min="65" max="85" step="1" value="72" data-ui />
+                <output id="out-fov" for="set-fov">72°</output>
+              </label>
+              <label class="setting-row setting-row--check" for="set-invert">
+                <span>Y eksenini ters çevir</span>
+                <input type="checkbox" id="set-invert" data-ui />
+              </label>
+            </div>
+          </details>
+
           <div class="menu-footer">
             <label class="quality-field" for="quality-select">
               Kalite
@@ -150,6 +175,6 @@
       <div id="toast" role="status" aria-live="polite"></div>
     </div>
 
-    <script type="module" src="./src/app/main.js?v=yurt-2026-12-29-r3"></script>
+    <script type="module" src="./src/app/main.js?v=yurt-2026-12-29-r4"></script>
   </body>
 </html>

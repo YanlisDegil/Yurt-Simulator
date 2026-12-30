@@ -56,7 +56,7 @@ export function createRenderer({ canvas, profile }) {
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: Boolean(profile.antialias) });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = Boolean(profile.shadows);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = true;

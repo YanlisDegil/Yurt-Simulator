@@ -18,7 +18,7 @@ Dört kat (bodrum + zemin + 1. kat + 2. kat), gerçek merdivenler, kapılar ve m
 | Mobilya | Deklaratif veri; görsel parçalar ve çarpışma aynı ölçüden |
 | Kapılar | Animasyonlu kanat, açı-kutu senkron çarpışma, aynı anda çok kapı |
 | Kalite | Otomatik + düşük/orta/yüksek profiller (DPR, gölge, ışık, doku) |
-| Testler | 63 Node testi (birim + entegrasyon) + 93 statik kontrol |
+| Testler | 71 Node testi (birim + entegrasyon) + 99 statik kontrol |
 
 Bu sürümde **tarayıcı içi otomatik test çalıştırılmadı** (geliştirme ortamında tarayıcı yok).
 Tarayıcı davranışı için `docs/testing.md` içindeki manuel kontrol listesi kullanılmalıdır.

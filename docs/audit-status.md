@@ -40,8 +40,8 @@ otomatik test ile kapatılanlar; cihaz testi gerektirenler ayrıca işaretlendi.
 | YS-05-05 | P1 | PMREM render target referansı kayboluyor | **KAPANDI** | `createEnvironment()` `{texture, target}` döndürür, `disposeEnvironment()` target'ı bırakır |
 | YS-05-06 | P1 | Remount eski çalışan sahneyi önce yok ediyor | **KAPANDI** | `applyVisualProfile()`: önce kur, başarılıysa bırak; hata → mevcut sahne korunur |
 | YS-05-07 | P1 | `applyProfile` kullanılmıyor, strateji çelişkili | **KAPANDI** | Tek strateji: renderer sabit, `applyProfile` runtime ayarları uygular; antialias değişmez olarak belgelendi (`docs/render-lifecycle.md`) |
-| YS-05-08 | P1 | Kapı kapanırken oyuncu kontrolü | **AÇIK** | Tur 2 (kapı fiziği) |
-| YS-05-09 | P1 | Kapı nişi/mobilya süpürme | **AÇIK** | Tur 2 |
+| YS-05-08 | P1 | Kapı kapanırken oyuncu kontrolü | **KAPANDI (kod)** | `doors.update()` her iki yönde `leafHitsCircle` ile test eder; engelde durur, 0.35 s sonra tersine döner (`resolveBlockedSwing`); `tests/unit/door-geometry.test.mjs` |
+| YS-05-09 | P1 | Kapı nişi/mobilya süpürme | **AÇIK** | Mobilya yay bölgesi temizliği var (`doorClearZones`), gerçek OBB süpürme Tur B |
 | YS-05-10 | P2 | Kapı seçimi görüş hattı | **AÇIK** | Tur 2 |
 | YS-05-11 | P1 | Kat/sektör culling yok | **AÇIK** | Tur 3 |
 | YS-05-12 | P1 | Gölge her karede güncelleniyor | **AÇIK** | Tur 3 |

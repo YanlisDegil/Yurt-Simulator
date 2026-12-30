@@ -95,3 +95,17 @@ export function insideSwingZone(center, normal, width, player) {
   const forward = dx * normal.x + dz * normal.z;
   return forward > -0.25 && distance < width + 0.45;
 }
+
+/**
+ * Kanat yolu engellendiğinde hedef durumu belirler (YS-05-08 davranışı).
+ * Kapı oyuncuya çarpmak üzereyse: eşik süresine kadar beklenir, sonra kanat
+ * geldiği yöne geri döner. Böylece ne oyuncunun içinden geçer ne de sonsuza
+ * kadar kilitli kalır.
+ *
+ * @returns {{target:number, reversed:boolean}}
+ */
+export function resolveBlockedSwing(open, target, blockedSeconds, threshold = 0.35) {
+  if (blockedSeconds < threshold) return { target, reversed: false };
+  const reversedTarget = open < target ? 0 : 1;
+  return { target: reversedTarget, reversed: true };
+}

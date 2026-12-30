@@ -10,7 +10,8 @@ import {
   leafHitsCircle,
   insideSwingZone,
   swingSign,
-  rotateDir
+  rotateDir,
+  resolveBlockedSwing
 } from '../../src/interaction/door-geometry.js';
 
 const hinge = { x: 0, z: 0 };
@@ -104,4 +105,38 @@ test('kanat, normalin gösterdiği tarafa açılır (dört yön)', () => {
     const dot = opened.x * normal.x + opened.z * normal.z;
     assert.ok(dot > 0.9, `dir(${d.x},${d.z}) normal(${normal.x},${normal.z}) dot=${dot}`);
   }
+});
+
+// --- Kapı açılmama hatası (Tur A) ---
+test('kapının 1.2 m önünde duran oyuncu kanat yolunda DEĞİLDİR (eski hata)', () => {
+  // Eski kod insideSwingZone ile 1.35 m yarıçapı yasak sayıyordu; oyuncu
+  // etkileşim mesafesinde olduğu için hiçbir kapı açılmıyordu.
+  const hinge = { x: 0, z: 0 };
+  const dir = { x: 1, z: 0 };
+  for (const distance of [0.9, 1.2, 1.6, 2.2]) {
+    const player = { x: 0.45, z: distance };
+    const hits = leafHitsCircle(hinge, dir, 0.9, 0, player, 0.34);
+    assert.equal(hits, false, `${distance} m önde kanat oyuncuya değmemeli`);
+  }
+});
+
+test('kanat oyuncunun üstünden geçecekse çarpışma bildirilir', () => {
+  const hinge = { x: 0, z: 0 };
+  const dir = { x: 0, z: 1 }; // kanat +Z yönünde kapalı
+  const player = { x: 0, z: 0.55 }; // kanadın hemen önünde
+  assert.equal(leafHitsCircle(hinge, dir, 0.9, 0, player, 0.34), true);
+  // Kanat 60° açıldığında oyuncudan uzaklaşır
+  assert.equal(leafHitsCircle(hinge, dir, 0.9, (60 * Math.PI) / 180, { x: 0, z: 0.55 }, 0.34), false);
+});
+
+test('engellenen kanat eşik sonrası geri döner, öncesinde bekler', () => {
+  const waiting = resolveBlockedSwing(0.3, 1, 0.2);
+  assert.equal(waiting.reversed, false);
+  assert.equal(waiting.target, 1);
+  const reversed = resolveBlockedSwing(0.3, 1, 0.4);
+  assert.equal(reversed.reversed, true);
+  assert.equal(reversed.target, 0, 'açılırken engellenen kapı kapanmaya döner');
+  const closing = resolveBlockedSwing(0.7, 0, 0.4);
+  assert.equal(closing.reversed, true);
+  assert.equal(closing.target, 1, 'kapanırken engellenen kapı yeniden açılır');
 });

@@ -100,20 +100,22 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
     new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
   const materials = {
-    wall: toledo(0xffffff, 0.92, { map: plaster }),
-    wallDark: toledo(0xa89f8e, 0.9),
-    facade: toledo(0xb9b1a0, 0.86),
-    trim: toledo(0x8d8679, 0.7),
-    sill: toledo(0xb5aea0, 0.6),
-    ceiling: toledo(0xf2efe8, 0.95),
+    wall: toledo(0xe9e2d4, 0.92, { map: plaster }),
+    wallDark: toledo(0x8f8272, 0.9),
+    wallAccent: toledo(0xa8bcb0, 0.9, { map: plaster }),
+    wallAccentWarm: toledo(0xc9a880, 0.9, { map: plaster }),
+    facade: toledo(0xc7bda6, 0.86),
+    trim: toledo(0x6e5a48, 0.7),
+    sill: toledo(0xcfc6b6, 0.6),
+    ceiling: toledo(0xf7f4ec, 0.95),
     concrete: toledo(0x9a978d, 0.88),
     stone: toledo(0xa7a297, 0.78),
-    terrazzo: toledo(0xffffff, 0.55, { map: tile }),
-    tile: toledo(0xffffff, 0.35, { map: tile }),
-    vinyl: toledo(0x9aa39a, 0.5),
-    wood: toledo(0xffffff, 0.55, { map: wood }),
+    terrazzo: toledo(0xd8cdbb, 0.55, { map: tile }),
+    tile: toledo(0xe2e8e4, 0.35, { map: tile }),
+    vinyl: toledo(0x7f8f86, 0.5),
+    wood: toledo(0x9a6b43, 0.55, { map: wood }),
     woodDark: toledo(0x5a4030, 0.6),
-    cork: toledo(0xb59a71, 0.8),
+    cork: toledo(0xb08a5a, 0.8),
     metal: new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: 0.75, roughness: 0.32 }),
     black: toledo(0x22262a, 0.45),
     ceramic: new THREE.MeshPhysicalMaterial({ color: 0xf3f1ea, roughness: 0.18, clearcoat: 0.5, clearcoatRoughness: 0.15 }),
@@ -130,9 +132,9 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
       depthWrite: false,
       side: THREE.DoubleSide
     }),
-    fabric: toledo(0xffffff, 0.96, { map: fabric }),
+    fabric: toledo(0xdcd6c6, 0.96, { map: fabric }),
     fabricBlue: toledo(0x5b7285, 0.96, { map: fabric }),
-    rug: toledo(0x7a5c4b, 0.95),
+    rug: toledo(0x8a5a42, 0.95),
     rugAccent: toledo(0x9c8064, 0.95),
     paper: toledo(0xf5f3ea, 0.85),
     accent: toledo(0xc1663f, 0.6),
@@ -141,7 +143,7 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
     lightPanel: new THREE.MeshStandardMaterial({ color: 0xfaf7ef, emissive: 0xfff0d2, emissiveIntensity: 1.6, roughness: 0.4 }),
     roof: toledo(0x6f6b63, 0.9),
     asphalt: toledo(0x4a4b4d, 0.95),
-    grass: toledo(0xffffff, 0.95, { map: grass })
+    grass: toledo(0x7f8f5f, 0.95, { map: grass })
   };
 
   const missing = [...MATERIAL_KEYS, ...EXTRA_MATERIAL_KEYS].filter((key) => !materials[key]);

@@ -36,6 +36,7 @@ import { buildScene } from '../render/scene.js';
 import { createRenderer, createEnvironment, disposeEnvironment } from '../render/createRenderer.js';
 import { createLifecycle, LIFECYCLE_STATES } from '../render/lifecycle.js';
 import { createQualityController } from '../game/quality-controller.js';
+import { normalizeSettings } from '../game/settings.js';
 import { createOrientationGate, ORIENTATION_STATES } from '../platform/orientation.js';
 import { createDoors } from '../interaction/doors.js';
 import { createPlayer } from '../game/player.js';
@@ -55,12 +56,19 @@ const qualitySelect = document.getElementById('quality-select');
 const versionEl = document.getElementById('build-version');
 const rotateGate = document.getElementById('rotate-gate');
 const rotateButton = document.getElementById('rotate-button');
+const mouseRange = document.getElementById('set-mouse');
+const touchRange = document.getElementById('set-touch');
+const fovRange = document.getElementById('set-fov');
+const invertToggle = document.getElementById('set-invert');
+const mouseOut = document.getElementById('out-mouse');
+const touchOut = document.getElementById('out-touch');
+const fovOut = document.getElementById('out-fov');
 
 const hud = createHud();
 const lifecycle = createLifecycle();
 
-const settings = loadSettings();
-let qualityMode = settings.quality || 'auto';
+const userSettings = normalizeSettings(loadSettings());
+let qualityMode = userSettings.quality;
 let qualityBusy = false;
 
 const quality = createQualityController({ start: resolveStartProfileId() });
@@ -114,10 +122,44 @@ function loadSettings() {
 
 function saveSettings() {
   try {
-    localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify({ quality: qualityMode }));
+    localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify({ ...userSettings, quality: qualityMode }));
   } catch {
     /* özel mod / kota — sessizce yoksay */
   }
+}
+
+/** Ayarları giriş katmanına ve kameraya uygular (değerler anında etkili). */
+function applyUserSettings() {
+  input?.setSensitivity?.(0.0022 * userSettings.mouseSensitivity, userSettings.touchSensitivity);
+  input?.setInvertY?.(userSettings.invertY);
+  if (camera) {
+    camera.fov = userSettings.fov;
+    camera.updateProjectionMatrix();
+  }
+  syncSettingsUi();
+}
+
+function syncSettingsUi() {
+  if (mouseRange) {
+    mouseRange.value = String(userSettings.mouseSensitivity);
+    if (mouseOut) mouseOut.textContent = `${userSettings.mouseSensitivity.toFixed(2)}×`;
+  }
+  if (touchRange) {
+    touchRange.value = String(userSettings.touchSensitivity);
+    if (touchOut) touchOut.textContent = `${userSettings.touchSensitivity.toFixed(2)}×`;
+  }
+  if (fovRange) {
+    fovRange.value = String(userSettings.fov);
+    if (fovOut) fovOut.textContent = `${userSettings.fov}°`;
+  }
+  if (invertToggle) invertToggle.checked = userSettings.invertY;
+}
+
+function updateUserSetting(patch) {
+  Object.assign(userSettings, normalizeSettings({ ...userSettings, ...patch }));
+  applyUserSettings();
+  saveSettings();
+  needsRender = true;
 }
 
 function resolveStartProfileId() {
@@ -132,7 +174,7 @@ function describeProfile(profile) {
     ...profile,
     shadowSize: profile.shadowMapSize,
     lightPool: profile.pointLights,
-    ambient: profile.id === 'low' ? 1.35 : 1.15,
+    ambient: profile.id === 'low' ? 0.8 : 0.55,
     lightScale: profile.id === 'low' ? 1.2 : 1,
     textureSize: profile.id === 'low' ? 128 : profile.id === 'medium' ? 256 : 512,
     headBob: profile.id !== 'low'
@@ -177,7 +219,7 @@ async function boot() {
     attachContextEvents();
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xcfd8e3);
+    scene.background = new THREE.Color(0xb9c7d4);
 
     setLoading('Plan derleniyor…');
     plan = buildPlan();
@@ -188,7 +230,7 @@ async function boot() {
 
     setLoading('Fizik hazırlanıyor…');
     physics = createPhysicsWorld({ colliders: world.colliders, walkables: world.walkables });
-    camera = new THREE.PerspectiveCamera(CAMERA.fov, window.innerWidth / window.innerHeight, CAMERA.near, CAMERA.far);
+    camera = new THREE.PerspectiveCamera(userSettings.fov || CAMERA.fov, window.innerWidth / window.innerHeight, CAMERA.near, CAMERA.far);
     player = createPlayer({
       physics,
       config: { PLAYER, SPAWN, quality: { headBob: profileOf(quality.profileId).headBob } },
@@ -209,6 +251,7 @@ async function boot() {
 
     if (versionEl) versionEl.textContent = `${VERSION} · ${CACHE_TAG}`;
     if (qualitySelect) qualitySelect.value = qualityMode;
+    syncSettingsUi();
 
     lifecycle.to(LIFECYCLE_STATES.READY);
     modelReady = true;
@@ -413,7 +456,14 @@ async function retryBoot({ safe = false } = {}) {
 
 function ensureInput() {
   if (input || !modelReady) return;
-  input = createInput({ dom: canvas, options: { sensitivity: 0.0022, touchSensitivity: 1.25 } });
+  input = createInput({
+    dom: canvas,
+    options: {
+      sensitivity: 0.0022 * userSettings.mouseSensitivity,
+      touchSensitivity: 1.25 * userSettings.touchSensitivity,
+      invertY: userSettings.invertY
+    }
+  });
   input.on('interact', () => interact());
   input.on('map', () => toggleMap());
   input.on('debug', () => {
@@ -437,6 +487,7 @@ function ensureInput() {
     if (!locked && running && !map?.isOpen) pause('Fare kilidi kapandı');
   });
   input.on('lockrefused', (message) => hud.toast(message, 4));
+  applyUserSettings();
 }
 
 function interact() {
@@ -481,6 +532,7 @@ function cycleQuality() {
 
 async function applyQualitySelection(mode) {
   qualityMode = mode;
+  userSettings.quality = mode;
   saveSettings();
   if (qualitySelect) qualitySelect.value = mode;
   const targetId = mode === 'auto' ? resolveStartProfileId() : mode;
@@ -645,6 +697,19 @@ rotateButton?.addEventListener('click', () => {
 qualitySelect?.addEventListener('change', () => {
   void applyQualitySelection(qualitySelect.value);
 });
+mouseRange?.addEventListener('input', () => {
+  updateUserSetting({ mouseSensitivity: Number(mouseRange.value) });
+});
+touchRange?.addEventListener('input', () => {
+  updateUserSetting({ touchSensitivity: Number(touchRange.value) });
+});
+fovRange?.addEventListener('input', () => {
+  updateUserSetting({ fov: Number(fovRange.value) });
+});
+invertToggle?.addEventListener('change', () => {
+  updateUserSetting({ invertY: invertToggle.checked });
+});
+
 retryButton?.addEventListener('click', () => {
   void retryBoot();
 });

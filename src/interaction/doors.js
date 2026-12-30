@@ -9,7 +9,8 @@
  */
 
 import * as THREE from 'three';
-import { LEAF_THICKNESS, MAX_ANGLE, leafBox, insideSwingZone, swingSign } from './door-geometry.js';
+import { LEAF_THICKNESS, MAX_ANGLE, leafBox, leafHitsCircle, resolveBlockedSwing, swingSign } from './door-geometry.js';
+import { PLAYER } from '../config.js';
 
 const SPEED = 2.6; // saniyede açılan oran
 
@@ -132,23 +133,29 @@ export function createDoors({ plan, scene, materials, physics }) {
     return true;
   }
 
-  function toggle(id, playerPosition) {
+  /**
+   * Kapıyı aç/kapat. Engelde REDDETMEZ: kanat oyuncuya çarpacaksa animasyon
+   * durur ve ters yöne döner (update içinde). Eski davranış, oyuncu kapının
+   * önünde durduğu için neredeyse her kapıyı "açılamaz" yapıyordu.
+   */
+  function toggle(id) {
     const door = doors.find((d) => d.id === id);
     if (!door) return false;
-    if (door.target > 0.5) {
-      door.target = 0;
-      return true;
-    }
-    if (playerPosition && blocksPlayer(door, playerPosition)) return false;
-    door.target = 1;
+    door.target = door.target > 0.5 ? 0 : 1;
+    door.blockedSeconds = 0;
     return true;
   }
 
-  /** Oyuncu kanat yayının içinde mi? (açarken engel) */
-  function blocksPlayer(door, player) {
+  /** Oyuncunun kapsülü kanadın verilen açıdaki gövdesine değiyor mu? */
+  function leafHitsPlayer(door, angle, player) {
     const baseY = door.floor.elevation;
     if (player.y > baseY + door.height || player.y + 1.75 < baseY) return false;
-    return insideSwingZone(door.center, door.swingNormal, door.width, player);
+    for (const leaf of door.leaves) {
+      if (leafHitsCircle(leaf.hinge, leaf.dir, leaf.width, angle * leaf.sign, player, PLAYER.radius + 0.06)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Bakış doğrultusunda en yakın kapı (2.4 m). */
@@ -161,9 +168,9 @@ export function createDoors({ plan, scene, materials, physics }) {
       const dx = door.center.x - position.x;
       const dz = door.center.z - position.z;
       const distance = Math.hypot(dx, dz);
-      if (distance > 2.4) continue;
+      if (distance > PLAYER.doorReach) continue;
       const facing = (dx * forward.x + dz * forward.z) / (distance || 1);
-      if (facing < 0.35) continue;
+      if (facing < PLAYER.doorAimDot) continue;
       const score = distance - facing * 1.2;
       if (score < bestScore) {
         bestScore = score;
@@ -178,21 +185,30 @@ export function createDoors({ plan, scene, materials, physics }) {
   function update(dt, playerPosition) {
     blockedCount = 0;
     for (const door of doors) {
-      if (door.open === door.target) continue;
-      const step = SPEED * dt;
-      let next = door.open;
-      if (door.open < door.target) {
-        next = Math.min(door.target, door.open + step);
-        if (playerPosition && door.angle < MAX_ANGLE * 0.98 && blocksPlayer(door, playerPosition)) {
-          next = door.open;
-          blockedCount += 1;
-        }
-      } else {
-        next = Math.max(door.target, door.open - step);
+      if (door.open === door.target) {
+        door.blockedSeconds = 0;
+        continue;
       }
+      const step = SPEED * dt;
+      const next = door.open < door.target
+        ? Math.min(door.target, door.open + step)
+        : Math.max(door.target, door.open - step);
+      const nextAngle = next * MAX_ANGLE;
+      if (playerPosition && leafHitsPlayer(door, nextAngle, playerPosition)) {
+        // Kanat oyuncuya değecek: ilerlemeyi durdur, kısa süre sonra geri dön.
+        door.blockedSeconds = (door.blockedSeconds || 0) + dt;
+        blockedCount += 1;
+        const resolved = resolveBlockedSwing(door.open, door.target, door.blockedSeconds);
+        if (resolved.reversed) {
+          door.target = resolved.target;
+          door.blockedSeconds = 0;
+        }
+        continue;
+      }
+      door.blockedSeconds = 0;
       if (next === door.open) continue;
       door.open = next;
-      door.angle = door.open * MAX_ANGLE;
+      door.angle = nextAngle;
       applyVisual(door);
       applyColliders(door);
     }

@@ -694,3 +694,66 @@ kbd,
 #loading.is-error #loading-text {
   color: #ffb3ab;
 }
+
+/* ------------------------------------------------------------------ ayarlar */
+.settings-panel {
+  margin: 0.6rem 0 0.2rem;
+  border: 1px solid rgba(230, 238, 245, 0.16);
+  border-radius: 0.75rem;
+  background: rgba(12, 18, 24, 0.55);
+  padding: 0.35rem 0.8rem;
+}
+
+.settings-panel summary {
+  cursor: pointer;
+  padding: 0.45rem 0;
+  font-weight: 600;
+  color: #cfe0d8;
+  list-style: none;
+}
+
+.settings-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-panel summary::before {
+  content: '⚙ ';
+  color: #7fd7a6;
+}
+
+.settings-grid {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.2rem 0 0.7rem;
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.86rem;
+  color: #d5e2ea;
+}
+
+.setting-row input[type='range'] {
+  width: 100%;
+  accent-color: #7fd7a6;
+}
+
+.setting-row output {
+  min-width: 3.2rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #9fbccb;
+}
+
+.setting-row--check {
+  grid-template-columns: 1fr auto;
+}
+
+.setting-row--check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: #7fd7a6;
+}

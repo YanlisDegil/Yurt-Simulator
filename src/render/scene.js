@@ -143,11 +143,11 @@ export function buildScene(world, { materials, quality, scene }) {
   scene.add(signsGroup);
 
   // ---- Işıklar ----
-  const ambient = new THREE.AmbientLight(0xdfe6ef, quality.ambient ?? 1.15);
+  const ambient = new THREE.AmbientLight(0xe6edf5, quality.ambient ?? 0.55);
   scene.add(ambient);
-  const hemi = new THREE.HemisphereLight(0xdfe9ff, 0x4b463d, 0.55);
+  const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x5a4632, 0.34);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff2df, 2.1);
+  const sun = new THREE.DirectionalLight(0xfff2df, 2.6);
   sun.position.set(18, 26, 14);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = quality.shadows;
@@ -207,7 +207,7 @@ export function buildScene(world, { materials, quality, scene }) {
     lastIndex = signature;
   }
 
-  const fog = new THREE.FogExp2(0xcfd8e3, 0.0075);
+  const fog = new THREE.FogExp2(0xb9c7d4, 0.004);
   scene.fog = fog;
 
   function dispose() {
