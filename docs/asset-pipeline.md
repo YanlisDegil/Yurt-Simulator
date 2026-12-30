@@ -33,6 +33,9 @@ küre abajur, eğimli sırt, yaprak gibi şekiller ifade edilemiyordu. Kit hatt�
 | `src/world/npc-geometry.js` | NPC kafası (600 üçgen) + 24 blendshape + 14 gövde segmenti |
 | `tools/assets/build-npc.mjs` | NPC `.glb` yazar (kafa morph target'lı, gövde birleşik) |
 | `tools/assets/validate-npc.mjs` | NPC GLB bütçesi + çalışma zamanı eşliği |
+| `tools/assets/export-shell.mjs` | Mimari kabuğu Blender için `shell-parts.json` olarak yazar |
+| `tools/blender/build_shell.py` | Kabuğu bpy ile kurar, `yurt-shell.glb` dışa aktarır |
+| `tools/blender/validate_shell.py` | Kabuk GLB üçgen/malzeme/kot bütçesi |
 
 ## 3. İlk 10 nesne
 
@@ -67,8 +70,8 @@ kat bazlı culling sayesinde kare başına yalnız oyuncunun katı çizilir.
 ## 5. Komutlar
 
 ```bash
-npm run assets:build      # kit-parts.json + 10 kit GLB + 3 NPC GLB üret
-npm run assets:validate   # bayt bayt güncellik + GLB ↔ çalışma zamanı eşliği + NPC bütçeleri
+npm run assets:build      # kit-parts.json + 10 kit GLB + 3 NPC GLB + shell-parts.json
+npm run assets:validate   # bayt bayt güncellik + GLB ↔ çalışma zamanı eşliği + NPC/kabuk bütçeleri
 npm run verify            # check + assets:validate + build + smoke
 ```
 
@@ -98,6 +101,22 @@ blender -b --factory-startup -P tools/blender/validate.py       # bütçe deneti
 5. `tests/unit/kit.test.mjs` içindeki `DIMS` ve `tests/unit/kit-glb.test.mjs`
    içindeki ölçü tablosuna satırı ekle.
 6. `docs/asset-licenses.md` ve bu tabloyu güncelle.
+
+## 6c. Kabuk (shell) → Blender köprüsü (Tur E)
+
+```bash
+node tools/assets/export-shell.mjs          # public/models/shell/shell-parts.json (~63 KB)
+blender -b --factory-startup -P tools/blender/build_shell.py
+blender -b --factory-startup -P tools/blender/validate_shell.py
+```
+
+Belge: 4 kat, 64 duvar (açıklıklarıyla), 3 merdiven/48 basamak, sahanlık/parapet
+ölçüleri ve 305 süpürgelik aralığı. Palet tek kaynaktan (`src/render/palette.js`)
+gelir; Blender betiği aynı ölçülerden kutuları kurar (ahşap basamak kaplaması, rıht,
+metal burun dahil). Node tarafı belgenin bayt bayt güncel olduğunu ve planla
+tutarlılığını denetler (`tests/unit/shell-export.test.mjs`); bpy betikleri
+sözdizimi/sözleşme düzeyinde test edilir çünkü **bu ortamda Blender yok**.
+Görsel gerekçeler: [`docs/visual-quality.md`](visual-quality.md).
 
 ## 6b. NPC GLB hattı (Tur D)
 

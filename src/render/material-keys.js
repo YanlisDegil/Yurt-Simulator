@@ -27,6 +27,8 @@ export const MATERIAL_KEYS = Object.freeze([
   'rugAccent',
   'sill',
   'soil',
+  'stairRiser',
+  'stairTread',
   'stone',
   'terrazzo',
   'tile',

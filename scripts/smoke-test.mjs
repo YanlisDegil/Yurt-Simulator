@@ -82,6 +82,10 @@ const REQUIRED = [
   'src/game/npc-system.js',
   'src/render/npc-render.js',
   'src/ui/dialogue.js',
+  'tools/assets/export-shell.mjs',
+  'tools/blender/build_shell.py',
+  'tools/blender/validate_shell.py',
+  'public/models/shell/shell-parts.json',
   'tools/assets/build-npc.mjs',
   'tools/assets/validate-npc.mjs',
   'public/models/npc/sefa.glb',
@@ -156,6 +160,19 @@ check('program pencereleri: etüt/teneffüs/ikinci etüt', ['study-1', 'break', 
 check('üç NPC tanımlı (Sefa/Semih/Kemal)', ['sefa', 'semih', 'kemal'].every((id) => read('src/world/npc-spec.js').includes(`id: '${id}'`)));
 check('blendshape listesi 24 hedef', (read('src/world/npc-geometry.js').match(/^\s+'[a-zA-Z]+',?$/gm) || []).length >= 24 || /HEAD_MORPH_NAMES\s*=/.test(read('src/world/npc-geometry.js')));
 check('NPC GLB yazıcı + doğrulayıcı var', /parseGlb/.test(read('tools/assets/build-npc.mjs')) && /validateNpcs/.test(read('tools/assets/validate-npc.mjs')));
+
+// ---- Görsel kalite sözleşmeleri (z-fighting / merdiven / ışık) ----
+const architecture = read('src/world/architecture.js');
+check('yüzey ayırma ofseti tanımlı (z-fighting önlemi)', /SURFACE_EPS/.test(architecture) && /TERRAIN_TOP/.test(architecture));
+check('dış zemin bina kotunun altında', /TERRAIN_TOP = -0\.06/.test(architecture));
+check('merdiven basamakları ahşap kaplama + rıht kullanıyor', /stairTread/.test(architecture) && /stairRiser/.test(architecture));
+check('merdiven malzemeleri palet + kayıtta', ['stairTread', 'stairRiser'].every((key) => read('src/render/palette.js').includes(key)) && ['stairTread', 'stairRiser'].every((key) => read('src/render/materials.js').includes(key)));
+check('süpürgelik üreticisi var', /function buildSkirting/.test(architecture) && /buildSkirting\(plan\)/.test(architecture));
+check('kamera yakın düzlemi derinlik hassasiyeti için 0.1', /near: 0\.1/.test(read('src/config.js')));
+check('gölge bias/normalBias ayarlı ve dolgu ışığı var', /normalBias/.test(read('src/render/scene.js')) && /DirectionalLight\(0xc6dcff/.test(read('src/render/scene.js')));
+check('ACES pozlama ayarlı', /toneMappingExposure = 1\.06/.test(read('src/render/createRenderer.js')));
+check('z-fighting ve süpürgelik testleri var', existsSync('tests/unit/zfight.test.mjs') && existsSync('tests/unit/skirting.test.mjs'));
+check('Blender kabuk köprüsü: belge + betik', existsSync('public/models/shell/shell-parts.json') && existsSync('tools/blender/build_shell.py'));
 
 // ---- CACHE_TAG tutarlılığı ----
 const tagMatch = read('src/config.js').match(/CACHE_TAG\s*=\s*'([^']+)'/);

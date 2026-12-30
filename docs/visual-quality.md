@@ -1,0 +1,134 @@
+# Görsel kalite: z-fighting, merdivenler, süpürgelik, ışık (§Tur E)
+
+Bu tur iki somut kullanıcı şikâyetini hedefler:
+
+1. **"Zemin piksel piksel gel git yapıyor"** — zemin, kamera hareket ettikçe
+   parıldıyordu.
+2. **"Merdivenler renksiz"** — basamaklar tek renk gri kutu yığını gibiydi.
+3. Ek olarak **"grafik hâlâ çok eksik"** geri bildirimi için malzeme, ışık ve
+   mimari detay iyileştirmeleri yapıldı; kabuk Blender'a aktarılabilir hâle geldi.
+
+> **Dürüstlük notu:** Bu belgedeki her sayı Node testleriyle **ölçülür**
+> (`npm test`, `npm run smoke`, `npm run assets:validate`). Ancak bu ortamda
+> tarayıcı/GPU yok: parıldamanın kaybolduğu **sayısal olarak** kanıtlandı,
+> **gözle** doğrulanmadı. Cihaz kontrolü: `docs/testing.md` M-14/M-15.
+
+## 1. Zemin parıldamasının kök nedeni
+
+Parıldama, aynı düzlemde üst üste binen iki yatay yüzün (z-fighting) sonucudur:
+GPU derinlik tamponu iki yüz için aynı değeri üretir, hangi yüzün çizileceği
+piksel piksel değişir. `tests/unit/zfight.test.mjs` bu durumu **ölçer**: aynı
+yöne bakan (+Y/+Y veya −Y/−Y) ve alanı örtüşen yatay yüzleri arar.
+
+Düzeltme öncesi ölçüm (aynı üst düzlemde örtüşen çiftler): **484 çift**.
+En büyükleri:
+
+| Çakışma | Örtüşen alan | Neden |
+|---|---|---|
+| Çim düzlemi ↔ zemin kat kaplaması | **123.8 m²** | Çimin üst yüzü tam olarak `y = 0`; zemin katın tüm kaplaması aynı düzlemde |
+| Terrazzo koridor ↔ çim | 50.3 + 45.5 m² | Aynı neden (koridor ve odalar) |
+| Vinil odalar ↔ çim | 25–41 m² (×4) | Aynı neden |
+| Duvar üstü ↔ üst kat zemin kaplaması | 13.3 m² (duvar başına) | Duvar tam kat yüksekliğinde bitiyor, kaplama onunla aynı düzlemde |
+| Asfalt yol ↔ giriş rampası | 10.1 m² | İki asfalt kutusunun üst kotu aynı (`y = 0.01`) |
+| Merdiven taşıyıcısı ↔ kaymaz burun | 5.4 m² | Burun profilinin üst yüzü basamak üst yüzüyle aynı |
+
+Bunların hepsi kamera hareketinde parıldar; en görünür olanı çim ↔ zemin kat
+çakışmasıdır, çünkü binanın **tüm** zemin katı etkilenir.
+
+### Düzeltme
+
+| Kural | Uygulama |
+|---|---|
+| Dış zemin bina kotunun altında | Çim üst yüzü `−0.06 m` (`TERRAIN_TOP`), asfalt katmanları `−0.045` ve `−0.075` |
+| Duvar üstü kaplamanın altında | Duvar yüksekliği `SURFACE_EPS = 0.021 m` kısaltıldı; dik duvarlar köşede 2.5 mm daha kısa (köşe kesişimi de çakışmasın) |
+| Merdiven burunları gömülü | Metal burun kaplamanın 3 mm içine girer, 7 mm dışarıda kalır |
+| Sahanlık/parapet ayrı kotlar | Sahanlık taşıyıcısı 8 cm, ahşap kaplama 2 cm; parapet üstü `−0.021 m` |
+| Çatı membranı | Taşıyıcı plaka 8 mm kalınlıkta, membran onun 3 mm içine gömülü |
+| Derinlik hassasiyeti | Kamera `near` 0.05 → **0.1** (near/far oranı yarıya indi) |
+
+Düzeltme sonrası: **0 çakışma**. Test bunu her `npm test` koşusunda yeniden ölçer;
+yeni geometri eklerken yatay yüzleri en az 1 mm kaydırmak gerekir.
+
+## 2. Merdivenler artık "renkli"
+
+Eski basamak: taban kotundan basamak üstüne kadar tek `stone` kutusu + ince metal
+burun. Yeni basamak **dört katmanlı**:
+
+| Katman | Malzeme | Ölçü |
+|---|---|---|
+| Taşıyıcı gövde | `stone` (agrega dokulu) | basamak yüksekliği − 4.5 cm |
+| Basamak kaplaması | `stairTread` (meşe dokusu, sıcak kahve) | 4.5 cm, 1 cm burun payı |
+| Rıht kaplaması | `stairRiser` (açık beton) | 1.4 cm kalınlık, tam rıht yüksekliği |
+| Kaymaz burun | `metal` | 5 cm derinlik, gömülü |
+| Sahanlık | `stone` + `stairTread` kaplama | 8 cm + 2 cm |
+| Yan kiriş (stringer) | `woodDark` | 2.4 cm levha, iki yanda |
+| Orta duvar kapağı | `woodDark` küpeşte | 6 cm |
+
+Yeni palet anahtarları: `stairTread = 0xA4713F`, `stairRiser = 0xC9C1B0`
+(`src/render/palette.js`, `MATERIAL_KEYS`, `materials.js` — üçü de testle bağlı).
+
+## 3. Malzeme ve ışık iyileştirmeleri
+
+| Alan | Önce | Sonra |
+|---|---|---|
+| Vinil zemin | Düz renk | Linolyum dokusu (benek + damar) + mikro kabartma |
+| Taş/beton | Düz renk | Agrega dokusu (mermer kırıntısı) + bump |
+| Tavan | Düz beyaz | İnce sıva dokusu + hafif bump |
+| Cephe | Düz renk | Sıva dokusu (dikey iz) + bump |
+| Süpürgelik/kasa | Düz renk | Meşe damarı |
+| Güneş | (18, 26, 14), bias −0.0006 | (17, 24, 12), bias **−0.00035**, normalBias **0.02** (gölge akması azalır) |
+| Gölge kamerası | ±26 m, near 1 / far 80 | ±24 m, near 2 / far 70 (daha sıkı texel) |
+| Dolgu ışığı | Yok | Gölgesiz `DirectionalLight(0xC6DCFF, 0.45)` — iç mekân siyah kalmasın |
+| Pozlama | ACES 1.0 | ACES **1.06** |
+
+## 4. Yeni mimari detay: süpürgelik
+
+`buildSkirting(plan)` her odanın kenarlarına **9 cm** yüksekliğinde, **1.8 cm**
+kalınlığında ahşap bordür koyar (253 → 305 parça, 4 kat).
+
+- Duvarın iç yüzünden **8 mm** dışarıda durur; zemin kaplamasının **1 mm** üstünde başlar.
+- Kapı ve geçiş açıklıkları duvar açıklık listesinden okunur, bordür orada kesilir
+  (kasa payı 8 cm).
+- Kenarı dik kesen duvarlarda (oda içinden geçen bölücü duvar) bordür kesilir;
+  köşelerde komşu duvarın yarı kalınlığı kadar kısalır.
+- `tests/unit/skirting.test.mjs`: kapı kesme, zemin boşluğu, duvar içine gömülmeme
+  ve kat dağılımı denetlenir (0 gömülme).
+
+## 5. Blender köprüsü (kabuk)
+
+`/blender` isteği için kabuk artık Blender'a aktarılabilir:
+
+```bash
+node tools/assets/export-shell.mjs      # public/models/shell/shell-parts.json (≈63 KB)
+blender -b --factory-startup -P tools/blender/build_shell.py     # shell/blender/yurt-shell.glb
+blender -b --factory-startup -P tools/blender/validate_shell.py  # bütçe/ölçü denetimi
+```
+
+Belge: 4 kat, 64 duvar (açıklıklarıyla), 3 merdiven/48 basamak, korkuluklar ve
+**305 süpürgelik** aralığı; palet tek kaynaktan (`PALETTE`) gelir.
+`build_shell.py` aynı ölçülerden kutuları kurar: basamak kaplaması/rıht/burun ve
+süpürgelik dahil. `validate_shell.py` üçgen (≤120 000), malzeme (≤24), taban/üst
+kot ve ayak izi bütçesini denetler.
+
+**Sınır:** Bu ortamda Blender kurulu değil. Betikler sözdizimi/sözleşme düzeyinde
+test edilir (`tests/unit/shell-export.test.mjs`), gerçek bpy çalıştırması CI'da
+veya Blender kurulu makinede yapılır. Tarayıcı kabuğu Blender'a bağımlı değildir.
+
+## 6. Testler
+
+| Test | Ne ölçer |
+|---|---|
+| `tests/unit/zfight.test.mjs` | Aynı düzlemde örtüşen yatay yüz sayısı = 0; dış zemin kotu; duvar üst kotu; merdiven katmanları |
+| `tests/unit/skirting.test.mjs` | Bordür sayısı/katları, kapı kesme, zemin boşluğu, duvara gömülmeme |
+| `tests/unit/shell-export.test.mjs` | Kabuk belgesi bayt bayt güncel, plan ile tutarlı, palet tek kaynak, Blender sözleşmesi |
+| `tests/integration/scene.test.mjs` | Sahne kurulumu hâlâ hatasız (dolgu ışığı dahil) |
+| `scripts/smoke-test.mjs` | 14 yeni statik sözleşme (ofsetler, malzemeler, ışık, belge) |
+
+## 7. Bilinen sınırlar
+
+- **Gözle/cihazla doğrulama yok:** parıldama ve merdiven görünümü GPU'da test
+  edilmedi; sayısal kanıt (0 çakışma, 4 katmanlı basamak) var, ekran görüntüsü yok.
+- **Gölge akması** bias ile azaltıldı; kesin değer gerçek GPU'da ince ayar ister.
+- **Yansıma/AO yok:** SSAO veya ekran uzayı efektleri mobil bütçesi nedeniyle
+  eklenmedi; derinlik hissi ışık/doku ile veriliyor.
+- **Blender çıktısı** depoda yok (üretmek için Blender gerekir); belge ve betikler var.

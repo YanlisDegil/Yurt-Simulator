@@ -31,6 +31,8 @@ export const PALETTE = Object.freeze({
   sill: 0xcfc6b6,
   soil: 0x4a3b2f,
   stone: 0xa7a297,
+  stairTread: 0xa4713f,
+  stairRiser: 0xc9c1b0,
   terrazzo: 0xd8cdbb,
   tile: 0xe2e8e4,
   trim: 0x6e5a48,
