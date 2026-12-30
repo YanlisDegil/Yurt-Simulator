@@ -36,7 +36,19 @@
     "wallAccentWarm": 13215872,
     "wood": 10120003,
     "woodDark": 5914672,
-    "wallDark": 9405042
+    "wallDark": 9405042,
+    "skin": 14131316,
+    "skinAlt": 12090709,
+    "skinPale": 15188130,
+    "hair": 2365972,
+    "hairWarm": 4205084,
+    "eyeWhite": 15921386,
+    "iris": 3878436,
+    "lips": 11561052,
+    "uniform": 3096912,
+    "uniformAlt": 4284272,
+    "shirt": 14212578,
+    "shoes": 1909028
   },
   "objects": [
     {

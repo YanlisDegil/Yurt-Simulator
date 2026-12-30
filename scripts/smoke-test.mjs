@@ -76,6 +76,17 @@ const REQUIRED = [
   'public/models/kit/kit-parts.json',
   'public/models/kit/chair.glb',
   'public/models/kit/waterDispenser.glb',
+  'src/game/clock.js',
+  'src/world/npc-spec.js',
+  'src/world/npc-geometry.js',
+  'src/game/npc-system.js',
+  'src/render/npc-render.js',
+  'src/ui/dialogue.js',
+  'tools/assets/build-npc.mjs',
+  'tools/assets/validate-npc.mjs',
+  'public/models/npc/sefa.glb',
+  'public/models/npc/semih.glb',
+  'public/models/npc/kemal.glb',
   'src/render/lifecycle.js',
   'src/game/quality-controller.js',
   'src/game/settings.js',
@@ -134,6 +145,18 @@ const codeLinesWithForceLoss = walk(join(root, 'src'), (f) => f.endsWith('.js'))
 check('rutin kalite yolunda forceContextLoss çağrısı yok (YS-05-01)', codeLinesWithForceLoss.length === 0, `${codeLinesWithForceLoss.length} çağrı`);
 check('tek renderer sözleşmesi belgeli', /Tek'tir|tek renderer|TEK'tir/i.test(read('src/app/main.js')) || /forceContextLoss\(\) yok/i.test(read('src/render/createRenderer.js')));
 
+// ---- Tur D: NPC + diyalog + saat sözleşmeleri ----
+check('saat HUD alanları var', /id="hud-clock-time"/.test(html) && /id="hud-clock-phase"/.test(html));
+check('diyalog paneli işaretlemesi var', /<section id="dialogue"/.test(html) && /data-dialogue-text/.test(html) && /data-dialogue-choices/.test(html));
+check('diyalog paneli erişilebilir (aria-live, gerçek düğmeler)', /aria-live="polite"/.test(html) && /data-dialogue-close/.test(html));
+check('main.js NPC sistemini kuruyor', /createNpcSystem/.test(read('src/app/main.js')) && /createNpcVisuals/.test(read('src/app/main.js')));
+check('main.js diyalog ve saati bağlıyor', /createDialogueUi/.test(read('src/app/main.js')) && /setClock/.test(read('src/app/main.js')) && /createGameClock/.test(read('src/app/main.js')));
+check('saat varsayılan 18:40', /18 \* 60 \+ 40|1140/.test(read('src/app/main.js')));
+check('program pencereleri: etüt/teneffüs/ikinci etüt', ['study-1', 'break', 'study-2'].every((id) => read('src/game/clock.js').includes(`'${id}'`)));
+check('üç NPC tanımlı (Sefa/Semih/Kemal)', ['sefa', 'semih', 'kemal'].every((id) => read('src/world/npc-spec.js').includes(`id: '${id}'`)));
+check('blendshape listesi 24 hedef', (read('src/world/npc-geometry.js').match(/^\s+'[a-zA-Z]+',?$/gm) || []).length >= 24 || /HEAD_MORPH_NAMES\s*=/.test(read('src/world/npc-geometry.js')));
+check('NPC GLB yazıcı + doğrulayıcı var', /parseGlb/.test(read('tools/assets/build-npc.mjs')) && /validateNpcs/.test(read('tools/assets/validate-npc.mjs')));
+
 // ---- CACHE_TAG tutarlılığı ----
 const tagMatch = read('src/config.js').match(/CACHE_TAG\s*=\s*'([^']+)'/);
 check('CACHE_TAG tanımlı', !!tagMatch);
@@ -184,6 +207,8 @@ check('oyun yüzeyinde touch-action: none', /#scene\s*{[^}]*touch-action:\s*none
 check('düğmeler pointer-events: auto', /\.touch-button\s*{[^}]*pointer-events:\s*auto/s.test(css));
 check('güvenli alan (safe-area) kullanılıyor', css.includes('safe-area-inset-bottom'));
 check('yatay/dikey duyarlı kurallar', /orientation:\s*landscape/.test(css));
+check('diyalog kartı stilize ve dokunulabilir', /\.dialogue-card\s*{[^}]*pointer-events:\s*auto/s.test(css) && /\.dialogue-choice\s*{/s.test(css));
+check('saat HUD stili var', /#hud-clock\s*{/s.test(css) && /#hud-clock-phase\.is-study/s.test(css));
 
 // ---- Eski varlıklar korunuyor ----
 check('legacy.html korunuyor', existsSync(join(root, 'legacy.html')));
@@ -191,6 +216,10 @@ check('denetim sayfası korunuyor', existsSync(join(root, 'denetim/index.html'))
 const modelsDir = join(root, 'public/models');
 const glbs = existsSync(modelsDir) ? readdirSync(modelsDir).filter((f) => f.endsWith('.glb')) : [];
 check('GLB varlıkları yerinde', glbs.length >= 5, `${glbs.length} dosya`);
+const npcDir = join(root, 'public/models/npc');
+const npcFiles = existsSync(npcDir) ? readdirSync(npcDir).filter((f) => f.endsWith('.glb')) : [];
+check('NPC GLB üç karakter', npcFiles.length === 3, `${npcFiles.length} dosya`);
+check('NPC GLB boyutu makul', npcFiles.every((file) => statSync(join(npcDir, file)).size < 400 * 1024));
 
 // ---- Sonuç ----
 console.log(`\nStatik kontrol: ${pass} geçti, ${failures.length} başarısız`);

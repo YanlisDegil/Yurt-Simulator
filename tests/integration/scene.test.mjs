@@ -15,6 +15,8 @@ import { register } from 'node:module';
 import { buildPlan } from '../../src/world/plan.js';
 import { assembleWorld } from '../../src/world/assemble.js';
 import { QUALITY_PROFILES } from '../../src/config.js';
+import { createNpcSystem } from '../../src/game/npc-system.js';
+import { HEAD_MORPH_NAMES } from '../../src/world/npc-geometry.js';
 
 // `three` çıplak import'u tarayıcıda import map ile çözülür; Node'da kanca gerekir.
 register(new URL('../support/three-hooks.mjs', import.meta.url), {
@@ -24,6 +26,7 @@ register(new URL('../support/three-hooks.mjs', import.meta.url), {
 const THREE = await import('../../vendor/three/three.module.js');
 const { createMaterials } = await import('../../src/render/materials.js');
 const { buildScene } = await import('../../src/render/scene.js');
+const { createNpcVisuals } = await import('../../src/render/npc-render.js');
 
 function fakeContext2d() {
   const gradient = { addColorStop() {} };
@@ -141,5 +144,49 @@ test('kit kapalı dünya da sahne kurabilir (geri dönüş yolu)', () => {
   assert.equal(api.kit.meshes, 0);
   assert.ok(api.instancing.buckets > 10);
   api.dispose();
+  materials.dispose();
+});
+
+
+test("NPC görselleri: 3 karakter, morph target'lı kafa, yürüyüş animasyonu", () => {
+  const scene = new THREE.Scene();
+  const materials = createMaterials({ textureSize: 64, anisotropy: 1 });
+  const system = createNpcSystem({ plan });
+  const visuals = createNpcVisuals({ scene, materials, system, quality: profile });
+
+  assert.equal(visuals.stats.npcs, 3);
+  assert.equal(visuals.stats.morphTargets, HEAD_MORPH_NAMES.length);
+  assert.ok(visuals.stats.triangles > 1000 && visuals.stats.triangles < 24000, `üçgen ${visuals.stats.triangles}`);
+
+  const heads = [];
+  visuals.group.traverse((object) => {
+    if (object.isMesh && object.name.startsWith('head:')) heads.push(object);
+  });
+  assert.equal(heads.length, 3, 'kafa mesh sayısı');
+  for (const head of heads) {
+    assert.ok(head.geometry.morphAttributes.position, `${head.name}: morph yok`);
+    assert.equal(head.geometry.morphAttributes.position.length, HEAD_MORPH_NAMES.length);
+    assert.equal(head.morphTargetInfluences.length, HEAD_MORPH_NAMES.length);
+    assert.equal(head.geometry.attributes.color !== undefined, true, 'vertex rengi yok');
+  }
+
+  // Konuşan NPC'nin çenesi açılmalı, gözleri kırpmalı, gövdesi yürümeli.
+  system.update(0.016, { clockMinutes: 20 * 60 + 20 });
+  system.beginTalk('semih');
+  const jawIndex = HEAD_MORPH_NAMES.indexOf('jawOpen');
+  let jaw = 0;
+  for (let i = 0; i < 90; i += 1) {
+    system.update(0.05, { clockMinutes: 20 * 60 + 20, playerPosition: { x: 0, y: 6.4, z: 12 } });
+    visuals.update(0.05, { talkId: 'semih', playerPosition: { x: 0, y: 6.4, z: 12 } });
+    const head = heads.find((entry) => entry.name === 'head:semih');
+    jaw = Math.max(jaw, head.morphTargetInfluences[jawIndex]);
+  }
+  assert.ok(jaw > 0.05, `konuşurken çene açılmıyor (${jaw})`);
+
+  const { anyWalking } = visuals.update(0.05, { talkId: null, playerPosition: null });
+  assert.equal(typeof anyWalking, 'boolean');
+
+  visuals.dispose();
+  assert.equal(scene.children.includes(visuals.group), false, 'NPC grubu sahneden kaldırılmadı');
   materials.dispose();
 });

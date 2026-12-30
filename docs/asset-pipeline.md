@@ -1,4 +1,4 @@
-# Varlık hattı — kit nesneleri ve GLB (§Tur C)
+# Varlık hattı — kit nesneleri, NPC ve GLB (§Tur C–D)
 
 Bu belge, mobilyaların **tek kaynaklı** üretim hattını anlatır: aynı parça listesi
 hem tarayıcıda çizilir, hem `.glb` olarak dağıtılır, hem Blender'da kurulabilir.
@@ -30,6 +30,9 @@ küre abajur, eğimli sırt, yaprak gibi şekiller ifade edilemiyordu. Kit hatt�
 | `tools/assets/export-kit-parts.mjs` | Blender'ın okuduğu `kit-parts.json` belgesi |
 | `tools/blender/build_kit.py` | Aynı nesneleri bpy ile kurar, GLB dışa aktarır |
 | `tools/blender/validate.py` | Blender çıktısını üçgen/materyal/ölçü bütçesine karşı denetler |
+| `src/world/npc-geometry.js` | NPC kafası (600 üçgen) + 24 blendshape + 14 gövde segmenti |
+| `tools/assets/build-npc.mjs` | NPC `.glb` yazar (kafa morph target'lı, gövde birleşik) |
+| `tools/assets/validate-npc.mjs` | NPC GLB bütçesi + çalışma zamanı eşliği |
 
 ## 3. İlk 10 nesne
 
@@ -64,10 +67,15 @@ kat bazlı culling sayesinde kare başına yalnız oyuncunun katı çizilir.
 ## 5. Komutlar
 
 ```bash
-npm run assets:build      # 10 GLB + kit-parts.json üret
-npm run assets:validate   # bayt bayt güncellik + GLB ↔ çalışma zamanı eşliği
+npm run assets:build      # kit-parts.json + 10 kit GLB + 3 NPC GLB üret
+npm run assets:validate   # bayt bayt güncellik + GLB ↔ çalışma zamanı eşliği + NPC bütçeleri
 npm run verify            # check + assets:validate + build + smoke
 ```
+
+`kit-parts.json` belgesindeki `palette` alanı **tüm** renk paletini taşır (Tur D'de
+NPC ten/saç/göz renkleri eklendi), böylece Blender tarafında tek kaynak korunur; kit
+parçaları yalnız kendi `mat` anahtarlarını kullanır. Palet değişirse
+`npm run assets:build` belgeyi yeniler, `assets:validate` bayt bayt karşılaştırır.
 
 Blender (kurulu bir makinede / CI imajında):
 
@@ -91,10 +99,20 @@ blender -b --factory-startup -P tools/blender/validate.py       # bütçe deneti
    içindeki ölçü tablosuna satırı ekle.
 6. `docs/asset-licenses.md` ve bu tabloyu güncelle.
 
+## 6b. NPC GLB hattı (Tur D)
+
+`public/models/npc/{sefa,semih,kemal}.glb` — her biri 600 üçgen kafa (24 morph target,
+`node.weights` sıfır) + 852 üçgen gövde, tek materyal, vertex rengi, ~170 KB.
+Kafa ve gövde **çalışma zamanındaki aynı üreticiden** gelir; `validate-npc.mjs`
+üçgen sayısını ve hedef isimlerini sahneyle karşılaştırır. Sahne bu dosyaları
+yüklemez (geometri doğrudan üretilir); GLB'ler Blender/skinning ve dağıtım içindir.
+Ayrıntı: [`docs/npc-system.md`](npc-system.md).
+
 ## 7. Sınırlar
 
 - Kit 10 türle sınırlı; `shelfUnit`, `crate`, `locker`, `counter`, `toilet`, `sink`
   gibi türler hâlâ primitif hatta.
 - Quaternius CC0 GLB'leri (`public/models/*.glb`) hâlâ sahneye yüklenmiyor
   (bkz. `docs/known-gaps.md` TD-04); kit hattı bu boşluğun ilk gerçek ürünü.
+- NPC'lerde iskelet/skinning yok; GLB'ler morph target taşır ama kemik/klip içermez.
 - Cihazda FPS ölçülmedi; üçgen sayıları koddan hesaplanır, ölçüm değildir.

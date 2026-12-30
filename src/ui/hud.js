@@ -9,6 +9,8 @@ export function createHud() {
   const hintEl = document.getElementById('hud-hint');
   const toastEl = document.getElementById('toast');
   const fpsEl = document.getElementById('hud-fps');
+  const clockTimeEl = document.getElementById('hud-clock-time');
+  const clockPhaseEl = document.getElementById('hud-clock-phase');
   const debugEl = document.getElementById('debug-panel');
   let toastTimer = 0;
   let hintTimer = 0;
@@ -38,6 +40,16 @@ export function createHud() {
     toastTimer = window.setTimeout(() => toastEl.classList.remove('is-visible'), seconds * 1000);
   }
 
+  /** Saat ve program penceresi (etüt/teneffüs). */
+  function setClock(snapshot) {
+    if (!snapshot) return;
+    if (clockTimeEl) clockTimeEl.textContent = snapshot.text;
+    if (clockPhaseEl) {
+      clockPhaseEl.textContent = snapshot.phaseLabel;
+      clockPhaseEl.classList.toggle('is-study', Boolean(snapshot.study));
+    }
+  }
+
   function setFps(value) {
     if (!fpsEl) return;
     fpsEl.textContent = `${Math.round(value)} FPS`;
@@ -49,5 +61,5 @@ export function createHud() {
     if (text) debugEl.textContent = text;
   }
 
-  return { setLocation, setHint, toast, setFps, setDebug };
+  return { setLocation, setHint, toast, setFps, setDebug, setClock };
 }
