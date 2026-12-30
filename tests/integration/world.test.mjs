@@ -42,7 +42,10 @@ test('mobilya yerleşimi uyarısız ve tüm katlarda', () => {
     perFloor.set(item.floorId, (perFloor.get(item.floorId) || 0) + 1);
   }
   for (const floor of plan.floors) {
-    assert.ok((perFloor.get(floor.id) || 0) > 30, `${floor.id} mobilya`);
+    // ALAN 06: bodrumda işlev iddia eden eşya konmaz; yalnız nötr güvenlik/oturma
+    // donanımı vardır. Diğer katlarda tam mobilya beklenir.
+    const minimum = floor.id === 'basement' ? 6 : 30;
+    assert.ok((perFloor.get(floor.id) || 0) > minimum, `${floor.id} mobilya`);
   }
   const types = new Set(world.layout.items.map((i) => i.type));
   assert.ok(types.has('bunk') && types.has('desk') && types.has('chair') && types.has('sink'));

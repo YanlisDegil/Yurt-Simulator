@@ -440,15 +440,16 @@ function buildStairs(plan) {
       }
     }
 
-    // Merdiven boşluğu aydınlatma ankrajı
+    // Merdiven boşluğu aydınlatma ankrajı — bodrumda kat profiliyle ölçeklenir.
+    const stairProfile = FLOOR_LIGHT_PROFILE[stair.lowerFloor] || FLOOR_LIGHT_PROFILE.default;
     lights.push({
       id: `light-${stair.id}`,
       floorId: stair.lowerFloor,
       roomId: null,
       position: [(stair.inner.minX + stair.inner.maxX) / 2, stair.landing.topY + 1.5, stair.landing.rect.maxZ + 0.5],
       color: 0xf4f7ff,
-      intensity: 9,
-      distance: 9,
+      intensity: 9 * stairProfile.intensityScale,
+      distance: 9 * stairProfile.distanceScale,
       kind: 'stair'
     });
   }
@@ -709,12 +710,82 @@ function buildExterior(plan) {
   return { parts };
 }
 
-/** Odalara ve koridorlara tavan armatürü + ışık ankrajı yerleştirir. */
+/**
+ * BODRUM YÖN LEVHALARI (ALAN 06)
+ *
+ * Kısıtlı aydınlatmada yön bulmayı sağlar: merdiven yönünü gösteren, ışıksız
+ * (basic materyal) levhalar. Metin uydurma işlev değil, yalnız fiziksel yön tarifidir.
+ */
+export function buildWayfindingSigns(plan) {
+  const signs = [];
+  // ALAN 07: girişten bakışta sağda yemekhane, solda yönetim olduğunu söyleyen
+  // iki levha. Metin yön tarifidir; işlev iddiası değildir.
+  const ground = plan.floorsById?.ground ?? plan.floors.find((f) => f.id === 'ground');
+  const groundCorridor = ground?.rooms.find((r) => r.kind === 'corridor');
+  if (ground && groundCorridor) {
+    const y = ground.elevation + 1.72;
+    const nearEntrance = Math.min(groundCorridor.bounds.maxZ - 1.6, 12.2);
+    signs.push({
+      text: 'YEMEKHANE →',
+      position: [groundCorridor.bounds.maxX - 0.02, y, nearEntrance],
+      normal: [-1, 0],
+      wayfinding: true
+    });
+    signs.push({
+      text: '← YÖNETİM',
+      position: [groundCorridor.bounds.minX + 0.02, y, nearEntrance - 2.0],
+      normal: [1, 0],
+      wayfinding: true
+    });
+  }
+  const basement = plan.floorsById?.basement ?? plan.floors.find((f) => f.id === 'basement');
+  if (!basement) return signs;
+  const hall = basement.rooms.find((r) => r.kind === 'hall');
+  const corridor = basement.rooms.find((r) => r.kind === 'corridor');
+  if (!hall) return signs;
+  const y = basement.elevation + 1.75;
+  signs.push({
+    text: 'MERDİVEN ↑',
+    position: [hall.bounds.maxX - 0.45, y, hall.bounds.maxZ - 0.02],
+    normal: [0, 1],
+    wayfinding: true
+  });
+  if (corridor) {
+    signs.push({
+      text: '↑ MERDİVEN',
+      position: [corridor.bounds.minX + 0.02, y, corridor.bounds.minZ + 0.9],
+      normal: [1, 0],
+      wayfinding: true
+    });
+    signs.push({
+      text: '↑ MERDİVEN',
+      position: [corridor.bounds.maxX - 0.02, y, corridor.bounds.maxZ - 1.2],
+      normal: [-1, 0],
+      wayfinding: true
+    });
+  }
+  return signs;
+}
+
+/**
+ * KAT IŞIK PROFİLİ (ALAN 06)
+ *
+ * Bodrum, üst katlardan daha kısıtlı aydınlatılır ama oynanabilir kalır: ışık
+ * şiddeti düşer, menzili biraz artar (tek noktada karanlık kalmaz). Yön okunabilirliği
+ * için bodrum koridoruna ek "MERDİVEN ↑" levhaları konur (levhalar ışıksız/basic
+ * materyal olduğu için karanlıkta da okunur).
+ */
+export const FLOOR_LIGHT_PROFILE = Object.freeze({
+  basement: Object.freeze({ intensityScale: 0.55, distanceScale: 1.15, color: 0xffdcae, wayfinding: true }),
+  default: Object.freeze({ intensityScale: 1, distanceScale: 1, color: 0xfff0d8, wayfinding: false })
+});
+
 function buildLighting(plan) {
   const parts = [];
   const lights = [];
 
   const addFixture = (floor, room, x, z, color, intensity, distance, kind = 'room') => {
+    const profile = FLOOR_LIGHT_PROFILE[floor.id] || FLOOR_LIGHT_PROFILE.default;
     const y = floor.elevation + floor.height - 0.19;
     parts.push(box('lightPanel', [x, y, z], [0.62, 0.06, 0.62], { shadow: 'none', solid: false }));
     parts.push(box('metal', [x, y + 0.05, z], [0.7, 0.05, 0.7], { shadow: 'none', solid: false }));
@@ -724,15 +795,17 @@ function buildLighting(plan) {
       roomId: room ? room.id : null,
       position: [x, y - 0.35, z],
       color,
-      intensity,
-      distance,
-      kind
+      intensity: intensity * profile.intensityScale,
+      distance: distance * profile.distanceScale,
+      kind,
+      provisionalProfile: profile.intensityScale !== 1
     });
   };
 
   for (const floor of plan.floors) {
+    const profile = FLOOR_LIGHT_PROFILE[floor.id] || FLOOR_LIGHT_PROFILE.default;
     const isBasement = floor.id === 'basement';
-    const warm = isBasement ? 0xffe3b8 : 0xfff0d8;
+    const warm = profile.color;
     const cool = 0xeef4ff;
 
     for (const room of floor.rooms) {
@@ -797,7 +870,7 @@ export function buildArchitecture(plan) {
     colliders: [...walls.colliders, ...stairs.colliders, ...roof.colliders, ...guards.colliders],
     walkables: [...slabs.walkables, ...stairs.walkables],
     lights: [...lighting.lights, ...stairs.lights],
-    signs: walls.signs,
+    signs: [...walls.signs, ...buildWayfindingSigns(plan)],
     roof: { y: roof.roofY, skylight: roof.skylight },
     stats: {
       partCount:

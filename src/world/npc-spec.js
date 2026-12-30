@@ -35,10 +35,12 @@ export const NPC_DEFINITIONS = Object.freeze([
     speed: 1.15,
     /** program kimliği → durak */
     stations: {
-      _default: { roomId: 'g-dining', x: 5.6, z: 1.6, rotY: -Math.PI / 2, label: 'tezgâhın arkasında' },
-      break: { roomId: 'g-dining', x: 4.4, z: 6.2, rotY: Math.PI, label: 'tezgâhın önünde' },
-      evening: { roomId: 'g-dining', x: 4.4, z: 6.2, rotY: Math.PI, label: 'tezgâhın önünde' },
-      'lights-out': { roomId: 'g-dining', x: 5.6, z: 1.6, rotY: -Math.PI / 2, label: 'kasada' }
+      // ALAN 08: tezgâhın servis tarafı (kuzey), masa sıralarının dışında.
+      // Önceki koordinat (5.6, 1.6) bir masanın tam içine düşüyordu.
+      _default: { roomId: 'g-dining', x: 5.95, z: -4.92, rotY: 0, label: 'tezgâhın arkasında' },
+      break: { roomId: 'g-dining', x: 3.1, z: 3.0, rotY: Math.PI, label: 'tezgâhın önünde' },
+      evening: { roomId: 'g-dining', x: 3.1, z: 3.0, rotY: Math.PI, label: 'tezgâhın önünde' },
+      'lights-out': { roomId: 'g-dining', x: 5.95, z: -4.92, rotY: 0, label: 'kasada' }
     }
   },
   {

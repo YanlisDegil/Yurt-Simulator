@@ -149,3 +149,8 @@ boydan boya kapanıyordu. Düzeltme `src/world/plan.js` içinde; ayrıntı
 **Kapsam dışı:** Bu testler oyuncunun gerçekten *yürüdüğünü* değil, ızgarada yol
 bulunduğunu kanıtlar; kapsül çarpışması ayrı test edilir (`player` testleri) ve
 cihazda yürüme hissi doğrulanmamıştır.
+
+| Komut / dosya | Kapsam | Test |
+|---|---|---|
+| `tests/unit/basement.test.mjs` | Bodrum: 4 geçici alan adı, nötr eşya, kısıtlı ışık profili, 3 yön levhası, dört alana yürüyüş | ALAN 06 |
+| `tests/unit/ground-floor.test.mjs` | Koridor oranı, yemekhane doğu/yönetim batı, çift kanat kapı, 8 masa/48 sandalye/16 donanım, Sefa tek tüccar ve masa dışı durak, iki ofisin ayrı kimliği, kapı yayı çakışması | ALAN 07–09 |

@@ -583,6 +583,78 @@ const BUILDERS = {
         b('paper', [0, h + 0.005, 0], [w - 0.1, 0.02, d - 0.1])
       ]
     };
+  },
+
+  /* ---- YEMEKHANE SOFRA DONANIMI (ALAN 08) -------------------------------
+   * Tabak yığını, bardak sırası ve çatal-kaşık tepsisi tek öğede toplanır:
+   * her masa için ayrı ayrı onlarca parça üretmek yerine tek iz (w × d) kullanılır.
+   * Görsel parçalar masanın üstünde durur; çarpışma yalnız masaya aittir.
+   */
+  tableware(item) {
+    const { w = 0.6, d = 0.3 } = item;
+    const parts = [];
+    // Tabak yığını
+    for (let i = 0; i < 4; i += 1) {
+      parts.push(cyl('ceramic', [-w * 0.28, 0.012 + i * 0.022, 0], 0.105, 0.012));
+    }
+    // Bardak sırası (2 × 3)
+    for (let i = 0; i < 3; i += 1) {
+      for (let j = 0; j < 2; j += 1) {
+        parts.push(cyl('glass', [w * 0.03 + i * 0.07, 0.06, -d * 0.18 + j * 0.1], 0.028, 0.11));
+      }
+    }
+    // Çatal-kaşık tepsisi
+    parts.push(b('metal', [w * 0.3, 0.018, d * 0.16], [0.18, 0.035, 0.11]));
+    for (let i = 0; i < 3; i += 1) {
+      parts.push(b('metal', [w * 0.3 - 0.05 + i * 0.05, 0.03, d * 0.16], [0.012, 0.012, 0.08]));
+    }
+    // Peçetelik
+    parts.push(b('paper', [-w * 0.02, 0.05, d * 0.24], [0.11, 0.1, 0.11]));
+    return { parts };
+  },
+
+  /** Servis bankosu önündeki tepsi kızağı. */
+  trayRail(item) {
+    const { w = 1.6, d = 0.4, h = 0.9 } = item;
+    const parts = [
+      b('metal', [0, h - 0.06, 0], [w, 0.04, d]),
+      b('metal', [0, h - 0.3, 0], [w, 0.03, d * 0.8])
+    ];
+    for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) {
+      parts.push(b('metal', [x, (h - 0.06) / 2, 0], [0.04, h - 0.06, 0.04]));
+    }
+    for (let i = 0; i < Math.max(1, Math.round(w / 0.5)); i += 1) {
+      const x = -w / 2 + 0.25 + i * 0.5;
+      parts.push(b('metal', [x, h - 0.02, 0], [0.42, 0.02, d * 0.9]));
+    }
+    return { parts };
+  },
+
+  /** Masa üstü isimlik (pirinç plaka + eğik tabla). */
+  nameplate(item) {
+    const { w = 0.3, d = 0.1, h = 0.09 } = item;
+    return {
+      parts: [
+        b('woodDark', [0, h / 2, 0], [w, h, d * 0.35]),
+        b('metal', [0, h / 2 + 0.01, d * 0.12], [w * 0.86, h * 0.55, 0.008], { rot: [-0.35, 0, 0] })
+      ]
+    };
+  },
+
+  /** Askılık: taban, direk ve kancalar. */
+  coatRack(item) {
+    const { h = 1.75 } = item;
+    const parts = [
+      cyl('metal', [0, h / 2, 0], 0.022, h),
+      cyl('metal', [0, 0.02, 0], 0.22, 0.04)
+    ];
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i / 4) * Math.PI * 2;
+      parts.push(cyl('woodDark', [Math.cos(a) * 0.09, h - 0.12, Math.sin(a) * 0.09], 0.015, 0.18, {
+        rot: [0, 0, Math.PI / 2]
+      }));
+    }
+    return { parts };
   }
 };
 

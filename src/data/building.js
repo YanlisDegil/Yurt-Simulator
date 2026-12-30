@@ -496,7 +496,7 @@ const BASEMENT = {
       provisional: true,
       detail: 'Geçici blok — işlev doğrulanmadı'
     }),
-    room('b-right-2', 'basement', 'Bodrum Deposu', 'b-right-2', {
+    room('b-right-2', 'basement', 'Bodrum Alanı 4', 'b-right-2', {
       provisional: true,
       detail: 'Geçici blok — işlev doğrulanmadı'
     }),
@@ -516,7 +516,7 @@ const BASEMENT = {
     { id: 'd-b-left-1', type: 'single', a: 'b-corridor', b: 'b-left-1', at: 0.5, width: 1.0, label: 'B1', swing: 'a' },
     { id: 'd-b-left-2', type: 'single', a: 'b-corridor', b: 'b-left-2', at: 0.5, width: 1.0, label: 'B2', swing: 'a' },
     { id: 'd-b-right-1', type: 'single', a: 'b-corridor', b: 'b-right-1', at: 0.5, width: 1.0, label: 'B3', swing: 'a' },
-    { id: 'd-b-right-2', type: 'single', a: 'b-corridor', b: 'b-right-2', at: 0.5, width: 1.0, label: 'DEPO', swing: 'a' }
+    { id: 'd-b-right-2', type: 'single', a: 'b-corridor', b: 'b-right-2', at: 0.5, width: 1.0, label: 'B4', swing: 'a' }
   ],
   windows: [],
   holes: []

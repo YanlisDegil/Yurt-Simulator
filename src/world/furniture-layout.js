@@ -317,6 +317,30 @@ function layoutDining(layout, floor, room) {
   for (const x of columns) {
     for (const z of rows) {
       layout.add(floor, room, 'table', { x, z, w: tableW, d: tableD, h: 0.78 });
+      // ALAN 08: her masada tabak, bardak, çatal-kaşık ve peçetelik bulunur.
+      for (const dx of [-0.36, 0.36]) {
+        layout.add(floor, room, 'tableware', {
+          x: x + dx,
+          z,
+          w: 0.62,
+          d: 0.34,
+          h: 0.12,
+          lift: 0.78,
+          solid: false,
+          allowOverlap: true
+        });
+      }
+      // Baş sandalyeleri: hedef yoğunluk 48 sandalye / 8 masa (masa başına 6).
+      for (const dx of [-(tableW / 2 + 0.32), tableW / 2 + 0.32]) {
+        layout.add(floor, room, 'chair', {
+          x: x + dx,
+          z,
+          w: 0.5,
+          d: 0.5,
+          h: 0.95,
+          rotY: dx < 0 ? Math.PI / 2 : -Math.PI / 2
+        });
+      }
       for (const dz of [-0.72, 0.72]) {
         for (const dx of [-0.42, 0.42]) {
           layout.add(floor, room, 'chair', {
@@ -340,10 +364,31 @@ function layoutDining(layout, floor, room) {
   });
   layout.add(floor, room, 'plant', { x: inner.maxX - 0.5, z: inner.maxZ - 0.45, w: 0.8, d: 0.8, h: 1.5 });
   layout.add(floor, room, 'plant', { x: inner.minX + 0.6, z: inner.maxZ - 0.45, w: 0.8, d: 0.8, h: 1.4 });
-  layout.add(floor, room, 'bin', { x: inner.minX + 0.55, z: 2.0, w: 0.34, d: 0.34, h: 0.62 });
+  // Tek çöp kutusu: kuzey-doğu köşesi, masa ve bitki izlerinden uzak.
+  // Bitkinin hemen kuzeyinde, masa sıralarının dışında tek çöp kutusu.
+  layout.add(floor, room, 'bin', { x: inner.maxX - 0.42, z: inner.maxZ - 1.65, w: 0.34, d: 0.34, h: 0.62 });
   layout.add(floor, room, 'extinguisher', {
     x: inner.minX + 0.08, z: 8.3, w: 0.3, d: 0.25, h: 0.78, rotY: 0, solid: false, mount: true
   });
+  // Tepsi kızağı servis bankosunun oyuncu tarafında; sebil ve ikinci çöp kutusu
+  // salonun iki ucuna dağıtılır (tek noktada yığılma olmaz).
+  layout.add(floor, room, 'trayRail', {
+    x: (inner.minX + inner.maxX) / 2 + 0.2,
+    z: inner.minZ + 1.05,
+    w: 2.4,
+    d: 0.45,
+    h: 0.9,
+    solid: false
+  });
+  layout.add(floor, room, 'waterDispenser', {
+    x: inner.maxX - 0.3,
+    z: inner.maxZ - 1.1,
+    w: 0.42,
+    d: 0.42,
+    h: 1.05,
+    rotY: -Math.PI / 2
+  });
+
   void cz;
 }
 
@@ -366,6 +411,15 @@ function layoutOffice(layout, floor, room, variant) {
     });
     layout.add(floor, room, 'plant', { x: inner.minX + 0.5, z: inner.maxZ - 0.55, w: 0.8, d: 0.8, h: 1.4 });
     layout.add(floor, room, 'rug', { x: (inner.minX + inner.maxX) / 2, z: cz, w: 2.4, d: 1.7, h: 0.02, solid: false });
+    // ALAN 09: masa üstü isimlik ve duvar saati — oda kimliğini taşıyan iki işaret.
+    layout.add(floor, room, 'nameplate', {
+      x: deskX, z: cz - 0.2 - 0.28, w: 0.3, d: 0.12, h: 0.09,
+      lift: 0.78, solid: false, allowOverlap: true, rotY: Math.PI / 2
+    });
+    layout.add(floor, room, 'wallClock', {
+      x: inner.maxX - 0.04, z: cz + 0.4, w: 0.34, d: 0.06, h: 0.34,
+      rotY: -Math.PI / 2, solid: false, mount: true
+    });
     layout.add(floor, room, 'noticeboard', {
       x: inner.maxX - 0.04, z: inner.maxZ - 1.6, w: 1.1, d: 0.05, h: 0.8, rotY: -Math.PI / 2, solid: false, mount: true
     });
@@ -388,6 +442,14 @@ function layoutOffice(layout, floor, room, variant) {
   layout.add(floor, room, 'plant', { x: inner.maxX - 0.5, z: inner.minZ + 0.6, w: 0.8, d: 0.8, h: 1.4 });
   layout.add(floor, room, 'noticeboard', {
     x: inner.maxX - 0.04, z: inner.minZ + 2.6, w: 1.2, d: 0.05, h: 0.85, rotY: -Math.PI / 2, solid: false, mount: true
+  });
+  // ALAN 09: askılık ve duvar saati personel odasını müdür odasından ayırır.
+  layout.add(floor, room, 'coatRack', {
+    x: inner.maxX - 0.45, z: inner.maxZ - 2.2, w: 0.44, d: 0.44, h: 1.75
+  });
+  layout.add(floor, room, 'wallClock', {
+    x: inner.maxX - 0.04, z: inner.minZ + 1.0, w: 0.34, d: 0.06, h: 0.34,
+    rotY: -Math.PI / 2, solid: false, mount: true
   });
 }
 
@@ -512,43 +574,23 @@ function layoutStudy(layout, floor, room) {
   });
 }
 
-function layoutBasementRoom(layout, floor, room, variant) {
-  const { inner, isWest, outerX, towardRoom } = layout.orient(floor, room);
-  const shelfX = outerX + towardRoom * 0.24;
-  const walls = [
-    { x: shelfX, z: inner.minZ + 1.2, rotY: Math.PI / 2 },
-    { x: shelfX, z: inner.minZ + 3.4, rotY: Math.PI / 2 },
-    { x: shelfX, z: inner.maxZ - 1.2, rotY: Math.PI / 2 }
-  ];
-  for (const shelf of walls) {
-    if (shelf.z > inner.maxZ - 0.4) continue;
-    layout.add(floor, room, 'shelfUnit', {
-      x: shelf.x, z: shelf.z, w: 2.0, d: 0.45, h: 1.9, rotY: shelf.rotY
-    });
-  }
-  for (let i = 0; i < 4; i += 1) {
-    const size = 0.56 + rand() * 0.22;
-    layout.add(floor, room, 'crate', {
-      x: outerX + towardRoom * 1.15,
-      z: inner.minZ + 1.0 + i * 1.15,
-      w: size, d: size * 0.92, h: size * 0.8,
-      rotY: i % 2 === 0 ? 0 : Math.PI / 2
-    });
-  }
-  if (variant === 'tank') {
-    layout.add(floor, room, 'waterTank', { x: outerX + towardRoom * 2.7, z: inner.maxZ - 1.5, w: 1.2, d: 1.2, h: 1.8 });
-  }
-  if (variant === 'covered') {
-    layout.add(floor, room, 'coveredFurniture', {
-      x: (inner.minX + inner.maxX) / 2 + 0.4, z: inner.maxZ - 1.4, w: 1.6, d: 0.9, h: 1.0, rotY: Math.PI / 2
-    });
-  }
+function layoutBasementRoom(layout, floor, room) {
+  const { inner, isWest, outerX } = layout.orient(floor, room);
+  // ALAN 06: bodrum bölmelerinin işlevi kullanıcı tarafından doğrulanmadı.
+  // Bu yüzden depo, kazan/tank dairesi veya sığınak çağrıştıran eşya KONMAZ.
+  // Yalnızca nötr güvenlik donanımı ve oturma elemanı bırakılır.
   layout.add(floor, room, 'bench', {
-    x: (inner.minX + inner.maxX) / 2, z: inner.maxZ - 0.28, w: 1.5, d: 0.42, h: 0.46, rotY: Math.PI
+    x: (inner.minX + inner.maxX) / 2,
+    z: inner.maxZ - 0.28,
+    w: 1.5, d: 0.42, h: 0.46, rotY: Math.PI
   });
   layout.add(floor, room, 'extinguisher', {
-    x: outerX + (isWest ? 0.06 : -0.06), z: inner.maxZ - 2.6, w: 0.3, d: 0.25, h: 0.78,
-    solid: false, mount: true, rotY: isWest ? Math.PI / 2 : -Math.PI / 2
+    x: outerX + (isWest ? 0.06 : -0.06),
+    z: inner.maxZ - 2.6,
+    w: 0.3, d: 0.25, h: 0.78,
+    solid: false,
+    mount: true,
+    rotY: isWest ? Math.PI / 2 : -Math.PI / 2
   });
 }
 
@@ -665,16 +707,16 @@ export function buildFurnitureLayout(plan) {
           layoutStudy(layout, floor, room);
           break;
         case 'b-left-1':
-          layoutBasementRoom(layout, floor, room, 'covered');
+          layoutBasementRoom(layout, floor, room);
           break;
         case 'b-left-2':
-          layoutBasementRoom(layout, floor, room, 'tank');
+          layoutBasementRoom(layout, floor, room);
           break;
         case 'b-right-1':
-          layoutBasementRoom(layout, floor, room, 'covered');
+          layoutBasementRoom(layout, floor, room);
           break;
         case 'b-right-2':
-          layoutBasementRoom(layout, floor, room, 'tank');
+          layoutBasementRoom(layout, floor, room);
           break;
         case 'g-corridor':
         case 'level-1-corridor':
