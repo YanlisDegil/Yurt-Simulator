@@ -14,7 +14,7 @@
 
 import { buildArchitecture } from './architecture.js';
 import { buildFurnitureLayout } from './furniture-layout.js';
-import { buildFurnitureItem } from './furniture.js';
+import { buildFurnitureItem, mountLiftFor } from './furniture.js';
 
 function rotateOffset(x, z, yaw) {
   const cos = Math.cos(yaw);
@@ -61,19 +61,21 @@ export function assembleWorld(plan, options = {}) {
     const built = buildFurnitureItem(item);
     if (built.unknown) stats.unlit += 1;
 
-    const cos = Math.cos(item.rotY || 0);
-    const sin = Math.sin(item.rotY || 0);
+    // Duvara asılan eşya zeminde durmaz: tür başına montaj yüksekliği eklenir.
+    const lift = item.lift ?? (item.mount ? mountLiftFor(item.type) : 0);
     for (const part of built.parts) {
       const local = rotateOffset(part.c[0], part.c[2], item.rotY || 0);
       furnitureParts.push({
         ...part,
-        c: [item.x + local.x, elevation + part.c[1], item.z + local.z],
+        c: [item.x + local.x, elevation + lift + part.c[1], item.z + local.z],
         yaw: item.rotY || 0,
         rot: part.rot || null,
         floorId: item.floorId,
         roomId: item.roomId,
         entityId: item.id,
-        entityType: 'furniture'
+        entityType: 'furniture',
+        mount: Boolean(item.mount),
+        lift
       });
     }
     stats.furnitureParts += built.parts.length;

@@ -631,7 +631,8 @@ function loop(now) {
   if (playable) {
     input.readKeys();
     player.update(dt, input);
-    doors.update(dt, player.position);
+    // Gölge haritası dondurulmuş (YS-05-12): yalnızca kapı hareket ettiğinde yenilenir.
+    if (doors.update(dt, player.position) > 0) rendererApi.requestShadowUpdate();
     sceneApi.updateLights(player.position);
 
     const located = locator.locate(player.state.x, player.state.y, player.state.z);
@@ -678,7 +679,8 @@ function loop(now) {
           `FPS ${(1000 / Math.max(1, fpsAverage)).toFixed(0)} · kare ${fpsAverage.toFixed(1)} ms · p95 ${stats.p95.toFixed(1)} ms\n` +
             `çizim ${info.drawCalls} · üçgen ${(info.triangles / 1000).toFixed(1)}k · program ${info.programs}\n` +
             `konum ${player.state.x.toFixed(1)}, ${player.state.y.toFixed(1)}, ${player.state.z.toFixed(1)}\n` +
-            `kat ${locator.floorAtHeight(player.state.y + 0.4)?.id || '—'} · parça ${world.stats.totalParts} · kalite ${quality.profileId}`
+            `kat ${locator.floorAtHeight(player.state.y + 0.4)?.id || '—'} · parça ${world.stats.totalParts} · kalite ${quality.profileId}\n` +
+            `öbek ${sceneApi?.instancing?.buckets ?? 0} (${sceneApi?.instancing?.granularity ?? '—'})`
         );
       }
     }

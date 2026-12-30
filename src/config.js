@@ -11,8 +11,8 @@
  * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
  */
 
-export const VERSION = '2026.12.29-r4';
-export const CACHE_TAG = 'yurt-2026-12-29-r4';
+export const VERSION = '2026.12.29-r5';
+export const CACHE_TAG = 'yurt-2026-12-29-r5';
 export const UNIT = 'meter';
 
 export const BUILDING = Object.freeze({
@@ -91,6 +91,8 @@ export const QUALITY_PROFILES = Object.freeze({
     anisotropy: 2,
     environment: false,
     shadowDistance: 0,
+    instancingBudget: 90,
+    sectorSize: 28,
     description: 'Eski / ısınan cihazlar için dengeli görünüm'
   }),
   medium: Object.freeze({
@@ -105,6 +107,8 @@ export const QUALITY_PROFILES = Object.freeze({
     anisotropy: 4,
     environment: true,
     shadowDistance: 26,
+    instancingBudget: 300,
+    sectorSize: 18,
     description: 'Varsayılan mobil profil'
   }),
   high: Object.freeze({
@@ -119,6 +123,8 @@ export const QUALITY_PROFILES = Object.freeze({
     anisotropy: 8,
     environment: true,
     shadowDistance: 34,
+    instancingBudget: 520,
+    sectorSize: 9.4,
     description: 'Masaüstü ve güçlü cihazlar'
   })
 });

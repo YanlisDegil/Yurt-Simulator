@@ -96,11 +96,23 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
     }
   }, 8);
 
+  // Mikro kabartma: ahşap damarı, fayans harcı ve beton yüzeyi düz kutu gibi
+  // görünmesin. Tek gri gürültü dokusu tüm yüzeylerde bump olarak paylaşılır.
+  const grain = canvasTexture((ctx, s, random) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 22000; i += 1) {
+      const v = random() > 0.5 ? 255 : 0;
+      ctx.fillStyle = `rgba(${v},${v},${v},${0.05 + random() * 0.1})`;
+      ctx.fillRect(random() * s, random() * s, 1 + random() * 2, 1 + random() * 2);
+    }
+  }, 3);
+
   const toledo = (color, roughness = 0.9, extra = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
   const materials = {
-    wall: toledo(0xe9e2d4, 0.92, { map: plaster }),
+    wall: toledo(0xe9e2d4, 0.92, { map: plaster, bumpMap: grain, bumpScale: 0.012 }),
     wallDark: toledo(0x8f8272, 0.9),
     wallAccent: toledo(0xa8bcb0, 0.9, { map: plaster }),
     wallAccentWarm: toledo(0xc9a880, 0.9, { map: plaster }),
@@ -108,13 +120,13 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
     trim: toledo(0x6e5a48, 0.7),
     sill: toledo(0xcfc6b6, 0.6),
     ceiling: toledo(0xf7f4ec, 0.95),
-    concrete: toledo(0x9a978d, 0.88),
+    concrete: toledo(0x9a978d, 0.88, { bumpMap: grain, bumpScale: 0.02 }),
     stone: toledo(0xa7a297, 0.78),
-    terrazzo: toledo(0xd8cdbb, 0.55, { map: tile }),
-    tile: toledo(0xe2e8e4, 0.35, { map: tile }),
+    terrazzo: toledo(0xd8cdbb, 0.55, { map: tile, bumpMap: grain, bumpScale: 0.008 }),
+    tile: toledo(0xe2e8e4, 0.35, { map: tile, bumpMap: grain, bumpScale: 0.006 }),
     vinyl: toledo(0x7f8f86, 0.5),
-    wood: toledo(0x9a6b43, 0.55, { map: wood }),
-    woodDark: toledo(0x5a4030, 0.6),
+    wood: toledo(0x9a6b43, 0.55, { map: wood, bumpMap: grain, bumpScale: 0.01 }),
+    woodDark: toledo(0x5a4030, 0.6, { bumpMap: grain, bumpScale: 0.01 }),
     cork: toledo(0xb08a5a, 0.8),
     metal: new THREE.MeshStandardMaterial({ color: 0x9aa0a3, metalness: 0.75, roughness: 0.32 }),
     black: toledo(0x22262a, 0.45),

@@ -137,6 +137,7 @@ class Layout {
       solid: options.solid !== false,
       allowOverlap: Boolean(options.allowOverlap),
       mount: Boolean(options.mount),
+      lift: options.lift ?? null,
       opts: options.opts || null
     };
     const footprint = itemFootprint(item);
@@ -254,6 +255,35 @@ function layoutStudentRoom(layout, floor, room) {
   layout.add(floor, room, 'noticeboard', {
     x: corridorX - towardRoom * 0.03, z: inner.minZ + 1.35, w: 1.1, d: 0.05, h: 0.8,
     rotY: isWest ? -Math.PI / 2 : Math.PI / 2, solid: false, mount: true
+  });
+
+  // --- Tur B: odalar artık gerçek ölçülerle döşeniyor ------------------------
+  const facingCorridor = isWest ? -Math.PI / 2 : Math.PI / 2;
+  // Masa lambası masanın ÜSTÜNDE durur (lift = masa tablası yüksekliği + 0.01).
+  for (const dz of [-1.16, 1.16]) {
+    layout.add(floor, room, 'deskLamp', {
+      x: deskX - towardRoom * 0.32, z: cz + dz, w: 0.22, d: 0.22, h: 0.42,
+      lift: 0.79, solid: false, allowOverlap: true
+    });
+    // Masanın üstündeki duvarda poster.
+    layout.add(floor, room, 'poster', {
+      x: corridorX - towardRoom * 0.03, z: cz + dz, w: 0.62, d: 0.03, h: 0.84,
+      rotY: facingCorridor, solid: false, mount: true
+    });
+  }
+  // Ranza baş ucunun üstünde duvar rafı (ranza 1.58 m; raf 1.78 m'de).
+  layout.add(floor, room, 'wallShelf', {
+    x: outerX + towardRoom * 0.16, z: cz + 0.55, w: 0.78, d: 0.2, h: 0.26,
+    rotY: isWest ? Math.PI / 2 : -Math.PI / 2, lift: 1.78, solid: false, mount: true
+  });
+  // Yatağın önünde terlik, dolabın yanında sırt çantası.
+  layout.add(floor, room, 'slippers', {
+    x: bedX + towardRoom * 0.62, z: cz - 1.52, w: 0.34, d: 0.26, h: 0.07,
+    rotY: isWest ? 0 : Math.PI, solid: false
+  });
+  layout.add(floor, room, 'backpack', {
+    x: midX + towardRoom * 0.92, z: inner.minZ + 0.34, w: 0.34, d: 0.2, h: 0.46,
+    rotY: isWest ? 0 : 0, solid: false
   });
 }
 
@@ -438,7 +468,8 @@ function layoutStudy(layout, floor, room) {
   const rows = [inner.minZ + 2.1, inner.minZ + 8.6];
   for (const x of columns) {
     for (const z of rows) {
-      layout.add(floor, room, 'table', { x, z, w: 2.3, d: 0.92, h: 0.78 });
+      // Etüt salonunda ev yemek masası değil, lambalı uzun etüt masası kullanılır.
+      layout.add(floor, room, 'studyTable', { x, z, w: 2.3, d: 0.92, h: 0.82 });
       for (const dx of [-0.75, 0, 0.75]) {
         for (const dz of [-0.83, 0.83]) {
           layout.add(floor, room, 'chair', {
@@ -458,6 +489,26 @@ function layoutStudy(layout, floor, room) {
   layout.add(floor, room, 'plant', { x: inner.maxX - 0.6, z: inner.maxZ - 0.7, w: 0.8, d: 0.8, h: 1.5 });
   layout.add(floor, room, 'noticeboard', {
     x: inner.minX + 0.04, z: inner.minZ + 2.1, w: 1.2, d: 0.05, h: 0.85, rotY: Math.PI / 2, solid: false, mount: true
+  });
+
+  // --- Tur B: etüt salonu detayları -----------------------------------------
+  // Etüt bitiş saatini gösteren duvar saati (20:15 arası / 21:30 bitiş).
+  layout.add(floor, room, 'wallClock', {
+    x: inner.minX + 0.05, z: inner.minZ + 3.6, w: 0.36, d: 0.06, h: 0.36,
+    rotY: Math.PI / 2, solid: false, mount: true
+  });
+  layout.add(floor, room, 'wallClock', {
+    x: inner.minX + 0.05, z: inner.maxZ - 3.4, w: 0.36, d: 0.06, h: 0.36,
+    rotY: Math.PI / 2, solid: false, mount: true
+  });
+  // Su sebili kapı yanında, dolapların karşısında.
+  layout.add(floor, room, 'waterDispenser', {
+    x: inner.maxX - 0.28, z: inner.minZ + 1.1, w: 0.4, d: 0.4, h: 1.05,
+    rotY: -Math.PI / 2
+  });
+  layout.add(floor, room, 'poster', {
+    x: inner.maxX - 0.08, z: inner.minZ + 3.2, w: 0.62, d: 0.03, h: 0.84,
+    rotY: -Math.PI / 2, solid: false, mount: true
   });
 }
 
@@ -560,6 +611,15 @@ function layoutHall(layout, floor, room) {
   });
   layout.add(floor, room, 'extinguisher', {
     x: inner.maxX - 2.4, z: inner.minZ + 0.06, w: 0.3, d: 0.25, h: 0.8, solid: false, mount: true
+  });
+  // Koridor saati: ders programı/etüt saatleri için.
+  layout.add(floor, room, 'wallClock', {
+    x: cx - 2.3, z: inner.minZ + 0.05, w: 0.36, d: 0.06, h: 0.36,
+    rotY: 0, solid: false, mount: true
+  });
+  layout.add(floor, room, 'waterDispenser', {
+    x: inner.maxX - 0.26, z: inner.minZ + 1.45, w: 0.4, d: 0.4, h: 1.05,
+    rotY: -Math.PI / 2
   });
 }
 

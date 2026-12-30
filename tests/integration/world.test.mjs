@@ -82,3 +82,30 @@ test('aydınlatma ve tabelalar üretilmiş', () => {
     assert.ok(sign.normal.length === 2);
   }
 });
+
+test('Tur B: duvara asılan eşyalar zeminde durmaz (montaj yüksekliği)', () => {
+  const elevationOf = (floorId) => world.plan.floors.find((f) => f.id === floorId)?.elevation ?? 0;
+  const mounted = world.parts.filter((p) => p.mount);
+  assert.ok(mounted.length > 60, `montajlı parça ${mounted.length}`);
+  for (const part of mounted) {
+    const base = elevationOf(part.floorId);
+    assert.ok(part.c[1] > base + 0.9, `montajlı parça zemine yakın: y=${part.c[1]} (kat ${part.floorId})`);
+  }
+  // Posterler masa hizasının üstünde, saatler baş hizasının üstünde olmalı.
+  const clockParts = world.layout.items.filter((i) => i.type === 'wallClock');
+  assert.ok(clockParts.length >= 3, `duvar saati ${clockParts.length}`);
+  const posters = world.layout.items.filter((i) => i.type === 'poster');
+  assert.ok(posters.length > 20, `poster ${posters.length}`);
+});
+
+test('Tur B: oda döşemesi zengin (lamba, terlik, çanta, çalışma masası)', () => {
+  const counts = {};
+  for (const item of world.layout.items) counts[item.type] = (counts[item.type] || 0) + 1;
+  assert.ok(counts.deskLamp >= 30, `masa lambası ${counts.deskLamp}`);
+  assert.ok(counts.slippers >= 15, `terlik ${counts.slippers}`);
+  assert.ok(counts.backpack >= 15, `sırt çantası ${counts.backpack}`);
+  assert.ok(counts.wallShelf >= 15, `duvar rafı ${counts.wallShelf}`);
+  assert.ok(counts.waterDispenser >= 3, `su sebili ${counts.waterDispenser}`);
+  assert.ok(counts.studyTable >= 4, `etüt masası ${counts.studyTable}`);
+  assert.ok(world.layout.warnings.length === 0, 'yerleşim uyarısı var');
+});

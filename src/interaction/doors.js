@@ -184,6 +184,7 @@ export function createDoors({ plan, scene, materials, physics }) {
 
   function update(dt, playerPosition) {
     blockedCount = 0;
+    let moved = 0;
     for (const door of doors) {
       if (door.open === door.target) {
         door.blockedSeconds = 0;
@@ -211,7 +212,9 @@ export function createDoors({ plan, scene, materials, physics }) {
       door.angle = nextAngle;
       applyVisual(door);
       applyColliders(door);
+      moved += 1;
     }
+    return moved;
   }
 
   function state() {

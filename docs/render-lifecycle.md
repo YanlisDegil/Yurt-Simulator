@@ -72,3 +72,12 @@ uygulama ömrü ─────────────────────�
 
 > Cihazda doğrulanmayan hiçbir satır "tamamlandı" sayılmaz; bu tablo kod kanıtı +
 > otomatik testtir, gerçek telefon testi değildir.
+
+## Gölge haritası yaşam döngüsü (Tur B)
+
+- `renderer.shadowMap.autoUpdate = false` — gölge her karede yeniden çizilmez (YS-05-12).
+- İlk kurulumda `needsUpdate = true` → ilk kare doğru gölgeyle açılır.
+- `doors.update()` bir kapıyı hareket ettirdiyse `requestShadowUpdate()` çağrılır.
+- Kalite/profil değişiminde sahne yeniden kurulduğu için gölge kendiliğinden tazelenir.
+- **Yeni dinamik nesne** (ileride NPC, düşen eşya) eklenirse aynı
+  `requestShadowUpdate()` çağrılmalıdır; aksi hâlde gölgesi donmuş kalır.

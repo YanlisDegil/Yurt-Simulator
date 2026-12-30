@@ -10,6 +10,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { groupPartsIntoBuckets } from './instancing.js';
+import { tintFor, scaleJitterFor, isDecoratedPart } from './variation.js';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 12, 1);
@@ -21,7 +23,9 @@ const _scale = new THREE.Vector3();
 const _euler = new THREE.Euler();
 const _qYaw = new THREE.Quaternion();
 
-function partMatrix(part, target) {
+const _color = new THREE.Color();
+
+function partMatrix(part, target, scaleMultiplier = 1) {
   _position.set(part.c[0], part.c[1], part.c[2]);
   _qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), part.yaw || 0);
   if (part.rot) {
@@ -33,6 +37,7 @@ function partMatrix(part, target) {
   }
   if (part.kind === 'cyl') _scale.set(part.r, part.h, part.r);
   else _scale.set(part.s[0], part.s[1], part.s[2]);
+  if (scaleMultiplier !== 1) _scale.multiplyScalar(scaleMultiplier);
   return target.compose(_position, _quat, _scale);
 }
 
@@ -42,32 +47,39 @@ export function buildScene(world, { materials, quality, scene }) {
   const geometry = new THREE.Group();
   geometry.name = 'world';
 
-  const buckets = new Map();
-  for (const part of world.parts) {
-    const shadow = part.shadow || 'both';
-    const key = `${part.kind}|${part.mat}|${shadow}`;
-    let bucket = buckets.get(key);
-    if (!bucket) {
-      bucket = { kind: part.kind, mat: part.mat, shadow, parts: [] };
-      buckets.set(key, bucket);
-    }
-    bucket.parts.push(part);
-  }
+  // Kat + sektör bazlı instancing: kamera bir kattayken diğer katlar çizilmez.
+  const grouped = groupPartsIntoBuckets(world.parts, world.plan.floors, {
+    maxBuckets: quality.instancingBudget || 220,
+    sectorSize: quality.sectorSize || 9.4
+  });
+  const buckets = grouped.buckets;
 
   const meshes = [];
+  let tintedInstances = 0;
   for (const bucket of buckets.values()) {
     const material = materials.get(bucket.mat);
     const instanced = new THREE.InstancedMesh(bucket.kind === 'cyl' ? CYL : BOX, material, bucket.parts.length);
-    instanced.name = `parts:${bucket.mat}:${bucket.kind}`;
+    instanced.name = `parts:${bucket.floorId}:${bucket.sector ?? '-'}:${bucket.mat}:${bucket.kind}`;
     const castShadow = bucket.shadow === 'both' || bucket.shadow === 'cast';
     instanced.castShadow = castShadow && quality.shadows;
     instanced.receiveShadow = bucket.shadow !== 'none';
+    // Prosedürel örnekleme: her instance deterministik renk/ölçek sapması alır.
+    const variable = bucket.parts.some(isDecoratedPart);
     for (let i = 0; i < bucket.parts.length; i += 1) {
-      partMatrix(bucket.parts[i], _matrix);
+      const part = bucket.parts[i];
+      partMatrix(part, _matrix, variable ? scaleJitterFor(part, i) : 1);
       instanced.setMatrixAt(i, _matrix);
+      if (variable) {
+        const [r, g, b] = tintFor(part, i);
+        _color.setRGB(r, g, b);
+        instanced.setColorAt(i, _color);
+        if (isDecoratedPart(part)) tintedInstances += 1;
+      }
     }
     instanced.instanceMatrix.needsUpdate = true;
+    if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
     instanced.computeBoundingSphere();
+    instanced.frustumCulled = true;
     geometry.add(instanced);
     meshes.push(instanced);
   }
@@ -237,6 +249,12 @@ export function buildScene(world, { materials, quality, scene }) {
     updateLights,
     dispose,
     drawCalls: meshes.length + signGeometries.length,
+    instancing: {
+      granularity: grouped.granularity,
+      buckets: buckets.size,
+      truncated: grouped.truncated,
+      tintedInstances
+    },
     instanceCount: world.parts.length
   };
 }

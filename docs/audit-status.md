@@ -41,14 +41,14 @@ otomatik test ile kapatılanlar; cihaz testi gerektirenler ayrıca işaretlendi.
 | YS-05-06 | P1 | Remount eski çalışan sahneyi önce yok ediyor | **KAPANDI** | `applyVisualProfile()`: önce kur, başarılıysa bırak; hata → mevcut sahne korunur |
 | YS-05-07 | P1 | `applyProfile` kullanılmıyor, strateji çelişkili | **KAPANDI** | Tek strateji: renderer sabit, `applyProfile` runtime ayarları uygular; antialias değişmez olarak belgelendi (`docs/render-lifecycle.md`) |
 | YS-05-08 | P1 | Kapı kapanırken oyuncu kontrolü | **KAPANDI (kod)** | `doors.update()` her iki yönde `leafHitsCircle` ile test eder; engelde durur, 0.35 s sonra tersine döner (`resolveBlockedSwing`); `tests/unit/door-geometry.test.mjs` |
-| YS-05-09 | P1 | Kapı nişi/mobilya süpürme | **AÇIK** | Mobilya yay bölgesi temizliği var (`doorClearZones`), gerçek OBB süpürme Tur B |
+| YS-05-09 | P1 | Kapı nişi/mobilya süpürme | **KISMEN** | Mobilya yay bölgesi temizliği (`doorClearZones`) + montaj yüksekliği düzeltmesi (duvar eşyaları artık yerde değil); gerçek OBB süpürme Tur C |
 | YS-05-10 | P2 | Kapı seçimi görüş hattı | **AÇIK** | Tur 2 |
-| YS-05-11 | P1 | Kat/sektör culling yok | **AÇIK** | Tur 3 |
-| YS-05-12 | P1 | Gölge her karede güncelleniyor | **AÇIK** | Tur 3 |
+| YS-05-11 | P1 | Kat/sektör culling yok | **KAPANDI (kod)** | `src/render/instancing.js`: `kat|sektör|geometri|malzeme|gölge` anahtarı; profil başına öbek bütçesi (49/257/403); `tests/unit/instancing.test.mjs` |
+| YS-05-12 | P1 | Gölge her karede güncelleniyor | **KAPANDI (kod)** | `createRenderer`: `shadowMap.autoUpdate = false`; `requestShadowUpdate()` kapı hareketi/sahne kurulumunda; statik kontrol `scripts/smoke-test.mjs` |
 | YS-05-13 | P1 | "Gerçek ölçekli" iddiası | **KAPANDI (metin)** | `index.html` meta/menü metni: "1 birim = 1 m tasarım ölçeği, ölçüler doğrulanmamış blockout" |
 | YS-05-14 | P2 | Oda sayısı belge-kod uyuşmazlığı | **AÇIK** | Tur 3 (belge koddan üretilecek) |
 | YS-05-15 | P2 | Node sürümü CI/belge farkı | **AÇIK** | Tur 3 (`.nvmrc` + CI sabitleme) |
-| YS-05-16 | P2 | Performans tablosu "ölçülen" izlenimi | **AÇIK** | Tur 3 |
+| YS-05-16 | P2 | Performans tablosu "ölçülen" izlenimi | **KAPANDI (metin)** | `docs/performance.md` §1: "kod sayımı, cihazda ölçülmedi" ibaresi + cihaz ölçümü yapılmadığı açıkça yazıldı |
 
 **Cihaz testi gerektirenler:** WEBGL-001/003, AUTO-003, MOB-001 — kod + otomatik test var,
 gerçek telefon doğrulaması yapılmadı. Bu sürüm için "telefonda doğrulandı" denmez.
