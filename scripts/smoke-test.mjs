@@ -64,6 +64,7 @@ const REQUIRED = [
   'src/render/scene.js',
   'src/render/lifecycle.js',
   'src/game/quality-controller.js',
+  'src/game/settings.js',
   'src/platform/orientation.js',
   'public/manifest.webmanifest',
   'src/ui/hud.js',
@@ -96,6 +97,9 @@ check('başlangıç menüsü ve başla düğmesi', /id="menu"/.test(html) && /id
 check('yükleme katmanı var', /id="loading"/.test(html));
 check('yön kapısı var (kart 209/219)', /id="rotate-gate"/.test(html) && /id="rotate-button"/.test(html));
 check('hatada yeniden dene düğmeleri var', /id="retry-button"/.test(html) && /id="safe-button"/.test(html));
+check('ayarlar paneli var (hassasiyet/FOV/invert)', /id="set-mouse"/.test(html) && /id="set-touch"/.test(html) && /id="set-fov"/.test(html) && /id="set-invert"/.test(html));
+check('yemekhane ev tipi masa üretiyor', /fabric/.test(read('src/world/furniture.js')) && /örtü|tablecloth|masa örtüsü/i.test(read('src/world/furniture.js')));
+check('duvar aksan renkleri kayıtlı', /wallAccent/.test(read('src/render/material-keys.js')) && /wallAccent/.test(read('src/render/materials.js')));
 check('manifest bağlı ve yatay yönlü', /rel="manifest"/.test(html) && /"orientation"\s*:\s*"landscape"/.test(read('public/manifest.webmanifest')));
 const codeLinesWithForceLoss = walk(join(root, 'src'), (f) => f.endsWith('.js')).flatMap((file) =>
   readFileSync(file, 'utf8')

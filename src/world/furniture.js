@@ -64,16 +64,37 @@ const BUILDERS = {
     return { parts };
   },
 
+  /**
+   * Ev tipi yemek masası: ahşap tabla + kuşak, ahşap ayaklar, masa örtüsü,
+   * orta sehpa (vazo + çiçek) ve alt raf. Yemekhanede kantin görünümü yerine
+   * normal ev masası hissi verir.
+   */
   table(item) {
     const { w, d } = item;
+    const legInset = 0.1;
     const parts = [
       b('wood', [0, 0.735, 0], [w, 0.05, d]),
-      b('woodDark', [0, 0.695, 0], [w - 0.12, 0.06, 0.08])
+      b('woodDark', [0, 0.695, 0], [w - 0.12, 0.07, d - 0.12]),
+      // örtü (tablanın 2 cm üstünde)
+      b('fabric', [0, 0.766, 0], [w - 0.05, 0.014, d - 0.05]),
+      // orta süs: vazo + çiçek
+      cyl('ceramic', [0, 0.83, 0], 0.055, 0.14),
+      b('plant', [0, 0.93, 0], [0.13, 0.11, 0.13]),
+      // tuzluk / peçetelik
+      b('paper', [w * 0.28, 0.79, 0], [0.09, 0.03, 0.09])
     ];
-    for (const [x, z] of [[-w / 2 + 0.08, -d / 2 + 0.08], [w / 2 - 0.08, -d / 2 + 0.08], [-w / 2 + 0.08, d / 2 - 0.08], [w / 2 - 0.08, d / 2 - 0.08]]) {
-      parts.push(b('metal', [x, 0.36, z], [0.05, 0.71, 0.05]));
+    for (const [x, z] of [
+      [-w / 2 + legInset, -d / 2 + legInset],
+      [w / 2 - legInset, -d / 2 + legInset],
+      [-w / 2 + legInset, d / 2 - legInset],
+      [w / 2 - legInset, d / 2 - legInset]
+    ]) {
+      parts.push(b('woodDark', [x, 0.36, z], [0.07, 0.71, 0.07]));
     }
-    parts.push(b('metal', [0, 0.16, 0], [w - 0.24, 0.03, 0.03]));
+    // ayakları birbirine bağlayan alt kuşaklar
+    parts.push(b('woodDark', [0, 0.16, -d / 2 + legInset], [w - 2 * legInset, 0.04, 0.04]));
+    parts.push(b('woodDark', [0, 0.16, d / 2 - legInset], [w - 2 * legInset, 0.04, 0.04]));
+    parts.push(b('woodDark', [0, 0.5, 0], [w - 2 * legInset, 0.03, 0.03]));
     return { parts };
   },
 

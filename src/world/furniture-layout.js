@@ -260,16 +260,41 @@ function layoutStudentRoom(layout, floor, room) {
 function layoutDining(layout, floor, room) {
   const { inner } = layout.orient(floor, room);
   const cz = (inner.minZ + inner.maxZ) / 2;
-  const columns = [inner.minX + 1.65, inner.minX + 4.35];
-  const rows = [-3.55, -1.15, 1.25, 7.8, 9.95, 12.1];
+  // Ev tipi düzen: 1.7 × 0.95 m ahşap masa + örtü, iki yana ikişer sandalye.
+  // Satır konumları kapı yay alanlarına göre SEÇİLİR; sabit ızgara kapı önüne
+  // masa düşürüp "duvara sıkışmış" görüntü üretiyordu.
+  const { inner: roomInner, zones } = layout.roomContext(floor, room);
+  const columns = [roomInner.minX + 1.6, roomInner.minX + 4.5];
+  const tableW = 1.7;
+  const tableD = 0.95;
+  const clusterDepth = 2.4; // masa + iki sıra sandalye
+  const clusterWidth = 1.9;
+
+  const hitsZone = (x, z) =>
+    zones.some(
+      (zone) =>
+        x + clusterWidth / 2 > zone.minX &&
+        x - clusterWidth / 2 < zone.maxX &&
+        z + clusterDepth / 2 > zone.minZ &&
+        z - clusterDepth / 2 < zone.maxZ
+    );
+
+  const rows = [];
+  for (let z = roomInner.minZ + 2.2; z <= roomInner.maxZ - 2.2; z += 2.6) {
+    if (columns.every((x) => !hitsZone(x, z))) rows.push(z);
+  }
 
   for (const x of columns) {
     for (const z of rows) {
-      layout.add(floor, room, 'table', { x, z, w: 1.6, d: 0.85, h: 0.78 });
-      for (const dz of [-0.78, 0.78]) {
-        for (const dx of [-0.4, 0.4]) {
+      layout.add(floor, room, 'table', { x, z, w: tableW, d: tableD, h: 0.78 });
+      for (const dz of [-0.72, 0.72]) {
+        for (const dx of [-0.42, 0.42]) {
           layout.add(floor, room, 'chair', {
-            x: x + dx, z: z + dz, w: 0.5, d: 0.5, h: 0.95,
+            x: x + dx,
+            z: z + dz,
+            w: 0.5,
+            d: 0.5,
+            h: 0.95,
             rotY: dz < 0 ? Math.PI : 0
           });
         }

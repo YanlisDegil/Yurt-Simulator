@@ -33,6 +33,8 @@ export const MATERIAL_KEYS = Object.freeze([
   'trim',
   'vinyl',
   'wall',
+  'wallAccent',
+  'wallAccentWarm',
   'wood',
   'woodDark'
 ]);

@@ -119,14 +119,28 @@ export function createInput({ dom, options = {} }) {
     }
   }
 
+  /** Y ekseni ters çevirme + hassasiyet anında değişebilir (Ayarlar menüsü). */
+  function applyLook(dx, dy, scale) {
+    state.lookX += dx * scale;
+    state.lookY += (options.invertY ? -dy : dy) * scale;
+  }
+
+  function setSensitivity(mouseSensitivity, touchSensitivity = options.touchSensitivity / 1.25) {
+    state.sensitivity = Number.isFinite(mouseSensitivity) ? mouseSensitivity : state.sensitivity;
+    options.touchSensitivity = Number.isFinite(touchSensitivity) ? touchSensitivity * 1.25 : options.touchSensitivity;
+  }
+
+  function setInvertY(invert) {
+    options.invertY = Boolean(invert);
+  }
+
   function handlePointerMove(event) {
     const info = pointers.get(event.pointerId);
     if (!info) return;
 
     if (info.role === 'drag-look') {
       if (!state.enabled) return;
-      state.lookX += (event.clientX - info.lastX) * state.sensitivity * 0.9;
-      state.lookY += (event.clientY - info.lastY) * state.sensitivity * 0.9;
+      applyLook(event.clientX - info.lastX, event.clientY - info.lastY, state.sensitivity * 0.9);
       info.lastX = event.clientX;
       info.lastY = event.clientY;
       return;
@@ -136,8 +150,7 @@ export function createInput({ dom, options = {} }) {
       if (!state.enabled) return;
       const dx = event.clientX - info.lastX;
       const dy = event.clientY - info.lastY;
-      state.lookX += dx * state.sensitivity * (options.touchSensitivity ?? 1.25);
-      state.lookY += dy * state.sensitivity * (options.touchSensitivity ?? 1.25);
+      applyLook(dx, dy, state.sensitivity * (options.touchSensitivity ?? 1.25));
       info.lastX = event.clientX;
       info.lastY = event.clientY;
       return;
@@ -233,8 +246,7 @@ export function createInput({ dom, options = {} }) {
 
   function onMouseMove(event) {
     if (!state.pointerLocked || !state.enabled) return;
-    state.lookX += event.movementX * state.sensitivity;
-    state.lookY += event.movementY * state.sensitivity;
+    applyLook(event.movementX, event.movementY, state.sensitivity);
   }
 
   function consumeLook() {
@@ -305,6 +317,8 @@ export function createInput({ dom, options = {} }) {
     state,
     on,
     readKeys,
+    setSensitivity,
+    setInvertY,
     consumeLook,
     consumeInteract,
     requestPointerLock,

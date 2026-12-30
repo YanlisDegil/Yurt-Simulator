@@ -168,10 +168,12 @@ function buildWalls(plan) {
   const colliders = [];
   const signs = [];
 
-  for (const wall of plan.walls) {
+  plan.walls.forEach((wall, wallIndex) => {
     const y0 = wall.elevation;
     const y1 = wall.elevation + wall.height;
-    const mat = wall.exterior ? 'facade' : 'wall';
+    // İç duvarlarda deterministik renk çeşitliliği: monokrom beyaz kutu hissini kırar.
+    const accent = wallIndex % 9 === 4 ? 'wallAccent' : wallIndex % 11 === 7 ? 'wallAccentWarm' : 'wall';
+    const mat = wall.exterior ? 'facade' : accent;
     let cursor = wall.start;
 
     for (const opening of wall.openings) {
@@ -219,7 +221,7 @@ function buildWalls(plan) {
         }
       }
     }
-  }
+  });
 
   return { parts, colliders, signs };
 }
