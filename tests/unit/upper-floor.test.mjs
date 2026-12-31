@@ -75,11 +75,12 @@ test('11 — 2. kat sağ blok sırası: tenis, öğretmen, 101, 102', () => {
     .filter((r) => r.bounds.minX >= 1.15 - 1e-6 && r.kind !== 'corridor' && r.kind !== 'hall' && r.kind !== 'stair')
     .sort((a, b) => a.bounds.minZ - b.bounds.minZ)
     .map((r) => r.id);
-  assert.deepEqual(right, ['l2-tennis', 'l2-teacher', 'l2-room-101', 'l2-room-102']);
-  const labels = ['l2-tennis', 'l2-teacher', 'l2-room-101', 'l2-room-102'].map(
+  // Kullanıcı tarifi: merdivenin hemen sağı banyo bloğu, sonra tenis/öğretmen/101/102.
+  assert.deepEqual(right, ['l2-wet', 'l2-tennis', 'l2-teacher', 'l2-room-101', 'l2-room-102']);
+  const labels = ['l2-wet', 'l2-tennis', 'l2-teacher', 'l2-room-101', 'l2-room-102'].map(
     (id) => plan.doors.find((d) => d.id === `d-${id}`).label
   );
-  assert.deepEqual(labels, ['TENİS', 'ÖĞRETMEN', '101', '102']);
+  assert.deepEqual(labels, ['BANYO', 'TENİS', 'ÖĞRETMEN', '101', '102']);
 });
 
 test('11 — etüt salonu sol blokta ilk mekân', () => {
@@ -88,7 +89,7 @@ test('11 — etüt salonu sol blokta ilk mekân', () => {
     .sort((a, b) => a.bounds.minZ - b.bounds.minZ)
     .map((r) => r.id);
   assert.equal(left[0], 'l2-study');
-  assert.deepEqual(left, ['l2-study', 'l2-g12-1', 'l2-g12-2', 'l2-g12-3', 'l2-g12-wc']);
+  assert.deepEqual(left, ['l2-study', 'l2-g12-1', 'l2-g12-2', 'l2-g12-3']);
 });
 
 test('11 — 2. kat hücreleri çakışmaz ve koridor açık', () => {
@@ -187,13 +188,13 @@ test('15 — etüt salonu donanımı ve Semih durağı', () => {
 });
 
 test('16 — 12. sınıf kanadı üç oda, tuvalet ve alt bölge tanımı', () => {
-  const wing = level2.rooms.filter((r) => r.id.startsWith('l2-g12-') && r.id !== 'l2-g12-wc');
+  const wing = level2.rooms.filter((r) => r.id.startsWith('l2-g12-'));
   assert.equal(wing.length, 3, 'kanatta üç oda olmalı');
   for (const room of wing) {
     assert.equal(room.provisional, true);
     assert.match(room.name, /^12\. Sınıf Odası [123]$/);
   }
-  assert.ok(level2.rooms.some((r) => r.id === 'l2-g12-wc'), 'kanat tuvaleti yok');
+  assert.ok(level2.rooms.some((r) => r.id === 'l2-wet'), 'banyo bloğu yok');
   assert.equal(SUB_AREAS['grade-12-wing'].floorId, 'level-2');
   assert.equal(SUB_AREAS['grade-12-wing'].raisesFloorCount, false);
   assert.equal(plan.floors.length, 4, 'beşinci kat üretilmemeli');

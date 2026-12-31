@@ -413,13 +413,26 @@ const LEVEL1 = studentRoomFloor({
 //
 // "3. Kat" ifadesi beşinci kat üretmez; 12. sınıf alanı `grade-12-wing` alt bölgesidir.
 
-const LEVEL2_RIGHT_BANDS = splitRange(Z_HALL_SOUTH, Z_SOUTH, 4);
+/**
+ * 2. KAT — tek ince koridor, sağlı sollu odalar (kullanıcı tarifi).
+ *
+ * Merdiven koridorun kuzey başında. Merdivenin hemen sağında bütün ıslak hacimler
+ * tek blokta toplanır (lavabolar + WC kabinleri + duşlar aynı kapının arkasında).
+ * Sol tarafta merdivenden çıkınca ilk oda etüt salonudur. Öğrenci odası sayısı:
+ * 1. kat 10, 2. kat 5 (tuvaletler hariç).
+ */
+const LEVEL2_RIGHT_BANDS = [
+  [Z_HALL_SOUTH, -1.2], // ıslak hacim bloğu (merdivenin sağı)
+  [-1.2, 3.0], // tenis
+  [3.0, 7.1], // öğretmen odası
+  [7.1, 10.55], // 101
+  [10.55, Z_SOUTH] // 102 (oyuncunun odası)
+];
 const LEVEL2_LEFT_BANDS = [
-  [Z_HALL_SOUTH, -0.9],
-  [-0.9, 3.0],
-  [3.0, 6.9],
-  [6.9, 10.8],
-  [10.8, Z_SOUTH]
+  [Z_HALL_SOUTH, -0.9], // etüt salonu — ilk sol oda
+  [-0.9, 5.0],
+  [5.0, 9.5],
+  [9.5, Z_SOUTH]
 ];
 
 const LEVEL2 = studentRoomFloor({
@@ -427,7 +440,7 @@ const LEVEL2 = studentRoomFloor({
   label: FLOOR_CONTRACT['level-2'].label,
   shortLabel: FLOOR_CONTRACT['level-2'].shortLabel,
   elevation: FLOOR_CONTRACT['level-2'].elevation,
-  description: 'Tenis odası, öğretmen odası, odalar 101–102, etüt salonu ve 12. sınıf kanadı',
+  description: 'Banyo bloğu, tenis ve öğretmen odası, odalar 101–102, etüt salonu ve 12. sınıf odaları',
   leftBands: LEVEL2_LEFT_BANDS,
   rightBands: LEVEL2_RIGHT_BANDS,
   leftRooms: [
@@ -466,18 +479,18 @@ const LEVEL2 = studentRoomFloor({
       provisional: true,
       doorLabel: '12-C'
     },
-    {
-      id: 'l2-g12-wc',
-      name: '12. Sınıf Tuvaleti',
-      label: 'WC',
-      kind: 'wet',
-      detail: 'Kanat tuvaleti — geçici konum',
-      provisional: true,
-      doorLabel: 'WC',
-      doorWidth: 1.0
-    }
   ],
   rightRooms: [
+    {
+      id: 'l2-wet',
+      name: 'Banyo ve Lavabolar',
+      label: 'BANYO',
+      kind: 'wet',
+      detail: 'Lavabolar, WC kabinleri ve duşlar tek blokta — merdivenin sağında',
+      provisional: true,
+      doorLabel: 'BANYO',
+      doorWidth: 1.2
+    },
     {
       id: 'l2-tennis',
       name: 'Tenis Odası',

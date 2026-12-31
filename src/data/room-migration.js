@@ -29,7 +29,8 @@ export const LEGACY_ROOM_MAP = Object.freeze({
   'level-2-room-204': 'l2-g12-3',
   'level-2-room-205': 'l2-teacher',
   'level-2-room-206': 'l2-tennis',
-  'l2-bath': 'l2-g12-wc'
+  'l2-bath': 'l2-wet',
+  'l2-g12-wc': 'l2-wet'
 });
 
 /**

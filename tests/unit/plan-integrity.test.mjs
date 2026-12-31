@@ -22,10 +22,11 @@ const rooms = plan.floors.flatMap((f) => f.rooms);
 const wetRooms = rooms.filter((r) => r.kind === 'wet');
 
 test('17 — ıslak hacimlerde lavabo, ayna ve kabin var', () => {
-  const wing = world.layout.items.filter((i) => i.roomId === 'l2-g12-wc');
+  const wing = world.layout.items.filter((i) => i.roomId === 'l2-wet');
   const types = new Set(wing.map((i) => i.type));
-  for (const required of ['stall', 'toilet', 'sink', 'mirror']) {
-    assert.ok(types.has(required), `kanat tuvaletinde ${required} yok`);
+  // 2. kat banyo bloğu: duşlar + kabinler + lavabolar tek yerde.
+  for (const required of ['shower', 'toilet', 'sink', 'mirror']) {
+    assert.ok(types.has(required), `banyo bloğunda ${required} yok`);
   }
   const main = world.layout.items.filter((i) => i.roomId === 'g-wc');
   assert.ok(main.filter((i) => i.type === 'sink').length >= 2, 'ana banyoda lavabo az');
@@ -54,9 +55,10 @@ test('17 — ıslak hacim kapıları koridora açılır, 12. sınıf tuvaleti ka
     const toward = Math.sign(cx - door.center.x) * door.swingNormal.x + Math.sign(cz - door.center.z) * door.swingNormal.z;
     assert.ok(toward < 0, `${room.id} kapısı içeri açılıyor`);
   }
-  const wing = rooms.find((r) => r.id === 'l2-g12-wc');
+  const wing = rooms.find((r) => r.id === 'l2-wet');
   assert.equal(wing.floorId, 'level-2');
-  assert.ok(wing.bounds.minZ >= 10.8, 'kanat tuvaleti 12. sınıf bölgesinde değil');
+  assert.equal(wing.floorId, 'level-2');
+  assert.ok(wing.bounds.minZ >= -5.8, 'banyo bloğu 2. katta değil');
 });
 
 test('18 — kapı kanadı görseli ve collider aynı açıdan türetilir (0/25/50/75/100)', () => {

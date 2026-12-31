@@ -55,9 +55,11 @@ test('21 — doğuş noktası güvenli duruş', () => {
 
 test('21 — dar kapıdan geçiş: kapsül duvara takılmadan geçer', () => {
   // 102 kapısı 1 m genişliğinde; oyuncu yarıçapı 0.28 m.
+  const door = plan.doors.find((d) => d.id === 'd-l2-room-102');
+  const doorZ = door.center.z;
   const w = walker({ x: SPAWN.position[0], y: SPAWN.position[1], z: SPAWN.position[2] });
-  assert.ok(w.moveTo(2.6, 11.6));
-  assert.ok(w.moveTo(1.0, 11.53), 'kapı eşiğinden geçemedi');
+  assert.ok(w.moveTo(2.6, doorZ));
+  assert.ok(w.moveTo(1.0, doorZ), 'kapı eşiğinden geçemedi');
   assert.ok(w.state.x < 1.1, `koridora çıkamadı x=${w.state.x}`);
   assert.ok(Math.abs(w.state.y - 6.4) < 0.05);
 });

@@ -58,9 +58,13 @@ test('doğuş noktası oyuncunun odasında (102) ve zeminde', () => {
 
 test('odadan koridora ve merdivene yürüyüş', () => {
   const walker = makeWalker({ x: SPAWN.position[0], y: SPAWN.position[1], z: SPAWN.position[2] });
-  assert.ok(walker.moveTo(2.6, 11.6), 'oda içinde kapıya yürünemedi');
-  assert.ok(walker.moveTo(1.35, 11.53), 'kapı eşiğine ulaşılamadı');
-  assert.ok(walker.moveTo(0.0, 11.5), 'koridora çıkılamadı');
+  const room = plan.floorsById['level-2'].rooms.find((r) => r.id === 'l2-room-102');
+  const door = plan.doors.find((d) => d.id === 'd-l2-room-102');
+  const doorZ = door.center.z;
+  assert.ok(walker.moveTo(2.6, doorZ), 'oda içinde kapıya yürünemedi');
+  assert.ok(walker.moveTo(1.35, doorZ), 'kapı eşiğine ulaşılamadı');
+  assert.ok(walker.moveTo(0.0, doorZ), 'koridora çıkılamadı');
+  assert.ok(room.bounds.minZ < doorZ && room.bounds.maxZ > doorZ);
   assert.ok(walker.moveTo(0.0, -7.6), 'merdiven holüne ulaşılamadı');
   assert.ok(Math.abs(walker.state.y - 6.4) < 0.12, `y=${walker.state.y}`);
   assert.ok(walker.stats.maxRise <= PLAYER.stepHeight + 1e-6);

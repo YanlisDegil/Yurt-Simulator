@@ -148,3 +148,14 @@ konumları, kanat sınırları ve tenis odası ölçüleri **geçici**dir.
 - **Dolaşım:** her odada kapıdan yatak/masa/etüt masasına ızgara BFS ile rota aranır;
   rota yoksa yerleşim reddedilir. Bu test iki gerçek hatayı yakaladı: öğretmen odasında
   masa kapının önündeydi ve etüt salonunda iki masa bloğu birleşip salonu ikiye bölüyordu.
+
+## 2. kat son yerleşim (kullanıcı tarifi, ALAN 10–22 revizyonu)
+
+- Merdiven **koridorun kuzey başında**; koridor tek ve ince (2.3 m).
+- **Merdivenin hemen sağı: banyo bloğu** (`l2-wet`, kapı etiketi BANYO). Tek kapının
+  arkasında duşlar, WC kabinleri, lavabo+ayna ve paspas musluğu birlikte. Kapı önü aksi boş.
+- **Sağ sıra:** BANYO → TENİS → ÖĞRETMEN → 101 → 102 (102 oyuncunun odası).
+- **Sol sıra:** ETÜT (merdivenden çıkınca ilk sol oda) → 12-A → 12-B → 12-C.
+- Oda sayısı: **1. kat 10, 2. kat 5** (tuvaletler hariç). Beşinci kat yok.
+- Dar odalarda mobilya aralıkları oda derinliğinden hesaplanır; masa/ranza/yastık sabit
+  koordinat kullanmaz. Kapı önünde mobilya bulunmaz.

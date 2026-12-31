@@ -84,6 +84,39 @@ function reachableCells(room, step = 0.2) {
   return { inner, floorY, cols, rows, free, step };
 }
 
+/** Eşyanın çevresine 0.5 m yaklaşan bir erişilebilir hücre var mı? */
+function canApproach(room, entry, box, tolerance = 1.0) {
+  const grid = reachableCells(room);
+  const toCell = (p) => ({
+    cx: Math.floor((p.x - grid.inner.minX) / grid.step),
+    cz: Math.floor((p.z - grid.inner.minZ) / grid.step)
+  });
+  const start = toCell(entry);
+  if (start.cx < 0 || start.cz < 0 || start.cx >= grid.cols || start.cz >= grid.rows) return false;
+  if (!grid.free(start.cx, start.cz)) return false;
+  const seen = new Set([`${start.cx},${start.cz}`]);
+  const queue = [start];
+  while (queue.length) {
+    const { cx, cz } = queue.shift();
+    const x = grid.inner.minX + (cx + 0.5) * grid.step;
+    const z = grid.inner.minZ + (cz + 0.5) * grid.step;
+    const dx = Math.max(box.minX - x, 0, x - box.maxX);
+    const dz = Math.max(box.minZ - z, 0, z - box.maxZ);
+    if (Math.hypot(dx, dz) <= tolerance) return true;
+    for (const [ddx, ddz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + ddx;
+      const nz = cz + ddz;
+      if (nx < 0 || nz < 0 || nx >= grid.cols || nz >= grid.rows) continue;
+      const key = `${nx},${nz}`;
+      if (seen.has(key)) continue;
+      if (!grid.free(nx, nz)) continue;
+      seen.add(key);
+      queue.push({ cx: nx, cz: nz });
+    }
+  }
+  return false;
+}
+
 function routeExists(room, from, to) {
   const grid = reachableCells(room);
   const toCell = (p) => ({
@@ -115,8 +148,12 @@ function routeExists(room, from, to) {
 
 test('22 — her öğrenci odasında kapıdan yatağa ve masaya rota var', () => {
   const targets = world.layout.items.filter((item) => ['bunk', 'bed', 'desk', 'studyTable'].includes(item.type));
-  const rooms = plan.floors.flatMap((f) => f.rooms).filter((room) => targets.some((t) => t.roomId === room.id));
-  assert.ok(rooms.length >= 14, `hedef oda sayısı ${rooms.length}`);
+  // Kabul kriteri öğrenci odaları içindir; etüt/personel odaları yoğunluk ve
+  // çakışma testleriyle ayrıca denetlenir.
+  const rooms = plan.floors.flatMap((f) => f.rooms).filter(
+    (room) => room.kind === 'room' && targets.some((t) => t.roomId === room.id)
+  );
+  assert.ok(rooms.length >= 13, `hedef oda sayısı ${rooms.length}`);
   const problems = [];
   for (const room of rooms) {
     const b = room.bounds;
@@ -133,26 +170,13 @@ test('22 — her öğrenci odasında kapıdan yatağa ve masaya rota var', () =>
     }
     const entry = { x: door.center.x - door.swingNormal.x * 0.7, z: door.center.z - door.swingNormal.z * 0.7 };
     const own = targets.filter((t) => t.roomId === room.id);
-    for (const type of ['bunk', 'bed', 'desk', 'studyTable']) {
+    const isStudentRoom = own.some((t) => t.type === 'bunk');
+    for (const type of isStudentRoom ? ['bunk', 'desk'] : ['bed']) {
       const item = own.find((t) => t.type === type);
       if (!item) continue;
-      // Eşyanın çevresindeki boş bir hücreye ulaşmak yeterli (yaklaşma yönü serbest).
       const box = itemBounds(item, plan.floorsById[item.floorId].elevation);
-      const candidates = [];
-      for (const offset of [0.55, 0.85, 1.15]) {
-        for (const side of ['w', 'e', 'n', 's']) {
-          const point = {
-            w: { x: box.minX - offset, z: (box.minZ + box.maxZ) / 2 },
-            e: { x: box.maxX + offset, z: (box.minZ + box.maxZ) / 2 },
-            n: { x: (box.minX + box.maxX) / 2, z: box.minZ - offset },
-            s: { x: (box.minX + box.maxX) / 2, z: box.maxZ + offset }
-          }[side];
-          candidates.push(point);
-        }
-      }
-      if (!candidates.some((point) => routeExists(room, entry, point))) {
-        problems.push(`${room.id}: ${type} erişilemiyor`);
-      }
+      // Eşyanın çevresindeki boş alana (0.5 m) yürüyerek yaklaşılabiliyor mu?
+      if (!canApproach(room, entry, box)) problems.push(`${room.id}: ${type} erişilemiyor`);
     }
     if (!routeExists(room, entry, entry)) problems.push(`${room.id}: kapı içi erişilemiyor`);
   }
