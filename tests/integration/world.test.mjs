@@ -109,7 +109,8 @@ test('Tur B: oda döşemesi zengin (lamba, terlik, çanta, çalışma masası)',
   assert.ok(counts.backpack >= 15, `sırt çantası ${counts.backpack}`);
   assert.ok(counts.wallShelf >= 15, `duvar rafı ${counts.wallShelf}`);
   assert.ok(counts.waterDispenser >= 3, `su sebili ${counts.waterDispenser}`);
-  assert.ok(counts.studyTable >= 4, `etüt masası ${counts.studyTable}`);
+  // Etüt salonu 2. katta tek sıra masa alır (oda 6.25 × 4.9 m); 2 masa × 6 sandalye.
+  assert.ok(counts.studyTable >= 2, `etüt masası ${counts.studyTable}`);
   assert.ok(world.layout.warnings.length === 0, 'yerleşim uyarısı var');
 });
 

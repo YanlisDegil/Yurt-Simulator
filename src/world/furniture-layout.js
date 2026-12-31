@@ -287,6 +287,49 @@ function layoutStudentRoom(layout, floor, room) {
   });
 }
 
+/**
+ * OYUNCUNUN ODASI — 102 (ALAN 12)
+ *
+ * Standart öğrenci odası döşemesinin üzerine kişisel eşyalar eklenir: yastık,
+ * battaniye, kitap, defter ve şarj kablosu. Hepsi dekoratif (solid: false) ve masa
+ * üstünde/ranzada durur; dolaşımı kapatmaz.
+ */
+function layoutPlayerRoom(layout, floor, room) {
+  layoutStudentRoom(layout, floor, room);
+  const { inner, centerZ, isWest, outerX, corridorX, towardRoom } = layout.orient(floor, room);
+  const cz = centerZ;
+  const bedX = outerX + towardRoom * 1.12;
+  const midX = (outerX + corridorX) / 2;
+
+  // Alt ranza yatağı: yastık baş uçta, battaniye ayak ucunda.
+  layout.add(floor, room, 'pillow', {
+    x: bedX, z: cz - 0.99 - 0.62, w: 0.52, d: 0.32, h: 0.12,
+    lift: 0.52, rotY: isWest ? Math.PI / 2 : -Math.PI / 2, solid: false, allowOverlap: true
+  });
+  layout.add(floor, room, 'blanket', {
+    x: bedX, z: cz - 0.99 + 0.5, w: 0.9, d: 0.6, h: 0.14,
+    lift: 0.52, rotY: isWest ? Math.PI / 2 : -Math.PI / 2, solid: false, allowOverlap: true
+  });
+
+  const deskX = corridorX - towardRoom * 0.33;
+  layout.add(floor, room, 'books', {
+    x: deskX - towardRoom * 0.12, z: cz - 1.16 - 0.16, w: 0.24, d: 0.17,
+    lift: 0.79, solid: false, allowOverlap: true
+  });
+  layout.add(floor, room, 'notebook', {
+    x: deskX + towardRoom * 0.02, z: cz - 1.16 + 0.12, w: 0.21, d: 0.28,
+    lift: 0.79, solid: false, allowOverlap: true
+  });
+  layout.add(floor, room, 'charger', {
+    x: deskX - towardRoom * 0.1, z: cz + 1.16, w: 0.1, d: 0.16,
+    lift: 0.79, solid: false, allowOverlap: true
+  });
+  // Odanın ışığı zaten tavan armatürü olarak gelir (architecture.buildLighting).
+
+  // Gardırop üstünde valiz/kitap kutusu yok; oda sade kalır.
+  void midX;
+}
+
 function layoutDining(layout, floor, room) {
   const { inner } = layout.orient(floor, room);
   const cz = (inner.minZ + inner.maxZ) / 2;
@@ -515,10 +558,15 @@ function layoutWetRoom(layout, floor, room, variant) {
   }
 
   layout.add(floor, room, 'mopSink', { x: inner.minX + 2.1, z: inner.maxZ - 0.5, w: 0.62, d: 0.52, h: 0.7 });
+  // Küçük ıslak hacimlerde (12. sınıf tuvaleti gibi) sabit z değerleri duvarın
+  // dışına taşıyordu; konum oda derinliğine göre sınırlanır.
   layout.add(floor, room, 'paperTowel', {
-    x: inner.maxX - 0.06, z: inner.minZ + 3.6, w: 0.3, d: 0.2, h: 1.35, rotY: -Math.PI / 2, solid: false, mount: true
+    x: inner.maxX - 0.06, z: Math.min(inner.minZ + 3.6, inner.maxZ - 0.5), w: 0.3, d: 0.2, h: 1.35,
+    rotY: -Math.PI / 2, solid: false, mount: true
   });
-  layout.add(floor, room, 'bin', { x: inner.maxX - 0.9, z: inner.minZ + 3.9, w: 0.34, d: 0.34, h: 0.62 });
+  layout.add(floor, room, 'bin', {
+    x: inner.maxX - 0.9, z: Math.min(inner.minZ + 3.9, inner.maxZ - 0.75), w: 0.34, d: 0.34, h: 0.62
+  });
   layout.add(floor, room, 'bench', {
     x: (inner.minX + inner.maxX) / 2 + 0.4, z: inner.maxZ - 0.35, w: 1.4, d: 0.42, h: 0.46, rotY: Math.PI
   });
@@ -526,11 +574,20 @@ function layoutWetRoom(layout, floor, room, variant) {
 
 function layoutStudy(layout, floor, room) {
   const { inner } = layout.orient(floor, room);
-  const columns = [inner.minX + 1.55, inner.minX + 3.95];
-  const rows = [inner.minZ + 2.1, inner.minZ + 8.6];
+  const width = inner.maxX - inner.minX;
+  const depth = inner.maxZ - inner.minZ;
+
+  // ALAN 15: masa ızgarası oda ölçüsünden türetilir; sabit z koordinatları
+  // salon küçüldüğünde masayı duvarın dışına taşırıyordu.
+  const columns = [inner.minX + width * 0.34, inner.minX + width * 0.72].filter(
+    (x) => x + 1.15 < inner.maxX - 0.25
+  );
+  const rowStep = 2.9;
+  const rows = [];
+  for (let z = inner.minZ + 2.0; z <= inner.maxZ - 2.0; z += rowStep) rows.push(z);
+
   for (const x of columns) {
     for (const z of rows) {
-      // Etüt salonunda ev yemek masası değil, lambalı uzun etüt masası kullanılır.
       layout.add(floor, room, 'studyTable', { x, z, w: 2.3, d: 0.92, h: 0.82 });
       for (const dx of [-0.75, 0, 0.75]) {
         for (const dz of [-0.83, 0.83]) {
@@ -545,31 +602,34 @@ function layoutStudy(layout, floor, room) {
     x: (inner.minX + inner.maxX) / 2 + 0.4, z: inner.maxZ - 0.05, w: 3.0, d: 0.06, h: 1.25,
     rotY: Math.PI, solid: false, mount: true
   });
-  for (const x of [inner.minX + 0.7, inner.minX + 2.2, inner.minX + 3.7]) {
-    layout.add(floor, room, 'bookshelf', { x, z: inner.minZ + 0.25, w: 1.3, d: 0.34, h: 1.9, rotY: 0 });
+  const shelfCount = Math.max(1, Math.min(3, Math.floor(width / 1.5)));
+  for (let i = 0; i < shelfCount; i += 1) {
+    layout.add(floor, room, 'bookshelf', {
+      x: inner.minX + 0.72 + i * 1.5, z: inner.minZ + 0.25, w: 1.3, d: 0.34, h: 1.9, rotY: 0
+    });
   }
-  layout.add(floor, room, 'plant', { x: inner.maxX - 0.6, z: inner.maxZ - 0.7, w: 0.8, d: 0.8, h: 1.5 });
+  layout.add(floor, room, 'plant', { x: inner.maxX - 0.55, z: inner.maxZ - 0.6, w: 0.7, d: 0.7, h: 1.5 });
   layout.add(floor, room, 'noticeboard', {
-    x: inner.minX + 0.04, z: inner.minZ + 2.1, w: 1.2, d: 0.05, h: 0.85, rotY: Math.PI / 2, solid: false, mount: true
+    x: inner.minX + 0.04, z: inner.minZ + Math.min(2.1, depth * 0.4), w: 1.2, d: 0.05, h: 0.85,
+    rotY: Math.PI / 2, solid: false, mount: true
   });
 
-  // --- Tur B: etüt salonu detayları -----------------------------------------
-  // Etüt bitiş saatini gösteren duvar saati (20:15 arası / 21:30 bitiş).
+  // Etüt bitiş saatini gösteren duvar saatleri.
   layout.add(floor, room, 'wallClock', {
-    x: inner.minX + 0.05, z: inner.minZ + 3.6, w: 0.36, d: 0.06, h: 0.36,
+    x: inner.minX + 0.05, z: inner.minZ + Math.min(3.2, depth * 0.55), w: 0.36, d: 0.06, h: 0.36,
     rotY: Math.PI / 2, solid: false, mount: true
   });
   layout.add(floor, room, 'wallClock', {
-    x: inner.minX + 0.05, z: inner.maxZ - 3.4, w: 0.36, d: 0.06, h: 0.36,
+    x: inner.minX + 0.05, z: inner.maxZ - Math.min(1.2, depth * 0.2), w: 0.36, d: 0.06, h: 0.36,
     rotY: Math.PI / 2, solid: false, mount: true
   });
-  // Su sebili kapı yanında, dolapların karşısında.
+  // Su sebili kapı yanında.
   layout.add(floor, room, 'waterDispenser', {
-    x: inner.maxX - 0.28, z: inner.minZ + 1.1, w: 0.4, d: 0.4, h: 1.05,
-    rotY: -Math.PI / 2
+    x: inner.maxX - 0.3, z: inner.minZ + 0.6, w: 0.4, d: 0.4, h: 1.05, rotY: -Math.PI / 2
   });
-  layout.add(floor, room, 'poster', {
-    x: inner.maxX - 0.08, z: inner.minZ + 3.2, w: 0.62, d: 0.03, h: 0.84,
+  layout.add(floor, room, 'bin', { x: inner.minX + 0.36, z: inner.maxZ - 0.42, w: 0.34, d: 0.34, h: 0.62 });
+  layout.add(floor, room, 'extinguisher', {
+    x: inner.maxX - 0.06, z: inner.maxZ - 1.4, w: 0.3, d: 0.25, h: 0.8,
     rotY: -Math.PI / 2, solid: false, mount: true
   });
 }
@@ -592,6 +652,55 @@ function layoutBasementRoom(layout, floor, room) {
     mount: true,
     rotY: isWest ? Math.PI / 2 : -Math.PI / 2
   });
+}
+
+/**
+ * TENİS ODASI (ALAN 13)
+ *
+ * Masa, file, raket askısı, top sepeti, skor tabelası ve duvar koruması. Ölçüler
+ * geçici: gerçek oda fotoğrafı olmadan "profesyonel saha standardı" iddia edilmez.
+ */
+function layoutTennis(layout, floor, room) {
+  const { inner, zones } = layout.roomContext(floor, room);
+  const cx = (inner.minX + inner.maxX) / 2;
+  const cz = (inner.minZ + inner.maxZ) / 2;
+  layout.add(floor, room, 'tableTennis', { x: cx, z: cz, w: 2.74, d: 1.52, h: 0.76, rotY: Math.PI / 2 });
+  layout.add(floor, room, 'bench', { x: inner.minX + 0.55, z: cz, w: 1.6, d: 0.42, h: 0.46, rotY: Math.PI / 2 });
+  layout.add(floor, room, 'scoreBoard', {
+    x: inner.maxX - 0.06, z: cz, w: 0.9, d: 0.06, h: 0.6, rotY: -Math.PI / 2, solid: false, mount: true
+  });
+  layout.add(floor, room, 'ballBasket', { x: inner.maxX - 0.45, z: inner.minZ + 0.45, w: 0.4, d: 0.4, h: 0.35 });
+  layout.add(floor, room, 'rackStand', { x: inner.minX + 0.4, z: inner.minZ + 0.4, w: 0.5, d: 0.3, h: 1.1 });
+  layout.add(floor, room, 'wallPad', {
+    x: cx, z: inner.maxZ - 0.04, w: 2.4, d: 0.06, h: 1.4, solid: false, mount: true
+  });
+  layout.add(floor, room, 'extinguisher', {
+    x: inner.minX + 0.06, z: inner.maxZ - 0.4, w: 0.3, d: 0.25, h: 0.78,
+    rotY: Math.PI / 2, solid: false, mount: true
+  });
+  void zones;
+}
+
+/**
+ * ÖĞRETMEN ODASI (ALAN 14)
+ *
+ * Yatak, komodin, masa, sandalye ve gardırop genel varlıklarla kurulur. Kişisel
+ * belge, fotoğraf veya isim taşıyan hiçbir nesne eklenmez; oda varsayılan olarak
+ * kilitli değildir ama görev bağlanana kadar dekoratif kalır.
+ */
+function layoutTeacherRoom(layout, floor, room) {
+  const { inner } = layout.orient(floor, room);
+  const cx = (inner.minX + inner.maxX) / 2;
+  const cz = (inner.minZ + inner.maxZ) / 2;
+  layout.add(floor, room, 'bed', { x: inner.maxX - 1.05, z: inner.minZ + 1.3, w: 1.0, d: 2.0, h: 0.55, rotY: Math.PI / 2 });
+  layout.add(floor, room, 'nightstand', { x: inner.maxX - 1.05, z: inner.minZ + 2.6, w: 0.45, d: 0.45, h: 0.55 });
+  layout.add(floor, room, 'desk', { x: inner.minX + 0.5, z: cz, w: 1.5, d: 0.7, h: 0.78, rotY: Math.PI / 2 });
+  layout.add(floor, room, 'chair', { x: inner.minX + 1.25, z: cz, w: 0.5, d: 0.5, h: 0.95, rotY: -Math.PI / 2 });
+  layout.add(floor, room, 'wardrobe', { x: inner.minX + 0.7, z: inner.minZ + 0.45, w: 1.2, d: 0.6, h: 2.0 });
+  layout.add(floor, room, 'wallClock', {
+    x: inner.maxX - 0.04, z: cz, w: 0.34, d: 0.06, h: 0.34, rotY: -Math.PI / 2, solid: false, mount: true
+  });
+  layout.add(floor, room, 'plant', { x: inner.minX + 0.5, z: inner.maxZ - 0.5, w: 0.7, d: 0.7, h: 1.3 });
 }
 
 function layoutCorridor(layout, floor, room) {
@@ -630,9 +739,9 @@ function layoutCorridor(layout, floor, room) {
     x: inner.maxX - 0.06, z: inner.maxZ - 3.4, w: 0.3, d: 0.25, h: 0.8,
     rotY: -Math.PI / 2, solid: false, mount: true
   });
-  layout.add(floor, room, 'plant', { x: inner.maxX - 0.4, z: inner.maxZ - 0.55, w: 0.55, d: 0.55, h: 1.25 });
+  layout.add(floor, room, 'plant', { x: inner.maxX - 0.34, z: inner.maxZ - 0.34, w: 0.5, d: 0.5, h: 1.25 });
   if (length > 12) {
-    layout.add(floor, room, 'plant', { x: inner.minX + 0.4, z: inner.maxZ - 0.55, w: 0.55, d: 0.55, h: 1.2 });
+    layout.add(floor, room, 'plant', { x: inner.minX + 0.34, z: inner.maxZ - 0.34, w: 0.5, d: 0.5, h: 1.2 });
   }
 }
 
@@ -680,6 +789,10 @@ export function buildFurnitureLayout(plan) {
 
   for (const floor of plan.floors) {
     for (const room of floor.rooms) {
+      if (room.id === 'l2-room-102') {
+        layoutPlayerRoom(layout, floor, room);
+        continue;
+      }
       if (room.id.includes('-room-') && room.label) {
         layoutStudentRoom(layout, floor, room);
         continue;
@@ -700,11 +813,22 @@ export function buildFurnitureLayout(plan) {
         case 'g-wc':
           layoutWetRoom(layout, floor, room, 'wc');
           break;
-        case 'l2-bath':
-          layoutWetRoom(layout, floor, room, 'bath');
+        case 'l2-g12-wc':
+          layoutWetRoom(layout, floor, room, 'wc');
           break;
         case 'l2-study':
           layoutStudy(layout, floor, room);
+          break;
+        case 'l2-g12-1':
+        case 'l2-g12-2':
+        case 'l2-g12-3':
+          layoutStudentRoom(layout, floor, room);
+          break;
+        case 'l2-tennis':
+          layoutTennis(layout, floor, room);
+          break;
+        case 'l2-teacher':
+          layoutTeacherRoom(layout, floor, room);
           break;
         case 'b-left-1':
           layoutBasementRoom(layout, floor, room);

@@ -151,10 +151,13 @@ export const ORIENTATION = Object.freeze({
   gateAction: 'Yatay başlat'
 });
 
+// ALAN 12: oyuncu 2. kattaki kendi odasında (102) başlar. Kamera duvara, yatağa
+// veya dolaba bakmaz: oda ortasına yakın, kuzeye (kapıya) bakar.
 export const SPAWN = Object.freeze({
-  floorId: 'ground',
-  position: Object.freeze([0, 0, 11.4]),
-  yaw: 0, // -Z yönüne (koridorun içine) bakar
+  floorId: 'level-2',
+  roomId: 'l2-room-102',
+  position: Object.freeze([4.3, 6.4, 11.6]),
+  yaw: 0,
   pitch: 0
 });
 

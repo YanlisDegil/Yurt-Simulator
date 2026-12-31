@@ -197,6 +197,35 @@ const GROUND = {
 // ÜST KATLAR
 // ---------------------------------------------------------------------------
 
+function normalizeRoomSpec(entry, floorId, side) {
+  if (typeof entry === 'string' || typeof entry === 'number') {
+    const token = String(entry);
+    const isLetter = /^[a-z]$/i.test(token);
+    return {
+      id: `${floorId}-room-${token}`,
+      name: isLetter ? `Oda ${token.toUpperCase()}` : `Öğrenci Odası ${token.toUpperCase()}`,
+      label: token.toUpperCase(),
+      kind: 'room',
+      detail: isLetter ? 'Geçici ad — oda numarası doğrulanmadı' : 'Öğrenci yatak odası',
+      provisional: isLetter,
+      doorLabel: token.toUpperCase(),
+      doorWidth: 0.95,
+      doorType: 'single'
+    };
+  }
+  return {
+    id: entry.id || `${floorId}-room-${entry.suffix}`,
+    name: entry.name,
+    label: entry.label ?? entry.name,
+    kind: entry.kind || 'room',
+    detail: entry.detail || '',
+    provisional: Boolean(entry.provisional),
+    doorLabel: entry.doorLabel ?? entry.label ?? '',
+    doorWidth: entry.doorWidth ?? 0.95,
+    doorType: entry.doorType || 'single'
+  };
+}
+
 function studentRoomFloor(config) {
   const {
     id,
@@ -233,38 +262,6 @@ function studentRoomFloor(config) {
       detail: `${shortLabel}. kat merdiven çekirdeği`
     })
   ];
-
-  leftBands.forEach((band, index) => {
-    const roomId = `${id}-room-${leftRooms[index]}`;
-    cells.push(cell(`c-${roomId}`, X_WEST, band[0], -HALF_CORRIDOR, band[1], roomId));
-    rooms.push(
-      room(roomId, id, `Öğrenci Odası ${leftRooms[index]}`, `c-${roomId}`, {
-        label: String(leftRooms[index]),
-        detail: 'Öğrenci yatak odası'
-      })
-    );
-  });
-  rightBands.forEach((band, index) => {
-    const roomId = `${id}-room-${rightRooms[index]}`;
-    cells.push(cell(`c-${roomId}`, HALF_CORRIDOR, band[0], X_EAST, band[1], roomId));
-    rooms.push(
-      room(roomId, id, `Öğrenci Odası ${rightRooms[index]}`, `c-${roomId}`, {
-        label: String(rightRooms[index]),
-        detail: 'Öğrenci yatak odası'
-      })
-    );
-  });
-  extraRooms.forEach((extra) => {
-    cells.push(cell(`c-${extra.id}`, extra.x[0], extra.z[0], extra.x[1], extra.z[1], extra.id, extra.kind || 'room'));
-    rooms.push(
-      room(extra.id, id, extra.name, `c-${extra.id}`, {
-        kind: extra.kind || 'room',
-        detail: extra.detail,
-        provisional: extra.provisional
-      })
-    );
-  });
-
   const doors = [
     {
       id: `p-${id}-corridor-hall`,
@@ -286,33 +283,73 @@ function studentRoomFloor(config) {
       swing: 'a'
     }
   ];
+  const windows = [
+    { id: `w-${id}-corridor-s`, cell: `${id}-corridor`, side: 'south', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 },
+    { id: `w-${id}-hall-n1`, cell: `${id}-hall`, side: 'north', at: 0.081, width: 1.4, height: 1.5, sill: 0.95 },
+    { id: `w-${id}-hall-n2`, cell: `${id}-hall`, side: 'north', at: 0.919, width: 1.4, height: 1.5, sill: 0.95 },
+    { id: `w-${id}-hall-w`, cell: `${id}-hall`, side: 'west', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 },
+    { id: `w-${id}-hall-e`, cell: `${id}-hall`, side: 'east', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 }
+  ];
 
-  leftBands.forEach((band, index) => {
-    doors.push({
-      id: `d-${id}-room-${leftRooms[index]}`,
-      type: 'single',
-      a: `${id}-corridor`,
-      b: `c-${id}-room-${leftRooms[index]}`,
-      at: 0.5,
-      width: 0.95,
-      label: String(leftRooms[index]),
-      swing: 'a'
+  const addSide = (specs, bands, side) => {
+    specs.forEach((entry, index) => {
+      const band = bands[index];
+      if (!band) return;
+      const spec = normalizeRoomSpec(entry, id, side);
+      const west = side === 'left';
+      cells.push(
+        cell(
+          `c-${spec.id}`,
+          west ? X_WEST : HALF_CORRIDOR,
+          band[0],
+          west ? -HALF_CORRIDOR : X_EAST,
+          band[1],
+          spec.id,
+          spec.kind
+        )
+      );
+      rooms.push(room(spec.id, id, spec.name, `c-${spec.id}`, {
+        kind: spec.kind,
+        detail: spec.detail,
+        provisional: spec.provisional,
+        label: spec.label
+      }));
+      doors.push({
+        id: `d-${spec.id}`,
+        type: spec.doorType,
+        a: `${id}-corridor`,
+        b: `c-${spec.id}`,
+        at: 0.5,
+        width: spec.doorWidth,
+        label: spec.doorLabel,
+        swing: 'a'
+      });
+      // Her oda dış cepheye bir pencere alır (batı/doğu); koridora bakan yüz kapalı.
+      windows.push({
+        id: `w-${spec.id}`,
+        cell: `c-${spec.id}`,
+        side: west ? 'west' : 'east',
+        at: 0.5,
+        width: Math.min(1.8, Math.max(1.0, (band[1] - band[0]) * 0.45)),
+        height: 1.5,
+        sill: 0.95
+      });
     });
-  });
-  rightBands.forEach((band, index) => {
-    doors.push({
-      id: `d-${id}-room-${rightRooms[index]}`,
-      type: 'single',
-      a: `${id}-corridor`,
-      b: `c-${id}-room-${rightRooms[index]}`,
-      at: 0.5,
-      width: 0.95,
-      label: String(rightRooms[index]),
-      swing: 'a'
-    });
-  });
+  };
+
+  addSide(leftRooms, leftBands, 'left');
+  addSide(rightRooms, rightBands, 'right');
 
   extraRooms.forEach((extra) => {
+    cells.push(cell(`c-${extra.id}`, extra.x[0], extra.z[0], extra.x[1], extra.z[1], extra.id, extra.kind || 'room'));
+    rooms.push(
+      room(extra.id, id, extra.name, `c-${extra.id}`, {
+        kind: extra.kind || 'room',
+        detail: extra.detail,
+        provisional: extra.provisional,
+        label: extra.label || null
+      })
+    );
     doors.push({
       id: `d-${extra.id}`,
       type: extra.doorType || 'single',
@@ -323,55 +360,10 @@ function studentRoomFloor(config) {
       label: extra.doorLabel || '',
       swing: 'a'
     });
+    for (const win of extra.windows || []) {
+      windows.push({ id: `w-${extra.id}-${win.side}-${Math.round((win.at || 0) * 100)}`, cell: `c-${extra.id}`, ...win });
+    }
   });
-
-  const windows = [
-    { id: `w-${id}-corridor-s`, cell: `${id}-corridor`, side: 'south', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 },
-    { id: `w-${id}-hall-n1`, cell: `${id}-hall`, side: 'north', at: 0.081, width: 1.4, height: 1.5, sill: 0.95 },
-    { id: `w-${id}-hall-n2`, cell: `${id}-hall`, side: 'north', at: 0.919, width: 1.4, height: 1.5, sill: 0.95 },
-    { id: `w-${id}-stair-n`, cell: `${id}-stair-main`, side: 'north', at: 0.5, width: 1.8, height: 1.6, sill: 1.4 }
-  ];
-
-  leftBands.forEach((band, index) => {
-    windows.push({
-      id: `w-${id}-room-${leftRooms[index]}`,
-      cell: `c-${id}-room-${leftRooms[index]}`,
-      side: 'west',
-      at: 0.5,
-      width: 1.7,
-      height: 1.5,
-      sill: 0.95
-    });
-  });
-  rightBands.forEach((band, index) => {
-    windows.push({
-      id: `w-${id}-room-${rightRooms[index]}`,
-      cell: `c-${id}-room-${rightRooms[index]}`,
-      side: 'east',
-      at: 0.5,
-      width: 1.7,
-      height: 1.5,
-      sill: 0.95
-    });
-  });
-
-  extraRooms.forEach((extra) => {
-    (extra.windows || []).forEach((win, index) => {
-      windows.push({
-        id: `w-${extra.id}-${index}`,
-        cell: `c-${extra.id}`,
-        side: win.side,
-        at: win.at,
-        width: win.width || 1.6,
-        height: win.height || 1.5,
-        sill: win.sill ?? 0.95
-      });
-    });
-  });
-
-  const holes = [
-    { rect: { minX: WELLS.main.x1, minZ: WELLS.main.z1, maxX: WELLS.main.x2, maxZ: -10.38 } }
-  ];
 
   return {
     id,
@@ -384,7 +376,9 @@ function studentRoomFloor(config) {
     rooms,
     doors,
     windows,
-    holes,
+    // Merdiven kuyusu boşluğu: üst kat döşemesi, aşağıdan gelen merdivenin
+    // tepesinde kör duvar oluşturmaz (ALAN 11).
+    holes: [{ rect: { minX: WELLS.main.x1, minZ: WELLS.main.z1, maxX: WELLS.main.x2, maxZ: -10.38 } }],
     numbering: { base: numberBase, count: roomCount }
   };
 }
@@ -400,64 +394,125 @@ const LEVEL1 = studentRoomFloor({
   description: 'Öğrenci odaları ve kat holü',
   leftBands: LEVEL1_LEFT,
   rightBands: LEVEL1_RIGHT,
-  leftRooms: [101, 102, 103, 104, 105],
-  rightRooms: [106, 107, 108, 109, 110],
-  numberBase: 101,
+  // ALAN 10: 101/102 kullanıcı bilgisine göre 2. katta. 1. kattaki oda numaraları
+  // doğrulanmadığı için geçici harf etiketleri kullanılır (Oda A … Oda J).
+  leftRooms: ['a', 'b', 'c', 'd', 'e'],
+  rightRooms: ['f', 'g', 'h', 'i', 'j'],
+  numberBase: null,
   roomCount: 10
 });
 
-const LEVEL2_LEFT_ROOMS = splitRange(-1.84, Z_SOUTH, 4);
-const LEVEL2_RIGHT_ROOMS = [splitRange(Z_HALL_SOUTH, 2.12, 2)[0], splitRange(Z_HALL_SOUTH, 2.12, 2)[1]];
+// ---------------------------------------------------------------------------
+// 2. KAT (ALAN 11–16)
+// ---------------------------------------------------------------------------
+//
+// Kullanıcı bilgisine göre sağ (doğu) blokta merdiven sahanlığından güneye doğru
+// sıra: TENİS → ÖĞRETMEN ODASI → 101 → 102. Sol (batı) blokta ilk mekân ETÜT
+// SALONU, devamında 12. sınıf kanadı (üç oda) ve kanat tuvaleti. Oda 102 oyuncunun
+// odasıdır ve sağ bloğun güney ucundadır.
+//
+// "3. Kat" ifadesi beşinci kat üretmez; 12. sınıf alanı `grade-12-wing` alt bölgesidir.
+
+const LEVEL2_RIGHT_BANDS = splitRange(Z_HALL_SOUTH, Z_SOUTH, 4);
+const LEVEL2_LEFT_BANDS = [
+  [Z_HALL_SOUTH, -0.9],
+  [-0.9, 3.0],
+  [3.0, 6.9],
+  [6.9, 10.8],
+  [10.8, Z_SOUTH]
+];
 
 const LEVEL2 = studentRoomFloor({
   id: 'level-2',
   label: FLOOR_CONTRACT['level-2'].label,
   shortLabel: FLOOR_CONTRACT['level-2'].shortLabel,
   elevation: FLOOR_CONTRACT['level-2'].elevation,
-  description: 'Öğrenci odaları, ortak banyo ve etüt salonu',
-  leftBands: LEVEL2_LEFT_ROOMS,
-  rightBands: LEVEL2_RIGHT_ROOMS,
-  leftRooms: [201, 202, 203, 204],
-  rightRooms: [205, 206],
-  numberBase: 201,
-  roomCount: 6,
-  extraRooms: [
-    {
-      id: 'l2-bath',
-      name: 'Ortak Banyo',
-      x: [X_WEST, -HALF_CORRIDOR],
-      z: [Z_HALL_SOUTH, -1.84],
-      kind: 'wet',
-      provisional: true,
-      detail: 'Geçici yerleşim — sıhhi tesisat konumu doğrulanmadı',
-      doorAt: 0.5,
-      doorWidth: 1.0,
-      doorLabel: 'BANYO',
-      windows: [
-        { side: 'west', at: 0.3, width: 1.0, height: 0.7, sill: 1.75 },
-        { side: 'west', at: 0.7, width: 1.0, height: 0.7, sill: 1.75 }
-      ]
-    },
+  description: 'Tenis odası, öğretmen odası, odalar 101–102, etüt salonu ve 12. sınıf kanadı',
+  leftBands: LEVEL2_LEFT_BANDS,
+  rightBands: LEVEL2_RIGHT_BANDS,
+  leftRooms: [
     {
       id: 'l2-study',
       name: 'Etüt Salonu',
-      x: [HALF_CORRIDOR, X_EAST],
-      z: [2.12, Z_SOUTH],
+      label: 'ETÜT',
       kind: 'hall',
+      detail: 'Semih’in yoklama ve çalışma merkezi; merdivenin karşısında',
       provisional: true,
-      detail: 'Geçici yerleşim — ortak çalışma alanı varsayımı',
       doorType: 'double',
       doorWidth: 1.6,
-      doorAt: 0.5,
-      doorLabel: 'ETÜT',
-      windows: [
-        { side: 'east', at: 0.22, width: 2.0, height: 1.6, sill: 0.95 },
-        { side: 'east', at: 0.55, width: 2.0, height: 1.6, sill: 0.95 },
-        { side: 'east', at: 0.85, width: 2.0, height: 1.6, sill: 0.95 },
-        { side: 'south', at: 0.6, width: 2.0, height: 1.6, sill: 0.95 }
-      ]
+      doorLabel: 'ETÜT'
+    },
+    {
+      id: 'l2-g12-1',
+      name: '12. Sınıf Odası 1',
+      label: '12-A',
+      detail: '12. sınıf kanadı — geçici konum',
+      provisional: true,
+      doorLabel: '12-A'
+    },
+    {
+      id: 'l2-g12-2',
+      name: '12. Sınıf Odası 2',
+      label: '12-B',
+      detail: '12. sınıf kanadı — geçici konum',
+      provisional: true,
+      doorLabel: '12-B'
+    },
+    {
+      id: 'l2-g12-3',
+      name: '12. Sınıf Odası 3',
+      label: '12-C',
+      detail: '12. sınıf kanadı — geçici konum',
+      provisional: true,
+      doorLabel: '12-C'
+    },
+    {
+      id: 'l2-g12-wc',
+      name: '12. Sınıf Tuvaleti',
+      label: 'WC',
+      kind: 'wet',
+      detail: 'Kanat tuvaleti — geçici konum',
+      provisional: true,
+      doorLabel: 'WC',
+      doorWidth: 1.0
     }
-  ]
+  ],
+  rightRooms: [
+    {
+      id: 'l2-tennis',
+      name: 'Tenis Odası',
+      label: 'TENİS',
+      detail: 'Masa tenisi — ölçüler geçici',
+      provisional: true,
+      doorType: 'double',
+      doorWidth: 1.5,
+      doorLabel: 'TENİS'
+    },
+    {
+      id: 'l2-teacher',
+      name: 'Öğretmen Odası',
+      label: 'ÖĞRETMEN',
+      detail: 'Nöbetçi öğretmen odası — kişisel eşya yok',
+      provisional: true,
+      doorLabel: 'ÖĞRETMEN'
+    },
+    {
+      id: 'l2-room-101',
+      name: 'Oda 101',
+      label: '101',
+      detail: 'Öğrenci odası',
+      doorLabel: '101'
+    },
+    {
+      id: 'l2-room-102',
+      name: 'Oda 102',
+      label: '102',
+      detail: 'Oyuncunun odası',
+      doorLabel: '102'
+    }
+  ],
+  numberBase: 101,
+  roomCount: 2
 });
 
 // ---------------------------------------------------------------------------

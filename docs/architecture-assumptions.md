@@ -98,3 +98,36 @@ kapı açıklıklarında kesme; "hiçbir duvar aynı hücrenin iki yanını kapa
 | Sefa durağı (5.95, −4.92) servis tarafına taşındı | Önceki durak (5.6, 1.6) **bir masanın içine** düşüyordu; NPC masanın içinde duruyordu | aynı test: `Sefa masanın içinde duruyor` |
 | Müdür odası: masa, 3 sandalye, evrak rafı, dolap, isimlik, duvar saati; personel odası: 3 masa, dolap, askılık, duvar saati | İki oda ayrı kimlik taşımalı | aynı test: `09 — …` |
 | Girişte `YEMEKHANE →` ve `← YÖNETİM` levhaları | Sağ/sol okunabilirliği metinle desteklenir | `07 — girişte yön levhaları` |
+
+## Üst kat düzeni (ALAN 10–16)
+
+### 1. kat — geçici harf etiketleri
+
+Kullanıcı 101 ve 102'yi **2. katta sağ tarafta** tarif ettiği için 1. kattaki
+101–110 numaraları kaldırıldı. Numaralar doğrulanmadığı için odalar `Oda A … Oda J`
+olarak, `provisional: true` ile gösterilir; kapı etiketleri de `A … J`.
+
+Eski kayıtlar `src/data/room-migration.js` ile göç eder (`LEGACY_ROOM_MAP`).
+Bilinmeyen kimlikte oyuncu kat koridoruna düşürülür — oyun kilitlenmez.
+
+### 2. kat — kullanıcı sıralaması
+
+| Blok | Sıra (merdiven sahanlığından güneye) | Kimlik |
+|---|---|---|
+| Sağ (doğu) | Tenis Odası → Öğretmen Odası → Oda 101 → Oda 102 | `l2-tennis`, `l2-teacher`, `l2-room-101`, `l2-room-102` |
+| Sol (batı) | Etüt Salonu → 12. Sınıf Odası 1–3 → Kanat Tuvaleti | `l2-study`, `l2-g12-1…3`, `l2-g12-wc` |
+
+- **Oda 102 oyuncunun odasıdır**, sağ bloğun güney ucundadır ve doğuş noktası artık
+  oradadır (`SPAWN = level-2 / l2-room-102 / [4.3, 6.4, 11.6]`, kuzeye bakar).
+- 12. sınıf alanı `grade-12-wing` alt bölgesidir: haritada "12. Sınıf Bölümü (geçici
+  konum)" etiketiyle kesikli çerçeve olarak çizilir; **beşinci kat yoktur**.
+- Öğretmen odası yalnız genel eşya taşır (yatak, komodin, masa, sandalye, gardırop,
+  duvar saati). Kişisel belge/fotoğraf/isimlik yoktur; oda `provisional`.
+- Tenis odası masa tenisi masası, file, raket askısı, top sepeti, skor tabelası ve
+  duvar koruma minderi taşır; top fiziği `src/game/tennis.js` içinde oda sınırlarına
+  hapsedilmiştir (test: 3000 tik boyunca odadan kaçmaz).
+
+### Ölçü durumu
+
+Oda bandı genişlikleri 14.8 × 28 m blokout varsayımından türetilmiştir; kapı
+konumları, kanat sınırları ve tenis odası ölçüleri **geçici**dir.

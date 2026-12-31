@@ -154,3 +154,7 @@ cihazda yürüme hissi doğrulanmamıştır.
 |---|---|---|
 | `tests/unit/basement.test.mjs` | Bodrum: 4 geçici alan adı, nötr eşya, kısıtlı ışık profili, 3 yön levhası, dört alana yürüyüş | ALAN 06 |
 | `tests/unit/ground-floor.test.mjs` | Koridor oranı, yemekhane doğu/yönetim batı, çift kanat kapı, 8 masa/48 sandalye/16 donanım, Sefa tek tüccar ve masa dışı durak, iki ofisin ayrı kimliği, kapı yayı çakışması | ALAN 07–09 |
+
+| Dosya | Kapsam | Alan |
+|---|---|---|
+| `tests/unit/upper-floor.test.mjs` | 1. kat harf etiketleri + kayıt göçü, 2. kat sıralaması, oda 102 ve spawn, tenis odası ve mini oyun (3000 tik sınır testi), öğretmen odası, etüt salonu/Semih, 12. sınıf kanadı | 10–16 |

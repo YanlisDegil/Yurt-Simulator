@@ -63,12 +63,13 @@ export const NPC_DEFINITIONS = Object.freeze([
     homeRoomId: 'l2-study',
     speed: 1.0,
     stations: {
-      _default: { roomId: 'l2-study', x: 4.2, z: 10.6, rotY: Math.PI, label: 'etüt masasında' },
-      'study-1': { roomId: 'l2-study', x: 4.2, z: 10.6, rotY: Math.PI, label: 'etüt masasında' },
-      break: { roomId: 'l2-study', x: 3.0, z: 3.4, rotY: 0, label: 'kapının yanında' },
-      'study-2': { roomId: 'l2-study', x: 4.2, z: 10.6, rotY: Math.PI, label: 'etüt masasında' },
+      // ALAN 15: etüt salonu sol bloğun kuzeyinde; Semih masaların arasında durur.
+      _default: { roomId: 'l2-study', x: -4.1, z: -3.4, rotY: Math.PI / 2, label: 'etüt masasında' },
+      'study-1': { roomId: 'l2-study', x: -4.1, z: -3.4, rotY: Math.PI / 2, label: 'etüt masasında' },
+      break: { roomId: 'l2-study', x: -1.9, z: -1.9, rotY: 0, label: 'kapının yanında' },
+      'study-2': { roomId: 'l2-study', x: -4.1, z: -3.4, rotY: Math.PI / 2, label: 'etüt masasında' },
       morning: { roomId: 'level-2-hall', x: 0.4, z: -7.4, rotY: Math.PI, label: 'hole bakan' },
-      'lights-out': { roomId: 'level-2-room-204', x: -5.2, z: 12.1, rotY: 0, label: 'odasında' }
+      'lights-out': { roomId: 'l2-g12-1', x: -4.3, z: 0.6, rotY: Math.PI / 2, label: 'odasında' }
     }
   },
   {
@@ -88,16 +89,16 @@ export const NPC_DEFINITIONS = Object.freeze([
     },
     face: { brow: 1.0, smile: 0.5, eye: 1.0 },
     floorId: 'level-2',
-    homeRoomId: 'level-2-room-201',
+    homeRoomId: 'l2-room-101',
     speed: 1.25,
     stations: {
-      _default: { roomId: 'level-2-room-201', x: -5.4, z: 0.2, rotY: Math.PI / 2, label: 'odasında' },
+      _default: { roomId: 'l2-room-101', x: 4.3, z: 6.5, rotY: Math.PI, label: 'odasında' },
       free: { roomId: 'level-2-corridor', x: 0, z: 3.2, rotY: Math.PI, label: 'koridorda' },
-      'study-1': { roomId: 'l2-study', x: 5.4, z: 6.4, rotY: Math.PI, label: 'etütte' },
-      'study-2': { roomId: 'l2-study', x: 5.4, z: 7.6, rotY: Math.PI, label: 'etütte' },
+      'study-1': { roomId: 'l2-study', x: -4.0, z: -2.6, rotY: Math.PI, label: 'etütte' },
+      'study-2': { roomId: 'l2-study', x: -4.0, z: -4.0, rotY: Math.PI, label: 'etütte' },
       break: { roomId: 'level-2-corridor', x: 0, z: 1.2, rotY: 0, label: 'koridorda' },
-      evening: { roomId: 'level-2-room-201', x: -5.4, z: 0.2, rotY: Math.PI / 2, label: 'odasında' },
-      'lights-out': { roomId: 'level-2-room-201', x: -5.4, z: 0.2, rotY: Math.PI / 2, label: 'odasında' }
+      evening: { roomId: 'l2-room-101', x: 4.3, z: 6.5, rotY: Math.PI, label: 'odasında' },
+      'lights-out': { roomId: 'l2-room-101', x: 4.3, z: 6.5, rotY: Math.PI, label: 'odasında' }
     }
   }
 ]);

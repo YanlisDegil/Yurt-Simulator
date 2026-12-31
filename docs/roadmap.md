@@ -22,13 +22,13 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 07 | Zemin kat ana koridoru | TAMAM | uzun-dar oran, yemekhane doğu/yönetim batı, çift kanat kapı, 2 yön levhası |
 | 08 | Zemin kat yemekhane | KISMEN | 8 masa / 48 sandalye / 16 sofra donanımı / tepsi kızağı / sebil; mağaza paneli 40+50 açık |
 | 09 | Zemin kat müdür ve personel odaları | TAMAM | iki oda ayrı kimlik: isimlik/askılık/saat + kapı yayı testi |
-| 10 | Birinci kat oda planı | KISMEN | 1. kat odaları var |
-| 11 | İkinci kat yeni oda sıralaması | KISMEN | 2. kat odaları var |
-| 12 | 102 numaralı oda - oyuncunun ana odası | KISMEN | oda 201 var; 102 eşlemesi yok |
-| 13 | Tenis odası | AÇIK | — |
-| 14 | Öğretmenin kaldığı oda | AÇIK | — |
-| 15 | Sol kanat etüt salonu | KISMEN | l2-study var |
-| 16 | 12. sınıflar küçük bölümü | AÇIK | — |
+| 10 | Birinci kat oda planı | TAMAM | Oda A–J geçici etiketler + room-migration.js (18 eşleme) + test |
+| 11 | İkinci kat yeni oda sıralaması | TAMAM | sağ: tenis→öğretmen→101→102, sol: etüt→12-A/B/C→WC + test |
+| 12 | 102 numaralı oda - oyuncunun ana odası | TAMAM | l2-room-102, spawn içinde, yastık/battaniye/kitap/defter/şarj + test |
+| 13 | Tenis odası | KISMEN | oda + masa/file/raket/sepet/skor/pano; top fiziği tennis.js (3000 tik); 3B top ve HUD 47/48 açık |
+| 14 | Öğretmenin kaldığı oda | TAMAM | yatak/komodin/masa/gardırop/saat, kişisel belge yok |
+| 15 | Sol kanat etüt salonu | KISMEN | masa/sandalye/pano/saat/sebil + Semih durağı; saat fazına göre görsel durum açık |
+| 16 | 12. sınıflar küçük bölümü | TAMAM | 3 oda + WC, alt bölge haritada etiketli, 4 kat korunuyor |
 | 17 | Tuvalet, banyo ve ıslak hacimler | KISMEN | ıslak hacimler var |
 | 18 | Kapılar, menteşeler ve duvar açıklıkları | KISMEN | kapı geometrisi + test var |
 | 19 | Pencereler, cephe ve dış mekân | KISMEN | pencere/cephe var |

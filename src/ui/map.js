@@ -7,7 +7,7 @@
  * kat etiketi arayüze sızamaz (ALAN 04).
  */
 
-import { floorOptions, isKnownFloor } from '../data/floors.js';
+import { floorOptions, isKnownFloor, SUB_AREAS } from '../data/floors.js';
 
 const KIND_COLORS = {
   corridor: '#2b3137',
@@ -141,6 +141,46 @@ export function createMapOverlay({ plan, locator, onFloorChange }) {
     }
 
     ctx.restore();
+
+    // ALAN 16: 12. sınıf kanadı haritada ayrı alt bölge olarak işaretlenir.
+    // Beşinci kat değildir; 2. katın içinde geçici konumlu bir kanattır.
+    for (const area of Object.values(SUB_AREAS)) {
+      if (area.floorId !== floorId) continue;
+      const rooms = (area.roomIds || [])
+        .map((id) => locator.floorById(floorId)?.rooms.find((r) => r.id === id))
+        .filter(Boolean);
+      if (!rooms.length) continue;
+      const box = rooms.reduce(
+        (acc, room) => ({
+          minX: Math.min(acc.minX, room.bounds.minX),
+          maxX: Math.max(acc.maxX, room.bounds.maxX),
+          minZ: Math.min(acc.minZ, room.bounds.minZ),
+          maxZ: Math.max(acc.maxZ, room.bounds.maxZ)
+        }),
+        { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }
+      );
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,196,90,0.75)';
+      ctx.setLineDash([6 * dpr, 4 * dpr]);
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.strokeRect(
+        offsetX + box.minX * scale,
+        offsetY + box.minZ * scale,
+        (box.maxX - box.minX) * scale,
+        (box.maxZ - box.minZ) * scale
+      );
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,214,140,0.9)';
+      ctx.font = `600 ${11 * dpr}px "Segoe UI", Roboto, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        area.mapLabel,
+        offsetX + ((box.minX + box.maxX) / 2) * scale,
+        offsetY + ((box.minZ + box.maxZ) / 2) * scale
+      );
+      ctx.restore();
+    }
 
     ctx.fillStyle = 'rgba(160,175,190,0.75)';
     ctx.textAlign = 'center';

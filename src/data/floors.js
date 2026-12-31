@@ -62,7 +62,9 @@ export const SUB_AREAS = Object.freeze({
   'grade-12-wing': Object.freeze({
     id: 'grade-12-wing',
     floorId: 'level-2',
-    label: '12. Sınıflar Bölümü',
+    label: '12. Sınıf Bölümü',
+    mapLabel: '12. Sınıf Bölümü (geçici konum)',
+    roomIds: Object.freeze(['l2-g12-1', 'l2-g12-2', 'l2-g12-3']),
     provisional: true,
     raisesFloorCount: false,
     note: '“3. Kat” ifadesi beşinci kat olarak yorumlanmaz; 2. kattaki ayrı kanattır.'

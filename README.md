@@ -23,7 +23,7 @@ Dört kat (bodrum + zemin + 1. kat + 2. kat), gerçek merdivenler, kapılar ve m
 | Diyalog | Saate duyarlı veri ağacı, Türkçe panel, klavye/dokunmatik seçenekler |
 | Gün programı | Etüt 19:00–20:00, teneffüs 20:00–20:15, ikinci etüt 20:15–21:30 |
 | Görsel kalite | z-fighting yok (ölçülen 0 çakışma), ahşap/rıht/burunlu merdiven, süpürgelik |
-| Testler | 218 Node testi (birim + entegrasyon) + 184+ statik kontrol |
+| Testler | 232 Node testi (birim + entegrasyon) + 184+ statik kontrol |
 
 Bu sürümde **tarayıcı içi otomatik test çalıştırılmadı** (geliştirme ortamında tarayıcı yok).
 Tarayıcı davranışı için `docs/testing.md` içindeki manuel kontrol listesi kullanılmalıdır.

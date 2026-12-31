@@ -11,7 +11,20 @@
 
 import { seededRandom } from '../core/math.js';
 
-const rand = seededRandom(20261229);
+/**
+ * Kitap dizisi gibi değişken sayıda parça üreten süslemeler, modül düzeyindeki
+ * paylaşılan üreteci kullanırsa iki montaj aynı süreçte farklı sayıda parça üretir
+ * (testlerde determinizm kaybı). Bu yüzden her öğe kendi tohumundan üretir.
+ */
+function itemRandom(item) {
+  let hash = 2166136261;
+  const key = `${item.type}:${item.id}`;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return seededRandom(hash);
+}
 
 function b(mat, c, s, options = {}) {
   return {
@@ -157,6 +170,7 @@ const BUILDERS = {
 
   shelf(item) {
     const { w, d, h } = item;
+    const rand = itemRandom(item);
     const parts = [
       b('woodDark', [-w / 2 + 0.02, h / 2, 0], [0.04, h, d]),
       b('woodDark', [w / 2 - 0.02, h / 2, 0], [0.04, h, d]),
@@ -639,6 +653,163 @@ const BUILDERS = {
         b('metal', [0, h / 2 + 0.01, d * 0.12], [w * 0.86, h * 0.55, 0.008], { rot: [-0.35, 0, 0] })
       ]
     };
+  },
+
+  /** Kitap yığını (3 kitap). */
+  books(item) {
+    const { w = 0.24, d = 0.17 } = item;
+    const parts = [];
+    const colors = ['accent', 'paper', 'woodDark'];
+    for (let i = 0; i < 3; i += 1) {
+      parts.push(b(colors[i % colors.length], [0, 0.018 + i * 0.032, 0], [w - i * 0.01, 0.028, d], {
+        rot: [0, i * 0.12, 0]
+      }));
+    }
+    return { parts };
+  },
+
+  /** Defter + kalem. */
+  notebook(item) {
+    const { w = 0.21, d = 0.28 } = item;
+    return {
+      parts: [
+        b('paper', [0, 0.008, 0], [w, 0.012, d]),
+        b('black', [0, 0.015, 0], [w + 0.005, 0.002, d * 0.15]),
+        b('metal', [w / 2 + 0.02, 0.012, -d / 4], [0.008, 0.008, 0.14], { rot: [0, 0.3, 0] })
+      ]
+    };
+  },
+
+  /** Şarj kablosu + telefon. */
+  charger(item) {
+    return {
+      parts: [
+        b('black', [0, 0.01, 0], [0.07, 0.014, 0.14]),
+        b('lightPanel', [0, 0.005, 0.02], [0.058, 0.002, 0.11]),
+        b('black', [-0.09, 0.006, -0.04], [0.18, 0.006, 0.008], { rot: [0, 0.5, 0] }),
+        b('black', [-0.16, 0.006, -0.11], [0.008, 0.006, 0.16], { rot: [0, 0.2, 0] })
+      ]
+    };
+  },
+
+  /** Yastık. */
+  pillow(item) {
+    const { w = 0.52, d = 0.32, h = 0.12 } = item;
+    return {
+      parts: [
+        b('paper', [0, h / 2, 0], [w, h, d]),
+        b('fabric', [0, h / 2, -d * 0.42], [w * 0.96, h * 0.8, 0.02])
+      ]
+    };
+  },
+
+  /** Katlanmış battaniye. */
+  blanket(item) {
+    const { w = 0.92, d = 0.62, h = 0.14 } = item;
+    return {
+      parts: [
+        b('fabric', [0, h / 2, 0], [w, h, d]),
+        b('accent', [0, h - 0.02, 0], [w + 0.02, 0.03, d * 0.28])
+      ]
+    };
+  },
+
+  /** Tek kişilik yatak (öğretmen odası). Ranza değil. */
+  bed(item) {
+    const { w = 1.0, d = 2.0, h = 0.55 } = item;
+    const parts = [
+      b('woodDark', [0, 0.16, 0], [w, 0.16, d]),
+      b('wood', [0, h - 0.1, 0], [w - 0.06, 0.2, d - 0.06])
+    ];
+    for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) {
+      for (const z of [-d / 2 + 0.05, d / 2 - 0.05]) {
+        parts.push(b('woodDark', [x, 0.08, z], [0.06, 0.16, 0.06]));
+      }
+    }
+    parts.push(b('paper', [0, h + 0.015, -d / 2 + 0.28], [w - 0.22, 0.05, 0.34]));
+    parts.push(b('fabric', [0, h + 0.005, d * 0.14], [w - 0.1, 0.06, d * 0.56]));
+    parts.push(b('woodDark', [0, h * 0.55, -d / 2 + 0.02], [w, h * 0.9, 0.05]));
+    return { parts };
+  },
+
+  /** Komodin: gövde + iki çekmece + üst tabla. */
+  nightstand(item) {
+    const { w = 0.45, d = 0.45, h = 0.55 } = item;
+    const parts = [
+      b('wood', [0, h / 2, 0], [w, h, d]),
+      b('woodDark', [0, h / 2 + 0.08, d / 2 + 0.005], [w - 0.06, 0.18, 0.02]),
+      b('metal', [0, h / 2 + 0.08, d / 2 + 0.02], [0.08, 0.02, 0.02])
+    ];
+    return { parts };
+  },
+
+  /** Masa tenisi masası: tabliye, çizgiler, file ve ayaklar. */
+  tableTennis(item) {
+    const { w = 2.74, d = 1.52, h = 0.76 } = item;
+    const parts = [
+      b('plant', [0, h, 0], [w, 0.03, d]),
+      b('paper', [0, h + 0.016, 0], [w - 0.04, 0.004, 0.02]),
+      b('paper', [0, h + 0.016, 0], [0.02, 0.004, d - 0.04]),
+      b('black', [0, h + 0.09, 0], [0.01, 0.14, d + 0.3]),
+      b('paper', [0, h + 0.165, 0], [0.012, 0.01, d + 0.3])
+    ];
+    for (const x of [-w / 4, w / 4]) {
+      for (const z of [-d / 4, d / 4]) {
+        parts.push(b('metal', [x, h / 2, z], [0.05, h, 0.05]));
+      }
+    }
+    return { parts };
+  },
+
+  /** Skor tabelası: çerçeve + koyu panel (skor HUD'dan okunur). */
+  scoreBoard(item) {
+    const { w = 0.9, h = 0.6 } = item;
+    return {
+      parts: [
+        b('black', [0, h / 2, 0], [w, h, 0.05]),
+        b('metal', [0, h / 2, 0.03], [w - 0.06, h - 0.06, 0.01]),
+        b('lightPanel', [0, h / 2, 0.04], [w - 0.14, h - 0.14, 0.006])
+      ]
+    };
+  },
+
+  /** Top sepeti: silindirik sepet + toplar. */
+  ballBasket(item) {
+    const { w = 0.4, h = 0.35 } = item;
+    const parts = [
+      cyl('woodDark', [0, h / 2, 0], w / 2, h),
+      cyl('black', [0, h + 0.01, 0], w / 2 - 0.03, 0.01)
+    ];
+    for (let i = 0; i < 5; i += 1) {
+      const a = (i / 5) * Math.PI * 2;
+      parts.push(cyl('paper', [Math.cos(a) * 0.08, h + 0.02, Math.sin(a) * 0.08], 0.02, 0.02));
+    }
+    return { parts };
+  },
+
+  /** Raket askısı: direk + kancalar + iki raket. */
+  rackStand(item) {
+    const { w = 0.5, h = 1.1 } = item;
+    const parts = [
+      b('metal', [0, 0.02, 0], [w, 0.04, 0.3]),
+      b('metal', [0, h / 2, 0], [0.04, h, 0.04]),
+      b('metal', [0, h - 0.06, 0], [w, 0.04, 0.04])
+    ];
+    for (const x of [-w / 4, w / 4]) {
+      parts.push(cyl('wood', [x, h - 0.22, 0.04], 0.075, 0.012, { rot: [Math.PI / 2, 0, 0] }));
+      parts.push(cyl('woodDark', [x, h - 0.34, 0.04], 0.014, 0.14));
+    }
+    return { parts };
+  },
+
+  /** Duvar koruma minderi: ince panel + dikiş çizgileri. */
+  wallPad(item) {
+    const { w = 2.4, h = 1.4 } = item;
+    const parts = [b('fabric', [0, h / 2, 0], [w, h, 0.06])];
+    for (let i = 1; i < 4; i += 1) {
+      parts.push(b('black', [0, (h * i) / 4, 0.032], [w - 0.06, 0.012, 0.004]));
+    }
+    return { parts };
   },
 
   /** Askılık: taban, direk ve kancalar. */
