@@ -159,3 +159,15 @@ konumları, kanat sınırları ve tenis odası ölçüleri **geçici**dir.
 - Oda sayısı: **1. kat 10, 2. kat 5** (tuvaletler hariç). Beşinci kat yok.
 - Dar odalarda mobilya aralıkları oda derinliğinden hesaplanır; masa/ranza/yastık sabit
   koordinat kullanmaz. Kapı önünde mobilya bulunmaz.
+
+## PBR malzeme kataloğu (ALAN 27)
+
+Malzemelerin renk / pürüzlülük / metaliklik / saydamlık / kaplama ve çift yüz kararları
+`src/render/material-catalog.js` içinde tek yerde tutulur; `src/render/materials.js` bu
+tabloyu uygular. Dokular prosedürel üretilir (harici dosya yok), kalite profili çözünürlüğü
+128²–512² arasında değiştirir.
+
+- Pencere camı iki yüzlü (içeriden ve dışarıdan görünür), mobilya camı tek yüzlü.
+- Değerler **sanat yönetimi kararıdır**, fotogrametriyle ölçülmedi → provisional.
+- Katalogda eksik/geçersiz değer oyunu çökertmez; tek uyarı bırakır ve malzeme
+  varsayılanıyla çalışmaya devam eder.

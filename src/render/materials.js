@@ -8,7 +8,8 @@
  */
 
 import * as THREE from 'three';
-import { MATERIAL_KEYS, EXTRA_MATERIAL_KEYS } from './material-keys.js';
+import { MATERIAL_KEYS, EXTRA_MATERIAL_KEYS, MATERIAL_SIDE_POLICY } from './material-keys.js';
+import { PBR_CATALOG, CATALOG_EXEMPT, validateCatalog } from './material-catalog.js';
 
 function seededNoise(seed) {
   let value = seed >>> 0;
@@ -300,6 +301,26 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
   const missing = [...MATERIAL_KEYS, ...EXTRA_MATERIAL_KEYS].filter((key) => !materials[key]);
   if (missing.length) {
     throw new Error(`Malzeme kaydı eksik: ${missing.join(', ')}`);
+  }
+
+  // ALAN 27: PBR kataloğu tek doğruluk kaynağıdır. Katalog değerleri kayıt
+  // üzerine uygulanır; geçersiz değer oyunu çökertmez, tek uyarı bırakır.
+  const catalogProblems = validateCatalog();
+  if (catalogProblems.length && typeof console !== 'undefined') {
+    console.warn('[materials] PBR katalog uyarısı:', catalogProblems[0].message);
+  }
+  for (const [key, entry] of Object.entries(PBR_CATALOG)) {
+    const material = materials[key];
+    if (!material) continue;
+    if (entry.roughness !== undefined) material.roughness = entry.roughness;
+    if (entry.metalness !== undefined) material.metalness = entry.metalness;
+    if (entry.opacity !== undefined) material.opacity = entry.opacity;
+    if (entry.transparent) material.transparent = true;
+    if (entry.clearcoat !== undefined && 'clearcoat' in material) material.clearcoat = entry.clearcoat;
+    const side = MATERIAL_SIDE_POLICY[key];
+    if (side === 'front') material.side = THREE.FrontSide;
+    if (side === 'double') material.side = THREE.DoubleSide;
+    material.needsUpdate = true;
   }
 
   return {
