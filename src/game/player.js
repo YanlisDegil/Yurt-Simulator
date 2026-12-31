@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { findSafeSpot, inspectStanding, recoverFromFall } from '../physics/safety.js';
 
 export function createPlayer({ physics, config, camera }) {
   const body = config.PLAYER;
@@ -29,6 +30,9 @@ export function createPlayer({ physics, config, camera }) {
   const right = new THREE.Vector3();
   const lookTarget = new THREE.Vector3();
   let lastGroundY = state.y;
+  let lastSafe = { x: state.x, y: state.y, z: state.z };
+  let safeCheckTimer = 0;
+  const fell = { count: 0, last: null };
 
   function direction(source, out) {
     out.set(-Math.sin(source.yaw), 0, -Math.cos(source.yaw));
@@ -77,6 +81,28 @@ export function createPlayer({ physics, config, camera }) {
     state.grounded = vertical.grounded;
     if (vertical.floor) state.floorTag = vertical.floor.tag;
 
+    // ALAN 21: dünya dışına düşen oyuncu sessizce kaybolmaz; son güvenli noktaya
+    // (yoksa doğuş noktasına) alınır ve sayaç artar — testte ve HUD'da izlenebilir.
+    const recovered = recoverFromFall(physics, state, lastSafe, body.radius, body.height, {
+      spawn: { x: spawn.position[0], y: spawn.position[1], z: spawn.position[2] }
+    });
+    if (recovered) {
+      fell.count += 1;
+      fell.last = { ...recovered, at: Date.now() };
+      velocity.x = 0;
+      velocity.z = 0;
+      state.grounded = true;
+      lastSafe = { x: state.x, y: state.y, z: state.z };
+    }
+
+    safeCheckTimer += dt;
+    if (safeCheckTimer >= 0.25) {
+      safeCheckTimer = 0;
+      if (state.grounded && inspectStanding(physics, state, body.radius, body.height).safe) {
+        lastSafe = { x: state.x, y: state.y, z: state.z };
+      }
+    }
+
     const horizontalSpeed = Math.hypot(velocity.x, velocity.z);
     state.speed = horizontalSpeed;
     if (state.grounded && horizontalSpeed > 0.4) {
@@ -124,7 +150,30 @@ export function createPlayer({ physics, config, camera }) {
   }
 
   function respawn() {
-    teleport(spawn.position[0], spawn.position[1], spawn.position[2], spawn.yaw, spawn.pitch);
+    teleport(spawn.position[0], spawn.position[1], spawn.position[2], spawn.yaw, spawn.pitch ?? 0);
+  }
+
+  /**
+   * Düşme veya bozuk save sonrası güvenli doğuş: önce doğuş noktası, orası
+   * kapalıysa çevredeki en yakın güvenli nokta, o da yoksa son güvenli konum.
+   */
+  function safeRespawn() {
+    const bodyConfig = { radius: body.radius, height: body.height };
+    const candidates = [
+      { x: spawn.position[0], y: spawn.position[1], z: spawn.position[2] },
+      lastSafe,
+      { x: state.x, y: state.y, z: state.z }
+    ];
+    for (const candidate of candidates) {
+      const spot = findSafeSpot(physics, candidate, bodyConfig.radius, bodyConfig.height);
+      if (spot) {
+        teleport(spot.x, spot.y, spot.z, spawn.yaw, spawn.pitch ?? 0);
+        lastSafe = { x: spot.x, y: spot.y, z: spot.z };
+        return spot;
+      }
+    }
+    respawn();
+    return { x: state.x, y: state.y, z: state.z, reason: 'dogus' };
   }
 
   updateCamera();
@@ -136,6 +185,10 @@ export function createPlayer({ physics, config, camera }) {
     getForward,
     teleport,
     respawn,
+    safeRespawn,
+    get falls() {
+      return { count: fell.count, last: fell.last };
+    },
     get position() {
       return { x: state.x, y: state.y, z: state.z };
     }

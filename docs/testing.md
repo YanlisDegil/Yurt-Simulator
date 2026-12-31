@@ -159,3 +159,5 @@ cihazda yürüme hissi doğrulanmamıştır.
 |---|---|---|
 | `tests/unit/upper-floor.test.mjs` | 1. kat harf etiketleri + kayıt göçü, 2. kat sıralaması, oda 102 ve spawn, tenis odası ve mini oyun (3000 tik sınır testi), öğretmen odası, etüt salonu/Semih, 12. sınıf kanadı | 10–16 |
 | `tests/unit/plan-integrity.test.mjs` | ıslak hacim armatür ölçüleri ve kapı önü manevra alanı, kapı kanadı 0/25/50/75/100 görsel-collider uyumu, kapı seçim menzili/görüş engeli, pencere = duvarda boşluk, cam yüz politikası, plan doğrulama (kimlik, kapısız oda, alan toplamı), determinizm | 17–20 |
+| `tests/unit/player-safety.test.mjs` | güvenli duruş/kurtarma, dar kapı, köşede takılmama, eşya yüksekliği, sahanlıkta titreşim, NPC'nin itmemesi, döşeme boşluğu taraması | 21 |
+| `tests/unit/furniture-rules.test.mjs` | sıfır yerleşim uyarısı, kapı yayı-mobilya çakışması (0–100°), kapıdan yatak/masaya rota, oda yoğunluğu, tohum determinizmi, collider ayak izi | 22 |

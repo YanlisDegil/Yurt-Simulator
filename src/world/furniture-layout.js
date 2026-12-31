@@ -605,25 +605,27 @@ function layoutStudy(layout, floor, room) {
   const width = inner.maxX - inner.minX;
   const depth = inner.maxZ - inner.minZ;
 
-  // ALAN 15: masa ızgarası oda ölçüsünden türetilir; sabit z koordinatları
-  // salon küçüldüğünde masayı duvarın dışına taşırıyordu.
-  const columns = [inner.minX + width * 0.34, inner.minX + width * 0.72].filter(
-    (x) => x + 1.15 < inner.maxX - 0.25
-  );
-  const rowStep = 2.9;
-  const rows = [];
-  for (let z = inner.minZ + 2.0; z <= inner.maxZ - 2.0; z += rowStep) rows.push(z);
+  // ALAN 15/22: masa ızgarası oda ölçüsünden türetilir. Salon 6 × 4.9 m; kapı doğu
+  // duvarının ortasında olduğu için masa sırası kuzeye alınır ve kapının 1.2 m önü
+  // boş bırakılır. İki masa arasında ~0.7 m geçiş koridoru kalır.
+  const tableWidth = 1.8;
+  const tableDepth = 0.92;
+  const aisle = 0.7;
+  const sideMargin = 0.4;
+  const colLeft = inner.minX + sideMargin + tableWidth / 2;
+  const colRight = inner.maxX - sideMargin - tableWidth / 2;
+  const columns = [];
+  if (colRight - tableWidth / 2 - (colLeft + tableWidth / 2) >= aisle) columns.push(colLeft, colRight);
+  else columns.push((inner.minX + inner.maxX) / 2);
+  const rowZ = inner.minZ + 1.05;
 
   for (const x of columns) {
-    for (const z of rows) {
-      layout.add(floor, room, 'studyTable', { x, z, w: 2.3, d: 0.92, h: 0.82 });
-      for (const dx of [-0.75, 0, 0.75]) {
-        for (const dz of [-0.83, 0.83]) {
-          layout.add(floor, room, 'chair', {
-            x: x + dx, z: z + dz, w: 0.5, d: 0.5, h: 0.95, rotY: dz < 0 ? Math.PI : 0
-          });
-        }
-      }
+    layout.add(floor, room, 'studyTable', { x, z: rowZ, w: tableWidth, d: tableDepth, h: 0.82 });
+    // Sandalyeler masanın güney tarafında (kapıya bakan yüz); kuzeyde kitaplık var.
+    for (const dx of [-0.6, 0, 0.6]) {
+      layout.add(floor, room, 'chair', {
+        x: x + dx, z: rowZ + 0.85, w: 0.5, d: 0.5, h: 0.95, rotY: Math.PI
+      });
     }
   }
   layout.add(floor, room, 'whiteboard', {
@@ -636,7 +638,8 @@ function layoutStudy(layout, floor, room) {
       x: inner.minX + 0.72 + i * 1.5, z: inner.minZ + 0.25, w: 1.3, d: 0.34, h: 1.9, rotY: 0
     });
   }
-  layout.add(floor, room, 'plant', { x: inner.maxX - 0.55, z: inner.maxZ - 0.6, w: 0.7, d: 0.7, h: 1.5 });
+  // Saksı güneybatı köşesinde; masa sırası kuzeyde olduğu için çakışmaz.
+  layout.add(floor, room, 'plant', { x: inner.minX + 0.55, z: inner.maxZ - 0.55, w: 0.7, d: 0.7, h: 1.5 });
   layout.add(floor, room, 'noticeboard', {
     x: inner.minX + 0.04, z: inner.minZ + Math.min(2.1, depth * 0.4), w: 1.2, d: 0.05, h: 0.85,
     rotY: Math.PI / 2, solid: false, mount: true
@@ -653,9 +656,9 @@ function layoutStudy(layout, floor, room) {
   });
   // Su sebili kapı yanında.
   layout.add(floor, room, 'waterDispenser', {
-    x: inner.maxX - 0.3, z: inner.minZ + 0.6, w: 0.4, d: 0.4, h: 1.05, rotY: -Math.PI / 2
+    x: inner.maxX - 0.3, z: inner.maxZ - 1.3, w: 0.4, d: 0.4, h: 1.05, rotY: -Math.PI / 2
   });
-  layout.add(floor, room, 'bin', { x: inner.minX + 0.36, z: inner.maxZ - 0.42, w: 0.34, d: 0.34, h: 0.62 });
+  layout.add(floor, room, 'bin', { x: inner.minX + 1.45, z: inner.maxZ - 0.42, w: 0.34, d: 0.34, h: 0.62 });
   layout.add(floor, room, 'extinguisher', {
     x: inner.maxX - 0.06, z: inner.maxZ - 1.4, w: 0.3, d: 0.25, h: 0.8,
     rotY: -Math.PI / 2, solid: false, mount: true
@@ -720,10 +723,13 @@ function layoutTeacherRoom(layout, floor, room) {
   const { inner } = layout.orient(floor, room);
   const cx = (inner.minX + inner.maxX) / 2;
   const cz = (inner.minZ + inner.maxZ) / 2;
+  // ALAN 22: masa kapının önüne denk geliyordu (kapı açılmıyor, oda içine
+  // girilemiyordu). Masa kuzey duvara, dolap kuzeybatı köşesine çekildi;
+  // kapının 1.5 m önü boş kalır.
   layout.add(floor, room, 'bed', { x: inner.maxX - 1.05, z: inner.minZ + 1.3, w: 1.0, d: 2.0, h: 0.55, rotY: Math.PI / 2 });
   layout.add(floor, room, 'nightstand', { x: inner.maxX - 1.05, z: inner.minZ + 2.6, w: 0.45, d: 0.45, h: 0.55 });
-  layout.add(floor, room, 'desk', { x: inner.minX + 0.5, z: cz, w: 1.5, d: 0.7, h: 0.78, rotY: Math.PI / 2 });
-  layout.add(floor, room, 'chair', { x: inner.minX + 1.25, z: cz, w: 0.5, d: 0.5, h: 0.95, rotY: -Math.PI / 2 });
+  layout.add(floor, room, 'desk', { x: cx - 0.2, z: inner.minZ + 0.45, w: 1.5, d: 0.7, h: 0.78 });
+  layout.add(floor, room, 'chair', { x: cx - 0.2, z: inner.minZ + 1.15, w: 0.5, d: 0.5, h: 0.95, rotY: Math.PI });
   layout.add(floor, room, 'wardrobe', { x: inner.minX + 0.7, z: inner.minZ + 0.45, w: 1.2, d: 0.6, h: 2.0 });
   layout.add(floor, room, 'wallClock', {
     x: inner.maxX - 0.04, z: cz, w: 0.34, d: 0.06, h: 0.34, rotY: -Math.PI / 2, solid: false, mount: true

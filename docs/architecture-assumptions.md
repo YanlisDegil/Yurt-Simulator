@@ -131,3 +131,20 @@ Bilinmeyen kimlikte oyuncu kat koridoruna düşürülür — oyun kilitlenmez.
 
 Oda bandı genişlikleri 14.8 × 28 m blokout varsayımından türetilmiştir; kapı
 konumları, kanat sınırları ve tenis odası ölçüleri **geçici**dir.
+
+## Fizik ve yerleşim kararları (ALAN 21–22)
+
+- **Merkezi parametreler:** kapsül yarıçapı/yüksekliği, göz kotu, basamak yüksekliği ve
+  yerçekimi `src/config.js` içindeki `PLAYER` üzerinden sürülür; başka dosyada sabit
+  değer tutulmaz.
+- **Güvenli düşme kurtarma:** `src/physics/safety.js` dünya dışına düşen oyuncuyu son
+  güvenli noktaya, orası kapalıysa çevredeki en yakın uygun noktaya taşır. Bozuk save
+  veya eksik döşeme oyuncuyu kilitlemez.
+- **NPC itmez:** NPC'ler için statik collider üretilmez; oyuncu NPC gövdesine takılmaz
+  ama NPC de oyuncuyu sertçe itmez (test: `npc` etiketli collider yok).
+- **Mobilya çarpışması:** tür başına tek AABB kullanılır (döndürülmüş ayak izinin çevrel
+  kutusu). Parça bazlı çarpışma denenmedi çünkü bacak aralarını açmak görünmez duvar
+  hissini artırıyordu; ayak izinden büyük collider üretilmediği testle doğrulanır.
+- **Dolaşım:** her odada kapıdan yatak/masa/etüt masasına ızgara BFS ile rota aranır;
+  rota yoksa yerleşim reddedilir. Bu test iki gerçek hatayı yakaladı: öğretmen odasında
+  masa kapının önündeydi ve etüt salonunda iki masa bloğu birleşip salonu ikiye bölüyordu.

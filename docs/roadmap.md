@@ -33,8 +33,8 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 18 | Kapılar, menteşeler ve duvar açıklıkları | KISMEN | 0/25/50/75/100 uyumu, menzil+bakış+görüş engeli testi; kapanma animasyonu tarayıcıda doğrulanmadı |
 | 19 | Pencereler, cephe ve dış mekân | KISMEN | her pencere duvarda açıklık testi; cam tek/çift yüz politikası; dış mekân performansı ölçülmedi |
 | 20 | Mimari veri modeli ve tek doğruluk kaynağı | TAMAM | plan-validation.js: ASCII/tekil kimlik, kapısız oda yok, alan toplamı, determinizm testi |
-| 21 | Oyuncu fiziği ve kapsül çarpışması | KISMEN | kapsül fizik + test |
-| 22 | Mobilya yerleşimi ve dolaşım kuralları | KISMEN | yerleşim doğrulaması var |
+| 21 | Oyuncu fiziği ve kapsül çarpışması | KISMEN | güvenli düşme kurtarma (safety.js), dar kapı/köşe/eşya yüksekliği testleri; gerçek klavye-dokunmatik rotası tarayıcıda denenmedi |
+| 22 | Mobilya yerleşimi ve dolaşım kuralları | TAMAM | sıfır uyarı, kapı yayı-mobilya taraması, kapıdan yatak/masaya BFS rota, oda yoğunluğu, tohum determinizmi |
 | 23 | Mevcut nesne kataloğu ve kalite eşiği | KISMEN | 10 kit nesnesi |
 | 24 | Etkileşimli nesne sistemi | AÇIK | — |
 | 25 | GLB varlık hattı ve Quaternius modelleri | KISMEN | kit GLB hattı; Quaternius yüklenmiyor |
