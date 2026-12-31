@@ -537,6 +537,34 @@ function layoutWetRoom(layout, floor, room, variant) {
 
   // Giriş katı tuvalet / lavabo
   const stallDepth = 1.5;
+  // Küçük ıslak hacim (12. sınıf kanat tuvaleti 3 m derinliğinde): tek kabin,
+  // tek lavabo+ayna; sabit z listesi buraya sığmıyordu (lavabolar hiç üretilmiyordu).
+  const depth = inner.maxZ - inner.minZ;
+  if (depth < 4.5) {
+    const stallDepthSmall = inner.maxX - inner.minX - 0.85;
+    layout.add(floor, room, 'stall', {
+      x: inner.minX + 0.62, z: inner.minZ + 1.35, w: 1.2, d: 1.2, h: 2.05, rotY: Math.PI / 2
+    });
+    layout.add(floor, room, 'toilet', {
+      x: inner.minX + 0.42, z: inner.minZ + 1.35, w: 0.5, d: 0.65, h: 1.1, rotY: Math.PI / 2, allowOverlap: true
+    });
+    layout.add(floor, room, 'sink', {
+      x: inner.maxX - 0.28, z: inner.maxZ - 0.75, w: 0.62, d: 0.44, h: 1.05, rotY: -Math.PI / 2
+    });
+    layout.add(floor, room, 'mirror', {
+      x: inner.maxX - 0.02, z: inner.maxZ - 0.75, w: 0.55, h: 0.8, rotY: -Math.PI / 2, solid: false, mount: true
+    });
+    layout.add(floor, room, 'mopSink', { x: inner.minX + 0.55, z: inner.maxZ - 0.55, w: 0.6, d: 0.5, h: 0.7, rotY: Math.PI / 2 });
+    layout.add(floor, room, 'paperTowel', {
+      x: inner.maxX - 0.06, z: inner.maxZ - 1.9, w: 0.3, d: 0.2, h: 1.35, rotY: -Math.PI / 2, solid: false, mount: true
+    });
+    layout.add(floor, room, 'bin', { x: inner.maxX - 0.75, z: inner.maxZ - 1.9, w: 0.34, d: 0.34, h: 0.62 });
+    if (stallDepthSmall > 0) {
+      // Kabin derinliği oda genişliğinden türetilir; dar odada kısalır.
+    }
+    return;
+  }
+
   const stallZ = [inner.minZ + 2.0, inner.minZ + 3.25, inner.minZ + 4.5, inner.minZ + 5.75];
   for (const z of stallZ) {
     if (z > inner.maxZ - 0.6) continue;

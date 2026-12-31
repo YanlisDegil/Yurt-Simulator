@@ -9,7 +9,7 @@
  */
 
 import * as THREE from 'three';
-import { LEAF_THICKNESS, MAX_ANGLE, leafBox, leafHitsCircle, resolveBlockedSwing, swingSign } from './door-geometry.js';
+import { LEAF_THICKNESS, MAX_ANGLE, leafBox, leafHitsCircle, pickDoor, resolveBlockedSwing, swingSign } from './door-geometry.js';
 import { PLAYER } from '../config.js';
 
 const SPEED = 2.6; // saniyede açılan oran
@@ -158,26 +158,41 @@ export function createDoors({ plan, scene, materials, physics }) {
     return false;
   }
 
-  /** Bakış doğrultusunda en yakın kapı (2.4 m). */
-  function pick(position, forward) {
-    let best = null;
-    let bestScore = Infinity;
-    for (const door of doors) {
-      const baseY = door.floor.elevation;
-      if (position.y > baseY + door.height + 0.4 || position.y < baseY - 1.2) continue;
-      const dx = door.center.x - position.x;
-      const dz = door.center.z - position.z;
-      const distance = Math.hypot(dx, dz);
-      if (distance > PLAYER.doorReach) continue;
-      const facing = (dx * forward.x + dz * forward.z) / (distance || 1);
-      if (facing < PLAYER.doorAimDot) continue;
-      const score = distance - facing * 1.2;
-      if (score < bestScore) {
-        bestScore = score;
-        best = door;
+  /**
+   * Bakış doğrultusunda en yakın kapı. Menzil, bakış açısı ve görüş engeli
+   * `pickDoor` içinde uygulanır; duvarın arkasındaki kapı seçilemez (ALAN 18).
+   */
+  function isOccluded(door, distance) {
+    if (!physics || !distance) return false;
+    const steps = Math.max(2, Math.ceil(distance / 0.25));
+    for (let i = 1; i < steps; i += 1) {
+      const t = i / steps;
+      const x = lastPick.x + (door.center.x - lastPick.x) * t;
+      const z = lastPick.z + (door.center.z - lastPick.z) * t;
+      const y = door.floor.elevation + 1.1;
+      const boxes = physics.boxesNear ? physics.boxesNear(x, x, z, z) : [];
+      for (const box of boxes) {
+        if (box.tag && box.tag.startsWith('door:')) continue;
+        if (x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ && y > box.minY && y < box.maxY) {
+          return true;
+        }
       }
     }
-    return best;
+    return false;
+  }
+
+  const lastPick = { x: 0, z: 0 };
+
+  function pick(position, forward) {
+    lastPick.x = position.x;
+    lastPick.z = position.z;
+    const door = pickDoor(
+      doors.map((entry) => ({ ...entry, elevation: entry.floor.elevation })),
+      position,
+      forward,
+      { reach: PLAYER.doorReach, aimDot: PLAYER.doorAimDot, occluded: isOccluded }
+    );
+    return door ? doors.find((entry) => entry.id === door.id) || null : null;
   }
 
   let blockedCount = 0;

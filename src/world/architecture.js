@@ -116,9 +116,9 @@ function addWindowFrame(parts, colliders, win, wallThickness, elevation) {
   // Cam
   const glassThickness = 0.018;
   if (wallDir === 'x') {
-    parts.push(box('glass', [center, yMid, line], [width - fw, height - fw, glassThickness], { shadow: 'none', solid: false }));
+    parts.push(box('windowGlass', [center, yMid, line], [width - fw, height - fw, glassThickness], { shadow: 'none', solid: false }));
   } else {
-    parts.push(box('glass', [line, yMid, center], [glassThickness, height - fw, width - fw], { shadow: 'none', solid: false }));
+    parts.push(box('windowGlass', [line, yMid, center], [glassThickness, height - fw, width - fw], { shadow: 'none', solid: false }));
   }
 
   // İç denizlik (duvarın iç yüzüne doğru)

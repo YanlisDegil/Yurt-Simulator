@@ -239,6 +239,19 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
       thickness: 0.04,
       ior: 1.48,
       depthWrite: false,
+      side: THREE.FrontSide
+    }),
+    // Pencere camı: içeriden ve dışarıdan görünür, iki yüzlü.
+    windowGlass: new THREE.MeshPhysicalMaterial({
+      color: 0xd6e6e4,
+      metalness: 0,
+      roughness: 0.06,
+      transparent: true,
+      opacity: 0.2,
+      transmission: 0.6,
+      thickness: 0.02,
+      ior: 1.48,
+      depthWrite: false,
       side: THREE.DoubleSide
     }),
     fabric: toledo(0xdcd6c6, 0.96, { map: fabric }),
@@ -265,6 +278,19 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
       metalness: 0,
       transparent: true,
       opacity: 0.42,
+      depthWrite: false,
+      side: THREE.FrontSide
+    }),
+    // Pencere camı: içeriden ve dışarıdan görünür, iki yüzlü.
+    windowGlass: new THREE.MeshPhysicalMaterial({
+      color: 0xd6e6e4,
+      metalness: 0,
+      roughness: 0.06,
+      transparent: true,
+      opacity: 0.2,
+      transmission: 0.6,
+      thickness: 0.02,
+      ior: 1.48,
       depthWrite: false,
       side: THREE.DoubleSide
     }),

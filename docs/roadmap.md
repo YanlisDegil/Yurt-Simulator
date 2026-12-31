@@ -29,10 +29,10 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 14 | Öğretmenin kaldığı oda | TAMAM | yatak/komodin/masa/gardırop/saat, kişisel belge yok |
 | 15 | Sol kanat etüt salonu | KISMEN | masa/sandalye/pano/saat/sebil + Semih durağı; saat fazına göre görsel durum açık |
 | 16 | 12. sınıflar küçük bölümü | TAMAM | 3 oda + WC, alt bölge haritada etiketli, 4 kat korunuyor |
-| 17 | Tuvalet, banyo ve ıslak hacimler | KISMEN | ıslak hacimler var |
-| 18 | Kapılar, menteşeler ve duvar açıklıkları | KISMEN | kapı geometrisi + test var |
-| 19 | Pencereler, cephe ve dış mekân | KISMEN | pencere/cephe var |
-| 20 | Mimari veri modeli ve tek doğruluk kaynağı | KISMEN | plan tek kaynak; veri modeli doc var |
+| 17 | Tuvalet, banyo ve ıslak hacimler | TAMAM | kanat tuvaletine lavabo+ayna eklendi, armatür ölçüsü/manevra alanı testi |
+| 18 | Kapılar, menteşeler ve duvar açıklıkları | KISMEN | 0/25/50/75/100 uyumu, menzil+bakış+görüş engeli testi; kapanma animasyonu tarayıcıda doğrulanmadı |
+| 19 | Pencereler, cephe ve dış mekân | KISMEN | her pencere duvarda açıklık testi; cam tek/çift yüz politikası; dış mekân performansı ölçülmedi |
+| 20 | Mimari veri modeli ve tek doğruluk kaynağı | TAMAM | plan-validation.js: ASCII/tekil kimlik, kapısız oda yok, alan toplamı, determinizm testi |
 | 21 | Oyuncu fiziği ve kapsül çarpışması | KISMEN | kapsül fizik + test |
 | 22 | Mobilya yerleşimi ve dolaşım kuralları | KISMEN | yerleşim doğrulaması var |
 | 23 | Mevcut nesne kataloğu ve kalite eşiği | KISMEN | 10 kit nesnesi |
