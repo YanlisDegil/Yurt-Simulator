@@ -71,7 +71,11 @@ export function planRoute(plan, floorId, from, to) {
 /**
  * @param {{plan: object, definitions?: Array, onDoorApproach?: Function}} options
  */
-export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApproach = null } = {}) {
+/** NPC gövde yarıçapı/yüksekliği (oyuncunun kapsülünden biraz ince). */
+const NPC_RADIUS = 0.26;
+const NPC_HEIGHT = 1.7;
+
+export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApproach = null, physics = null } = {}) {
   const npcs = definitions.map((definition) => {
     // Başlangıç: ev durağı. İlk karede program durağı farklıysa yürümeye başlar.
     const station = definition.stations._default || stationFor(definition, 'free');
@@ -122,6 +126,25 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
     npc.stationLabel = station.label;
   }
 
+  /** Gövde bir katı kutunun içindeyse en yakın boş noktaya kaydır (spiral). */
+  function snapFree(npc) {
+    if (!physics) return;
+    const floorY = plan.floorsById[npc.definition.floorId]?.elevation ?? 0;
+    if (physics.isFree(npc.x, floorY, npc.z, NPC_RADIUS, NPC_HEIGHT)) return;
+    for (let r = 0.12; r <= 1.6; r += 0.12) {
+      for (let i = 0; i < 12; i += 1) {
+        const angle = (i / 12) * Math.PI * 2;
+        const x = npc.x + Math.cos(angle) * r;
+        const z = npc.z + Math.sin(angle) * r;
+        if (physics.isFree(x, floorY, z, NPC_RADIUS, NPC_HEIGHT)) {
+          npc.x = x;
+          npc.z = z;
+          return;
+        }
+      }
+    }
+  }
+
   function update(dt, { clockMinutes, playerPosition = null } = {}) {
     const phase = windowAt(clockMinutes);
     const phaseChanged = phase.id !== lastPhase;
@@ -140,9 +163,13 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
         continue;
       }
       if (npc.state === 'talk') npc.state = 'idle';
+      snapFree(npc);
 
       if (npc.state === 'walk' && npc.path.length) {
         let budget = npc.definition.speed * dt;
+        const floorY = plan.floorsById[npc.definition.floorId]?.elevation ?? 0;
+        const free = (x, z) =>
+          !physics || physics.isFree(x, floorY, z, NPC_RADIUS, NPC_HEIGHT);
         npc.walking += dt;
         while (budget > 0 && npc.pathIndex < npc.path.length) {
           const point = npc.path[npc.pathIndex];
@@ -158,8 +185,28 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
             onDoorApproach?.({ x: npc.x, z: npc.z, floorId: npc.definition.floorId, doorId: point.doorId });
           }
           const step = Math.min(budget, distance);
-          npc.x += (dx / distance) * step;
-          npc.z += (dz / distance) * step;
+          const nx = npc.x + (dx / distance) * step;
+          const nz = npc.z + (dz / distance) * step;
+          // Mobilya/duvar içinden yürümesin: önce düz adım, sonra eksen kaydırma.
+          if (free(nx, nz)) {
+            npc.x = nx;
+            npc.z = nz;
+          } else if (free(nx, npc.z)) {
+            npc.x = nx;
+          } else if (free(npc.x, nz)) {
+            npc.z = nz;
+          } else {
+            // Yol tıkalı: bekle, uzun süre tıkalıysa bu durağı atla.
+            npc.blockedSeconds = (npc.blockedSeconds || 0) + dt;
+            npc.blocked = true;
+            if (npc.blockedSeconds > 1.2) {
+              npc.pathIndex += 1;
+              npc.blockedSeconds = 0;
+            }
+            break;
+          }
+          npc.blocked = false;
+          npc.blockedSeconds = 0;
           npc.rotY = Math.atan2(dx, dz);
           budget -= step;
           if (step >= distance - ARRIVE_EPS) {
@@ -178,6 +225,8 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
         // Nefes alma/etrafa bakma: deterministik küçük salınım.
         npc.idlePhase += dt * 0.6;
       }
+      // Yürüyüş sonrası kalan örtüşme varsa düzelt (görsel olarak mobilyaya girmesin).
+      snapFree(npc);
     }
     return npcs;
   }
@@ -186,6 +235,7 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
     return npcs.map((npc) => ({
       id: npc.id,
       name: npc.name,
+      floorId: npc.definition.floorId,
       role: npc.definition.role,
       tag: npc.definition.tag,
       x: npc.x,
