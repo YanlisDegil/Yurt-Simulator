@@ -161,21 +161,25 @@ test('kit kapalı dünya da sahne kurabilir (geri dönüş yolu)', () => {
 });
 
 
-test("NPC görselleri: 3 karakter, morph target'lı kafa, yürüyüş animasyonu", () => {
+test("NPC görselleri: 16 karakter, morph target'lı kafa, yürüyüş animasyonu", () => {
   const scene = new THREE.Scene();
   const materials = createMaterials({ textureSize: 64, anisotropy: 1 });
   const system = createNpcSystem({ plan });
   const visuals = createNpcVisuals({ scene, materials, system, quality: profile });
 
-  assert.equal(visuals.stats.npcs, 3);
+  // r20: 3 → 16 karakter (oda yerleşimi + Bülent Kaya + Sinem Kurutman).
+  assert.equal(visuals.stats.npcs, 16);
   assert.equal(visuals.stats.morphTargets, HEAD_MORPH_NAMES.length);
-  assert.ok(visuals.stats.triangles > 1000 && visuals.stats.triangles < 36000, `üçgen ${visuals.stats.triangles}`);
+  assert.ok(
+    visuals.stats.triangles > 1000 && visuals.stats.triangles < 36000 * 6,
+    `üçgen ${visuals.stats.triangles}`
+  );
 
   const heads = [];
   visuals.group.traverse((object) => {
     if (object.isMesh && object.name.startsWith('head:')) heads.push(object);
   });
-  assert.equal(heads.length, 3, 'kafa mesh sayısı');
+  assert.equal(heads.length, 16, 'kafa mesh sayısı');
   for (const head of heads) {
     assert.ok(head.geometry.morphAttributes.position, `${head.name}: morph yok`);
     assert.equal(head.geometry.morphAttributes.position.length, HEAD_MORPH_NAMES.length);

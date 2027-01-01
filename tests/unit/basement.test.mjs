@@ -49,7 +49,14 @@ test('geçici alanlara uydurma işlev yüklenmez', () => {
       assert.ok(!pattern.test(label), `kapı etiketi işlev iddia ediyor: ${label}`);
     }
   }
-  assert.deepEqual(labels.filter(Boolean).sort(), ['BODRUM', 'MERDİVEN']);
+  // r20 (kullanıcı kuralı): merdiven geçişi KAPI DEĞİL — kanatsız açık geçiş.
+  // Bu yüzden bodrumda tek etiketli kapı kalır (BODRUM); merdiven bağlantısı
+  // `p-b-stair` açık geçişiyle sağlanır.
+  assert.deepEqual(labels.filter(Boolean).sort(), ['BODRUM']);
+  const stairPassage = plan.doors.find((d) => d.id === 'p-b-stair');
+  assert.ok(stairPassage, 'merdiven açık geçişi yok');
+  assert.equal(stairPassage.type, 'passage');
+  assert.equal(stairPassage.label, '');
 });
 
 test('bodrum eşyaları nötr: depo/tank eşyası yok', () => {

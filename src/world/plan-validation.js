@@ -161,6 +161,109 @@ export function validatePlanData(plan) {
     }
   }
 
+  return problems.concat(validateR20Rules(plan, { cells }));
+}
+
+/**
+ * r20 KULLANICI KURALLARI (mimari):
+ *
+ * 1. Kat bağlantılarında KAPI YOK — merdiven ↔ sahanlık ↔ kat koridoru
+ *    bağlantılarının tümü kanatsız `passage` olmalı.
+ * 2. Merdiven çekirdeğinde ve sahanlıkta MOBİLYA YOK (ayakkabı dolabı, raf yok).
+ * 3. Ayrı banyo odası yok: ıslak hacim tek uzun "Ortak Tuvalet" bloğudur ve
+ *    kabin/duş sayısı yeterlidir (en az 5 kabin, en az 3 duş).
+ * 4. Boş oda 107 kasıtlı boştur ve boş kalır (yerleşim verisi testte).
+ */
+/**
+ * Mobilya AABB'si: yerleşim öğeleri `{x,z,w,d,rotY}` taşır, `bounds` taşımaz.
+ * 90° dönmüş öğelerde genişlik/derinlik yer değiştirir.
+ */
+export function itemBounds(item) {
+  if (item.bounds) return item.bounds;
+  const rot = item.rotY || 0;
+  const swap = Math.abs(Math.sin(rot)) > 0.5;
+  const w = swap ? item.d : item.w;
+  const d = swap ? item.w : item.d;
+  return {
+    minX: item.x - w / 2,
+    maxX: item.x + w / 2,
+    minZ: item.z - d / 2,
+    maxZ: item.z + d / 2
+  };
+}
+
+export function validateR20Rules(plan, { cells = null, items = null } = {}) {
+  const problems = [];
+  const allCells = cells || plan.floors.flatMap((f) => f.cells);
+  const furniture = items || [];
+
+  // 1) merdiven bağlantılarında kanat yok
+  for (const door of plan.doors) {
+    if (!/stair/.test(door.id || '')) continue;
+    if (door.type !== 'passage') {
+      problems.push({
+        level: 'error',
+        code: 'stair-link-has-door',
+        id: door.id,
+        message: `${door.id} kat bağlantısında kapı kanadı var (açık geçiş olmalı)`
+      });
+    }
+  }
+
+  // 2) merdiven çekirdeği ve sahanlıkta mobilya yok.
+  //    Duvar üstü güvenlik donanımı (yangın tüpü, tahliye levhası) mobilya
+  //    sayılmaz: duvara monte edilir, geçişi kapatmaz. Kural raf/dolap gibi
+  //    zemin eşyası içindir.
+  const WALL_SAFETY = new Set(['extinguisher', 'sign', 'hydrant', 'alarm']);
+  const stairCells = allCells.filter((cell) => cell.kind === 'stair' || /stair/.test(cell.id));
+  for (const item of furniture) {
+    if (!item.bounds && (!Number.isFinite(item.x) || !Number.isFinite(item.z))) continue;
+    if (WALL_SAFETY.has(item.type)) continue;
+    const bounds = itemBounds(item);
+    const inside = stairCells.some(
+      (cell) =>
+        (!item.floorId || !cell.floorId || cell.floorId === item.floorId) &&
+        overlaps(bounds, cell.rect, 1e-3)
+    );
+    if (inside) {
+      problems.push({
+        level: 'error',
+        code: 'furniture-on-stair',
+        id: item.id,
+        message: `${item.id} merdiven/sahanlık alanında (merdivende mobilya olmaz)`
+      });
+    }
+  }
+
+  // 3) ıslak hacim: tek uzun blok, yeterli kabin ve duş (duşlar bloğun içinde)
+  const wetRooms = plan.floors.flatMap((f) => f.rooms).filter((room) => room.kind === 'wet');
+  for (const room of wetRooms) {
+    // Kural yalnız KAT ortak tuvalet bloğu içindir (`<kat>-wet`). Zemin kattaki
+    // küçük `g-wc` (4 kabin, duşsuz) bu kuralın kapsamı dışındadır.
+    if (!/-wet$/.test(room.id)) continue;
+    if (room.provisional) continue; // 2. kat ıslak hacmi henüz geçici (bilinen açık)
+    const roomItems = furniture.filter((item) => item.roomId === room.id);
+    if (!roomItems.length) continue; // mobilya verilmeden sayım yapılamaz
+    const stalls = roomItems.filter((item) => item.type === 'stall').length;
+    const showers = roomItems.filter((item) => item.type === 'shower').length;
+    if (stalls < 5) {
+      problems.push({
+        level: 'error',
+        code: 'wet-too-few-stalls',
+        id: room.id,
+        message: `${room.id}: ${stalls} kabin (en az 5 olmalı)`
+      });
+    }
+    if (showers < 3) {
+      problems.push({
+        level: 'error',
+        code: 'wet-too-few-showers',
+        id: room.id,
+        message: `${room.id}: ${showers} duş (en az 3 olmalı)`
+      });
+    }
+  }
+
   return problems;
 }
 

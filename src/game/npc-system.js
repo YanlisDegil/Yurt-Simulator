@@ -5,7 +5,7 @@
  * çizim `src/render/npc-render.js`, arayüz `src/ui/dialogue.js` tarafından yapılır.
  *
  * Yürüyüş yolu: oda → en yakın kapı → koridor ekseni (x=0) → hedef kapı → hedef.
- * Kapılar otomatik açılır: `onDoorApproach(x, z, floorId)` kancası verilirse
+ * Kapılar otomatik açılır: `onDoorApproach({ npcId, x, z, floorId, doorId })` kancası verilirse
  * NPC kapıya 1.6 m kalınca çağrılır (oyuncu kapıyı açmış gibi davranır).
  */
 
@@ -182,7 +182,13 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
           }
           if (point.doorId && point.doorId !== npc.lastDoorId && distance < DOOR_TRIGGER) {
             npc.lastDoorId = point.doorId;
-            onDoorApproach?.({ x: npc.x, z: npc.z, floorId: npc.definition.floorId, doorId: point.doorId });
+            onDoorApproach?.({
+              npcId: npc.id,
+              x: npc.x,
+              z: npc.z,
+              floorId: npc.definition.floorId,
+              doorId: point.doorId
+            });
           }
           const step = Math.min(budget, distance);
           const nx = npc.x + (dx / distance) * step;

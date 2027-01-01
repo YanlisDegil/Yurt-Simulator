@@ -8,9 +8,14 @@ import { NPC_DEFINITIONS, stationFor, npcById } from '../../src/world/npc-spec.j
 const plan = buildPlan();
 const minutes = (h, m = 0) => h * 60 + m;
 
-test('NPC tanımları: üç karakter, roller doğru', () => {
-  assert.deepEqual(NPC_DEFINITIONS.map((npc) => npc.id), ['sefa', 'semih', 'kemal']);
+test('NPC tanımları: 16 karakter, roller doğru, mevcut üç karakter korunur', () => {
+  // r20: mevcut üç karakter (sefa/semih/kemal) SİLİNMEDİ, listeye 13 yeni
+  // karakter eklendi. Sıra korunur: mevcutlar başta, yeniler sonra.
+  assert.deepEqual(NPC_DEFINITIONS.slice(0, 3).map((npc) => npc.id), ['sefa', 'semih', 'kemal']);
+  assert.equal(NPC_DEFINITIONS.length, 16);
   assert.equal(npcById('sefa').role, 'Kantinci');
+  assert.equal(npcById('bulent-kaya').role, 'Nöbetçi Öğretmen');
+  assert.equal(npcById('sinem-kurutman').role, '12-A Öğrencisi');
   assert.equal(npcById('semih').role, 'Etüt Başkanı');
   assert.equal(npcById('kemal').role, 'Öğrenci');
   for (const npc of NPC_DEFINITIONS) {
@@ -141,9 +146,11 @@ test('sistem: kapıya yaklaşınca açma kancası bir kez çağrılır', () => {
     assert.ok(call.doorId, 'kapı kimliği yok');
     assert.ok(Number.isFinite(call.x) && Number.isFinite(call.z));
   }
-  // Aynı kapı için art arda çağrı olmamalı (kanca kapı başına bir kez)
-  const ids = calls.map((call) => call.doorId);
-  assert.equal(new Set(ids).size, ids.length, 'aynı kapı tekrar tekrar tetiklendi');
+  // Aynı NPC için aynı kapı art arda tetiklenmemeli (kanca NPC+kapı başına bir
+  // kez). r20: 16 NPC aynı kapıdan geçebilir, bu yüzden kapı kimliği tek başına
+  // değil, NPC kimliğiyle birlikte değerlendirilir.
+  const pairs = calls.map((call) => `${call.npcId ?? '?'}:${call.doorId}`);
+  assert.equal(new Set(pairs).size, pairs.length, 'aynı NPC aynı kapıyı tekrar tekrar tetikledi');
 });
 
 test('sistem deterministik: aynı girdi aynı konum', () => {

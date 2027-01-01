@@ -212,3 +212,31 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
   parçacık açık/kapalı), açılış süresi kaydı.
 - **Kapatma testi:** `tests/unit/ao-bake.test.mjs` + `tests/unit/particles.test.mjs`
   yeşil kalırken M-17 ekran görüntüsü + `[ao]` konsol satırındaki süre kaydı.
+
+## r20 — mimari + karakter geçişi (Aşama 1) sonrası bilinen açıklar
+
+- **107 odası kasıtlı boştur.** Kullanıcı yerleşimi gereği 107'de kimse kalmaz;
+  `tests/unit/npc-placement.test.mjs` bunu kalıcı olarak doğrular. Odayı
+  "doldurmak" için NPC eklemeyin.
+- **Doğu kanadı numara sırası:** 105 → 106 → 107 güneye doğru gider; bu yüzden
+  103'ün TAM karşısı 106'dır, 107 ise 106'nın yanındadır (104'ün karşısı).
+  Numaralar keyfî değiştirilmedi; karakter yerleşimi (106 = dört kişi, 107 = boş)
+  birebir uygulandı. Doğu kanadının aynalanması istenirse tek satırlık veri
+  değişikliğidir (`LEVEL1_RIGHT_BANDS` sırası + `l1-room-10x` kimlikleri + test).
+- **Kat bağlantılarında kapı yok.** Merdiven ↔ sahanlık ↔ kat koridoru geçişleri
+  `passage` tipindedir (kanat, kasa, etiket yok). Yeni bir "merdiven kapısı"
+  eklemek `tests/unit/r20-rules.test.mjs` testini kırar.
+- **Merdiven çekirdeğinde zemin eşyası yok.** Duvar üstü güvenlik donanımı
+  (yangın tüpü, tahliye levhası) kuralın dışındadır; raf/dolap/sandalye yasak.
+- **NPC GLB boyutu 1,2 MB → 6,2 MB.** 16 karakterin her biri kendi gömülü
+  256² normal map'ini ve vertex renklerini taşır. Dosyalar `public/models/npc/`
+  altında **istek üzerine** yüklenir; ilk sayfa yükünü büyütmez. Çalışma zamanı
+  aynı prosedürel geometriyi çizdiği için çizim maliyeti GLB boyutundan
+  bağımsızdır. Normali 128²'ye düşürmek dosya başına ≈ 66 KB tasarruf sağlar
+  (görsel detay kaybı gözle görülür).
+- **2. kat ıslak hacmi (`l2-wet`) hâlâ `provisional`.** Uzun ortak tuvalet düzeni
+  1. katta uygulandı; 2. kat aynı düzene geçirilmedi (kullanıcı onayı bekliyor).
+- **Gerçek tarayıcı testi yapılmadı.** Geliştirme ortamında tarayıcı/GPU yok
+  (TD-11). Doğrulama: 396 birim/entegrasyon testi, 220 statik kontrol, çevrimdışı
+  plan denetimi ve canlı önizleme sunucusu. Mobil yatay + masaüstü kontrolü
+  kullanıcı tarafında yapılmalı.

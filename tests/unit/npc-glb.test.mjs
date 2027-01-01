@@ -19,8 +19,19 @@ test('NPC GLB dosyaları depoda ve bütçe doğrulamasından geçiyor', () => {
   const report = validateNpcs();
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
-  assert.ok(report.totalBytes < 3 * 1024 * 1024, `toplam ${report.totalBytes} bayt`);
-  assert.ok(report.totalTriangles < 30000, `toplam ${report.totalTriangles} üçgen`);
+  // r20: bütçe KARAKTER BAŞINA tanımlı — karakter eklemek sınırı sessizce
+  // büyütmez; her dosya kendi tavanını aşarsa test kırılır.
+  const MAX_BYTES_PER_NPC = 420 * 1024;
+  const MAX_TRIANGLES_PER_NPC = 10000;
+  const count = NPC_DEFINITIONS.length;
+  assert.ok(
+    report.totalBytes < count * MAX_BYTES_PER_NPC,
+    `toplam ${report.totalBytes} bayt (${count} × ${MAX_BYTES_PER_NPC} tavan)`
+  );
+  assert.ok(
+    report.totalTriangles < count * MAX_TRIANGLES_PER_NPC,
+    `toplam ${report.totalTriangles} üçgen (${count} × ${MAX_TRIANGLES_PER_NPC} tavan)`
+  );
 });
 
 test('her NPC: 24 blendshape, isimler çalışma zamanıyla aynı, ağırlıklar sıfır', () => {

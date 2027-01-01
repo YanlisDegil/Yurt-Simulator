@@ -265,7 +265,8 @@ const glbs = existsSync(modelsDir) ? readdirSync(modelsDir).filter((f) => f.ends
 check('GLB varlıkları yerinde', glbs.length >= 5, `${glbs.length} dosya`);
 const npcDir = join(root, 'public/models/npc');
 const npcFiles = existsSync(npcDir) ? readdirSync(npcDir).filter((f) => f.endsWith('.glb')) : [];
-check('NPC GLB üç karakter', npcFiles.length === 3, `${npcFiles.length} dosya`);
+// r20: oda yerleşimine göre 16 karakter (3 mevcut + 13 yeni).
+check('NPC GLB on altı karakter', npcFiles.length === 16, `${npcFiles.length} dosya`);
 check('NPC GLB boyutu makul', npcFiles.every((file) => statSync(join(npcDir, file)).size < 600 * 1024));
 
 // ---- Sonuç ----

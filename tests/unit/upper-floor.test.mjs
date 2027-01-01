@@ -69,7 +69,7 @@ test('10 — eski oda kimlikleri göç eder, bilinmeyen kimlik çökmez', () => 
   assert.equal(broken.roomId, 'level-1-corridor');
 });
 
-test('11 — 1. kat sağ (batı) blok sırası: banyo, çamaşır odası, 101–104', () => {
+test('11 — 1. kat sağ (batı) blok sırası: ortak tuvalet, çamaşır odası, 101–104', () => {
   assert.deepEqual(ordered(level1, 'west'), [
     'l1-wet',
     'l1-tennis',
@@ -81,9 +81,18 @@ test('11 — 1. kat sağ (batı) blok sırası: banyo, çamaşır odası, 101–
   const labels = ['l1-wet', 'l1-tennis', 'l1-teacher', 'l1-room-101', 'l1-room-105'].map(
     (id) => plan.doors.find((d) => d.id === `d-${id}`).label
   );
-  assert.deepEqual(labels, ['BANYO', 'ÇAMAŞIR', 'ÖĞRETMEN', '101', '105']);
-  // Kullanıcı kararı: tenis odası adı ÇAMAŞIR ODASI oldu, ayrı banyo odası bu
-  // odayla birleştirildi (tek ıslak hacim bloğu merdivenin yanında).
+  // r20 (kullanıcı kuralı): AYRI BANYO ODASI YOK. Islak hacim tek ve uzun bir
+  // "Ortak Tuvalet" bloğudur; duşlar bu bloğun İÇİNDEDİR. Etiket TUVALET.
+  assert.deepEqual(labels, ['TUVALET', 'ÇAMAŞIR', 'ÖĞRETMEN', '101', '105']);
+  const wet = level1.rooms.find((r) => r.id === 'l1-wet');
+  assert.equal(wet.name, 'Ortak Tuvalet');
+  assert.equal(
+    level1.rooms.some((r) => /banyo/i.test(r.name)),
+    false,
+    'banyo adlı ayrı oda kalmamalı'
+  );
+  // Kullanıcı kararı: tenis odası adı ÇAMAŞIR ODASI oldu; ıslak hacim bu odadan
+  // ayrı, merdivenin yanındaki tek blokta toplandı.
   const laundry = level1.rooms.find((r) => r.id === 'l1-tennis');
   assert.equal(laundry.name, 'Çamaşır Odası');
   assert.equal(level1.rooms.filter((r) => r.kind === 'wet').length, 1, '1. katta tek ıslak hacim bloğu olmalı');
@@ -299,7 +308,7 @@ test('11 — her odanın kapı karşısı duvarında pencere var (gün ışığ�
   assert.deepEqual(problems, [], problems.join('; '));
 });
 
-test('r13 — koridor başı: tek merdiven kapısı (sağda), banyo solda, arada boşluk yok', () => {
+test('r20 — koridor başı: kapısız merdiven geçişi, tek uzun ortak tuvalet, arada boşluk yok', () => {
   for (const floor of [level1, level2]) {
     const doors = plan.doors.filter((d) => d.floorId === floor.id);
     // 1) Koridorun kuzey duvarındaki ikinci merdiven açıklığı KALDIRILDI.
@@ -323,7 +332,7 @@ test('r13 — koridor başı: tek merdiven kapısı (sağda), banyo solda, arada
     assert.ok(wetDoor, `${floor.id}: banyo kapısı yok`);
     assert.ok(wetDoor.center.z < b.minZ + 3.6, `${floor.id}: banyo kapısı koridor başında değil`);
     assert.equal(wetDoor.wallDir, 'z', `${floor.id}: banyo kapısı koridorun yan duvarından olmalı`);
-    assert.equal(wetDoor.label, 'BANYO');
+    assert.equal(wetDoor.label, 'TUVALET');
   }
   // 4) Kabukta tek merdiven açıklığı kaldı: z=-9.2 duvarında koridor aralığında boşluk yok.
   const parts = world.parts.filter((p) => p.mat === 'wall' && Math.abs((p.c?.[2] ?? 0) + 9.2) < 0.01 && p.c[1] > 3 && p.c[1] < 6.6);

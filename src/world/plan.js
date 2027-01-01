@@ -247,7 +247,18 @@ function buildFloorPlan(floorData, allFloors) {
   const openings = [];
   const doors = [];
 
-  for (const door of floorData.doors) {
+  // KULLANICI KURALI (r20): `passages` doğrudan açık geçiş listesidir. Seviye
+  // üreticisi bunları zaten `doors` içine katıyor; zemin kat gibi elle yazılan
+  // katlarda ise ayrı durur. İkisini tek listede birleştir (id'ye göre tekille).
+  const doorEntries = [...(floorData.doors || [])];
+  const seenDoorIds = new Set(doorEntries.map((entry) => entry.id));
+  for (const passage of floorData.passages || []) {
+    if (seenDoorIds.has(passage.id)) continue;
+    seenDoorIds.add(passage.id);
+    doorEntries.push({ ...passage, type: 'passage', height: passage.height ?? 2.45 });
+  }
+
+  for (const door of doorEntries) {
     let edge;
     let swingNormal;
     let wallThickness = BUILDING.wallThickness.interior;

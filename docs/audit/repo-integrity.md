@@ -1,49 +1,57 @@
 # Depo bütünlüğü denetimi (ALAN 02)
 
-Üretim: 2027-01-01T19:28:46.292Z · betik: `scripts/repo-integrity.mjs`
+Üretim: 2027-01-01T19:47:13.854Z · betik: `scripts/repo-integrity.mjs`
 
 ## Git durumu
 
 ```
 branch: arena/81c11245-yurt-simulator
-head:   26af6d324f6fc8769696445404e1261b47e4dda0
+head:   28c347b41eeba93b20eada341ad815df0fbf2807
 main:   d5c76abf1fc81da3fa81d52e1cab4d85ce4b96ae
 ```
 
 ### git status --porcelain
 
 ```
-M docs/asset-pipeline.md
- M docs/known-gaps.md
- M docs/performance.md
- M docs/repo-baseline.json
- M docs/roadmap.md
- M docs/tur-raporu-r10.md
- M docs/visual-quality.md
+M docs/repo-baseline.json
  M index.html
+ M public/models/shell/shell-parts.json
  M scripts/smoke-test.mjs
- M src/app/main.js
  M src/config.js
- M src/render/scene.js
- M src/world/furniture.js
-?? docs/onizleme/rt-r19-yol-izleyici.png
-?? src/render/ao-bake.js
-?? src/render/particles.js
-?? src/render/raytracer.js
-?? tests/unit/ao-bake.test.mjs
-?? tests/unit/part-transform.test.mjs
-?? tests/unit/particles.test.mjs
-?? tests/unit/raytracer.test.mjs
-?? tools/preview/render-rt.mjs
-?? tools/preview/views-rt-r19.json
+ M src/data/building.js
+ M src/game/npc-system.js
+ M src/world/furniture-layout.js
+ M src/world/npc-spec.js
+ M src/world/plan-validation.js
+ M src/world/plan.js
+ M tests/integration/scene.test.mjs
+ M tests/unit/basement.test.mjs
+ M tests/unit/npc-glb.test.mjs
+ M tests/unit/npc-system.test.mjs
+ M tests/unit/upper-floor.test.mjs
+?? public/models/npc/ali.glb
+?? public/models/npc/bayram.glb
+?? public/models/npc/bulent-kaya.glb
+?? public/models/npc/dogukan.glb
+?? public/models/npc/efe.glb
+?? public/models/npc/hasan.glb
+?? public/models/npc/mahir.glb
+?? public/models/npc/muhammet-talha.glb
+?? public/models/npc/omer.glb
+?? public/models/npc/rifat.glb
+?? public/models/npc/sinem-kurutman.glb
+?? public/models/npc/suleyman.glb
+?? public/models/npc/zekeriya.glb
+?? tests/unit/npc-placement.test.mjs
+?? tests/unit/r20-rules.test.mjs
 ```
 
 ## Sürüm karşılaştırması
 
 | Alan | Baseline | Kaynak | Durum |
 |---|---|---|---|
-| VERSION | 2026.12.31-r19 | 2026.12.31-r19 | ✔ |
-| CACHE_TAG | yurt-2026-12-31-r19 | yurt-2026-12-31-r19 | ✔ |
+| VERSION | 2026.12.31-r20 | 2026.12.31-r20 | ✔ |
+| CACHE_TAG | yurt-2026-12-31-r20 | yurt-2026-12-31-r20 | ✔ |
 | three REVISION | 188 | 188 | ✔ |
 | package version | 2.0.0 | 2.0.0 | ✔ |
 
