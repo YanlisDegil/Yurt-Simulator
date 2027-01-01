@@ -58,3 +58,16 @@ test('NPC hedefe varıyor (yol tıkanınca kilitlenmiyor)', () => {
   assert.ok(moved.length >= 1, 'hiçbir NPC yer değiştirmedi');
   assert.ok(NPC_DEFINITIONS.length >= 3);
 });
+
+test('her NPC durağı mobilyanın dışında (masanın içinde durmuyor)', () => {
+  const problems = [];
+  for (const definition of NPC_DEFINITIONS) {
+    const floorY = plan.floorsById[definition.floorId]?.elevation ?? 0;
+    for (const [phaseId, station] of Object.entries(definition.stations)) {
+      if (!physics.isFree(station.x, floorY, station.z, 0.26, 1.7)) {
+        problems.push(`${definition.id}.${phaseId} (${station.x}, ${station.z})`);
+      }
+    }
+  }
+  assert.deepEqual(problems, [], problems.join('; '));
+});

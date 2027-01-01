@@ -260,6 +260,9 @@ async function boot() {
     clock = createGameClock({ startMinutes: 18 * 60 + 40, scale: 1 });
     npcs = createNpcSystem({
       plan,
+      // Kullanıcı geri bildirimi: NPC'ler masanın içinden geçiyordu. Çarpışma
+      // dünyası bağlanmadan ne kaçınma ne de oturma noktası denetimi çalışır.
+      physics,
       onDoorApproach: ({ doorId }) => {
         const door = doors?.state?.().find((entry) => entry.id === doorId);
         if (door && door.target < 0.5) {

@@ -37,10 +37,10 @@ export const NPC_DEFINITIONS = Object.freeze([
     stations: {
       // ALAN 08: tezgâhın servis tarafı (kuzey), masa sıralarının dışında.
       // Önceki koordinat (5.6, 1.6) bir masanın tam içine düşüyordu.
-      _default: { roomId: 'g-dining', x: 5.95, z: -4.92, rotY: 0, label: 'tezgâhın arkasında' },
+      _default: { roomId: 'g-dining', x: 5.2, z: -6.2, rotY: 0, label: 'tezgâhın arkasında' },
       break: { roomId: 'g-dining', x: 3.1, z: 3.0, rotY: Math.PI, label: 'tezgâhın önünde' },
       evening: { roomId: 'g-dining', x: 3.1, z: 3.0, rotY: Math.PI, label: 'tezgâhın önünde' },
-      'lights-out': { roomId: 'g-dining', x: 5.95, z: -4.92, rotY: 0, label: 'kasada' }
+      'lights-out': { roomId: 'g-dining', x: 5.2, z: -6.2, rotY: 0, label: 'kasada' }
     }
   },
   {
@@ -64,10 +64,10 @@ export const NPC_DEFINITIONS = Object.freeze([
     speed: 1.0,
     stations: {
       // ALAN 15: etüt salonu sol bloğun kuzeyinde; Semih masaların arasında durur.
-      _default: { roomId: 'l2-study', x: -4.1, z: -3.4, rotY: Math.PI / 2, label: 'etüt masasında' },
-      'study-1': { roomId: 'l2-study', x: -4.1, z: -3.4, rotY: Math.PI / 2, label: 'etüt masasında' },
-      break: { roomId: 'l2-study', x: -1.9, z: -1.9, rotY: 0, label: 'kapının yanında' },
-      'study-2': { roomId: 'l2-study', x: -4.1, z: -3.4, rotY: Math.PI / 2, label: 'etüt masasında' },
+      _default: { roomId: 'l2-study', x: -3.7, z: -2.2, rotY: Math.PI / 2, label: 'etüt masasında' },
+      'study-1': { roomId: 'l2-study', x: -3.7, z: -2.2, rotY: Math.PI / 2, label: 'etüt masasında' },
+      break: { roomId: 'l2-study', x: -2.2, z: -2.4, rotY: 0, label: 'kapının yanında' },
+      'study-2': { roomId: 'l2-study', x: -3.7, z: -2.2, rotY: Math.PI / 2, label: 'etüt masasında' },
       morning: { roomId: 'level-2-hall', x: 0.4, z: -7.4, rotY: Math.PI, label: 'hole bakan' },
       'lights-out': { roomId: 'l2-g12-1', x: -4.3, z: 0.6, rotY: Math.PI / 2, label: 'odasında' }
     }
@@ -95,7 +95,7 @@ export const NPC_DEFINITIONS = Object.freeze([
       _default: { roomId: 'l2-room-101', x: 4.3, z: 6.5, rotY: Math.PI, label: 'odasında' },
       free: { roomId: 'level-2-corridor', x: 0, z: 3.2, rotY: Math.PI, label: 'koridorda' },
       'study-1': { roomId: 'l2-study', x: -4.0, z: -2.6, rotY: Math.PI, label: 'etütte' },
-      'study-2': { roomId: 'l2-study', x: -4.0, z: -4.0, rotY: Math.PI, label: 'etütte' },
+      'study-2': { roomId: 'l2-study', x: -4.0, z: -2.4, rotY: Math.PI, label: 'etütte' },
       break: { roomId: 'level-2-corridor', x: 0, z: 1.2, rotY: 0, label: 'koridorda' },
       evening: { roomId: 'l2-room-101', x: 4.3, z: 6.5, rotY: Math.PI, label: 'odasında' },
       'lights-out': { roomId: 'l2-room-101', x: 4.3, z: 6.5, rotY: Math.PI, label: 'odasında' }

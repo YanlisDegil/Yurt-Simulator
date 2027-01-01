@@ -319,21 +319,22 @@ export function buildBodySegments({ height = 1.78, girth = 1, colors = {} } = {}
       name: 'torso',
       pivot: [0, hipY, 0],
       parts: [
-        { shape: 'box', mat: shirt, c: [0, (shoulderY - hipY) / 2 + 0.02, 0], s: [0.34 * girth, shoulderY - hipY + 0.1, 0.21 * girth] },
+        // Gövde: bele doğru daralan tek gövde + omuz çizgisi (kutu siluetini kırar).
+        { shape: 'box', mat: shirt, c: [0, 0.13, 0], s: [0.31 * girth, 0.32, 0.2 * girth] },
         { shape: 'box', mat: shirt, c: [0, shoulderY - hipY - 0.02, 0], s: [0.4 * girth, 0.09, 0.22 * girth] },
-        { shape: 'cyl', mat: skin, c: [0, shoulderY - hipY + 0.09, 0], r: 0.055, h: 0.09 },
-        { shape: 'box', mat: colors.apron || shirt, c: [0, 0.06, 0.11 * girth], s: [0.22 * girth, 0.24, 0.012] }
+        { shape: 'cyl', mat: skin, c: [0, shoulderY - hipY + 0.04, 0], r: 0.05, h: 0.07 },
+        { shape: 'box', mat: colors.apron || shirt, c: [0, 0.04, 0.1 * girth], s: [0.2 * girth, 0.2, 0.012] }
       ]
     },
     {
       name: 'head',
-      pivot: [0, shoulderY + 0.09, 0],
+      pivot: [0, shoulderY + 0.075, 0],
       height: headH,
       parts: [] // kafa ayrı geometri (morph target'lı)
     },
     {
       name: 'hair',
-      pivot: [0, shoulderY + 0.09, 0],
+      pivot: [0, shoulderY + 0.075, 0],
       parts: [
         { shape: 'sphere', mat: hair, c: [0, headH * 0.42, -0.01], r: headH * 0.58, squash: 0.92 },
         { shape: 'box', mat: hair, c: [0, headH * 0.2, -0.1], s: [headH * 0.9, headH * 0.5, headH * 0.3] }
@@ -341,7 +342,7 @@ export function buildBodySegments({ height = 1.78, girth = 1, colors = {} } = {}
     },
     {
       name: 'armLeft',
-      pivot: [-0.19 * girth, shoulderY - 0.03, 0],
+      pivot: [-0.215 * girth, shoulderY - 0.02, 0],
       parts: [
         { shape: 'cyl', mat: shirt, c: [0, -armLen * 0.5, 0], r: 0.048, h: armLen },
         { shape: 'sphere', mat: shirt, c: [0, 0, 0], r: 0.055, squash: 0.9 }
@@ -349,7 +350,7 @@ export function buildBodySegments({ height = 1.78, girth = 1, colors = {} } = {}
     },
     {
       name: 'forearmLeft',
-      pivot: [-0.19 * girth, shoulderY - 0.03 - armLen, 0],
+      pivot: [-0.215 * girth, shoulderY - 0.02 - armLen, 0],
       parts: [
         { shape: 'cyl', mat: skin, c: [0, -armLen * 0.45, 0], r: 0.042, h: armLen * 0.9 },
         { shape: 'box', mat: skin, c: [0, -armLen * 0.95, 0], s: [0.075, 0.1, 0.055] }
@@ -357,7 +358,7 @@ export function buildBodySegments({ height = 1.78, girth = 1, colors = {} } = {}
     },
     {
       name: 'armRight',
-      pivot: [0.19 * girth, shoulderY - 0.03, 0],
+      pivot: [0.215 * girth, shoulderY - 0.02, 0],
       parts: [
         { shape: 'cyl', mat: shirt, c: [0, -armLen * 0.5, 0], r: 0.048, h: armLen },
         { shape: 'sphere', mat: shirt, c: [0, 0, 0], r: 0.055, squash: 0.9 }
@@ -365,7 +366,7 @@ export function buildBodySegments({ height = 1.78, girth = 1, colors = {} } = {}
     },
     {
       name: 'forearmRight',
-      pivot: [0.19 * girth, shoulderY - 0.03 - armLen, 0],
+      pivot: [0.215 * girth, shoulderY - 0.02 - armLen, 0],
       parts: [
         { shape: 'cyl', mat: skin, c: [0, -armLen * 0.45, 0], r: 0.042, h: armLen * 0.9 },
         { shape: 'box', mat: skin, c: [0, -armLen * 0.95, 0], s: [0.075, 0.1, 0.055] }
