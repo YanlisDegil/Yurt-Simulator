@@ -11,7 +11,7 @@
  * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
  */
 
-export const VERSION = '2026.12.30-r8';
+export const VERSION = '2026.12.30-r9';
 export const CACHE_TAG = 'yurt-2026-12-30-r9';
 export const UNIT = 'meter';
 

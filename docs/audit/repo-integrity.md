@@ -27,7 +27,7 @@ M package.json
 | Alan | Baseline | Kaynak | Durum |
 |---|---|---|---|
 | VERSION | 2026.12.30-r8 | 2026.12.30-r8 | ✔ |
-| CACHE_TAG | yurt-2026-12-30-r8 | yurt-2026-12-30-r8 | ✔ |
+| CACHE_TAG | yurt-2026-12-30-r9 | yurt-2026-12-30-r9 | ✔ |
 | three REVISION | 188 | 188 | ✔ |
 | package version | 2.0.0 | 2.0.0 | ✔ |
 
