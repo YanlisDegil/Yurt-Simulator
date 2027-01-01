@@ -10,7 +10,7 @@ Durum etiketleri: **TAMAM** (kod + test), **KISMEN**, **AÇIK**.
 
 | Kat | Kot | Durum |
 |---|---|---|
-| Bodrum | −3.2 m | KISMEN — yalnız mimari bağlantı ve temel geometri (kullanıcı: oda uydurma) |
+| Bodrum | −3.2 m | TAMAM — merdiven + hol + kısa koridor + **bölünmemiş** açık alan (oda uydurulmadı) |
 | Zemin | 0.0 m | TAMAM — giriş, koridor, yemekhane, sol sıra |
 | 1. kat | 3.2 m | TAMAM — banyo, tenis, öğretmen odası, 101–105, etüt, 106–107 |
 | 2. kat | 6.4 m | TAMAM (ölçüler GEÇİCİ) — banyo, etüt, bir oda, 12. sınıf odası |
@@ -97,6 +97,18 @@ genişlikleri gerçek binadan dardır ve `provisional` işaretlenmemiştir.
 
 Testler: `tests/unit/upper-floor.test.mjs`, `tests/unit/furniture-rules.test.mjs`,
 `tests/unit/player-safety.test.mjs`, `tests/integration/physics.test.mjs`.
+
+## Bodrum (TAMAM — yerleşim doğrulanmadı)
+
+Kullanıcı kuralı: bodrumda **oda uydurulmaz**; yalnız zemin kattan inen merdivenin
+mimari bağlantısı ve temel geometri kurulur.
+
+| Öğe | Kod karşılığı | Not |
+|---|---|---|
+| Merdiven | `d-b-stair` (MERDİVEN) | Zemin kat holünden iner (fizik testli) |
+| İniş holü | `b-hall` | `p-b-corridor-hall` geniş geçişle koridora bağlanır |
+| Kısa koridor | `b-corridor` (Z −5.8 … 4.0) | Sonda geniş kapı |
+| Açık alan | `b-open` (3 hücre: batı/doğu/güney) | **Bölme yok**, tek mekân, yalnız `bench` + yangın söndürücü |
 
 ## 2. kat (TAMAM — ölçüler geçici)
 

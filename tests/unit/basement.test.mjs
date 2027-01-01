@@ -24,14 +24,17 @@ const basement = plan.floorsById.basement;
 const provisionalRooms = basement.rooms.filter((r) => r.provisional);
 const FORBIDDEN = [/depo/i, /kazan/i, /sığınak/i, /tank/i, /arşiv/i];
 
-test('bodrum dört geçici alan olarak etiketlenir', () => {
-  assert.equal(provisionalRooms.length, 4);
-  const names = provisionalRooms.map((r) => r.name).sort();
-  assert.deepEqual(names, ['Bodrum Alanı 1', 'Bodrum Alanı 2', 'Bodrum Alanı 3', 'Bodrum Alanı 4']);
-  for (const room of provisionalRooms) {
-    assert.match(room.name, /^Bodrum Alanı [1-4]$/);
-    assert.ok(room.detail.includes('doğrulanmadı') || room.detail.includes('Geçici'));
-  }
+test('bodrumda oda uydurulmaz: tek açık alan', () => {
+  // Kullanıcı kuralı: bodrumda oda uydurulmaz, yalnız mimari bağlantı + temel
+  // geometri. Bu yüzden bodrum tek bölünmemiş açık alan + hol + kısa koridordur.
+  assert.equal(provisionalRooms.length, 1);
+  const [open] = provisionalRooms;
+  assert.equal(open.id, 'b-open');
+  assert.equal(open.name, 'Bodrum');
+  assert.ok(open.detail.includes('doğrulanmadı'));
+  assert.equal(open.cells.length, 3, 'açık alan batı/doğu/güney hücrelerinin tümü');
+  const partitions = basement.rooms.filter((r) => /^Bodrum Alanı /.test(r.name));
+  assert.equal(partitions.length, 0, 'bodrumda bölme/oda etiketi kalmamalı');
 });
 
 test('geçici alanlara uydurma işlev yüklenmez', () => {
@@ -46,17 +49,14 @@ test('geçici alanlara uydurma işlev yüklenmez', () => {
       assert.ok(!pattern.test(label), `kapı etiketi işlev iddia ediyor: ${label}`);
     }
   }
-  assert.deepEqual(
-    labels.filter(Boolean).sort(),
-    ['B1', 'B2', 'B3', 'B4', 'MERDİVEN']
-  );
+  assert.deepEqual(labels.filter(Boolean).sort(), ['BODRUM', 'MERDİVEN']);
 });
 
 test('bodrum eşyaları nötr: depo/tank eşyası yok', () => {
   const layout = buildFurnitureLayout(plan);
   const ids = new Set(provisionalRooms.map((r) => r.id));
   const items = layout.items.filter((item) => ids.has(item.roomId));
-  assert.ok(items.length > 0, 'bodrum odaları tamamen boş kalmamalı');
+  assert.ok(items.length > 0, 'açık alan tamamen boş kalmamalı (nötr güvenlik donanımı)');
   for (const item of items) {
     assert.ok(
       ['bench', 'extinguisher'].includes(item.type),

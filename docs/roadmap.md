@@ -18,7 +18,7 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 03 | Canlı site ve kanıt standardı | KISMEN | evidence.md + evidence-report.mjs + 8 test; 7 ekran görüntüsü ve cihaz testi yok (ortamda tarayıcı yok) |
 | 04 | Kat sayısı ve kat adlandırma sözleşmesi | TAMAM | src/data/floors.js + 8 test; harita düğmeleri sözleşmeden |
 | 05 | Bina ayak izi ve ana dolaşım omurgası | TAMAM | circulation.js + 9 test; P0 koridor duvarı hatası düzeltildi |
-| 06 | Bodrum kat ve geçici alanlar | TAMAM | 4 geçici alan adı, nötr eşya, kısıtlı ışık, 3 yön levhası + 8 test |
+| 06 | Bodrum kat ve geçici alanlar | TAMAM | bodrum: hol + kısa koridor + bölünmemiş tek açık alan (oda uydurulmadı), nötr eşya, kısıtlı ışık, 3 yön levhası + 9 test |
 | 07 | Zemin kat ana koridoru | TAMAM | uzun-dar oran, yemekhane doğu/yönetim batı, çift kanat kapı, 2 yön levhası |
 | 08 | Zemin kat yemekhane | KISMEN | 8 masa / 48 sandalye / 16 sofra donanımı / tepsi kızağı / sebil; mağaza paneli 40+50 açık |
 | 09 | Zemin kat müdür ve personel odaları | TAMAM | iki oda ayrı kimlik: isimlik/askılık/saat + kapı yayı testi |

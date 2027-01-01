@@ -17,7 +17,7 @@ test('dört kat ve kat kotları tutarlı', () => {
   assert.deepEqual(elevations, [-3.2, 0, 3.2, 6.4]);
   for (const floor of plan.floors) {
     assert.equal(floor.height, BUILDING.floorHeight);
-    assert.ok(floor.rooms.length >= 7, `${floor.id} oda sayısı`);
+    assert.ok(floor.rooms.length >= 4, `${floor.id} oda sayısı`);
   }
 });
 

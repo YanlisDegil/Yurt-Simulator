@@ -90,7 +90,7 @@ kapı açıklıklarında kesme; "hiçbir duvar aynı hücrenin iki yanını kapa
 
 | Karar | Gerekçe | Kanıt |
 |---|---|---|
-| Bodrumdaki dört bölme yalnız `Bodrum Alanı 1–4` olarak adlandırılır; kapı etiketleri `B1…B4` | İşlevler kullanıcı tarafından doğrulanmadı; "depo/kazan/sığınak" iddiası yanlış bilgi olurdu | `tests/unit/basement.test.mjs` |
+| Bodrumda **oda/bölme uydurulmaz**: hol + kısa koridor + bölünmemiş tek açık alan (`b-open`, etiket `BODRUM`) | Kullanıcı kuralı: yalnız mimari bağlantı ve temel geometri; "depo/kazan/sığınak" gibi işlev iddiası yanlış bilgi olurdu | `tests/unit/basement.test.mjs` |
 | Bodrum eşyası yalnız nötr güvenlik/oturma donanımı (bank, yangın söndürücü) | Su deposu, örtülü eşya ve raf dizisi işlev iddiası taşıyordu | aynı test: `bodrum eşyaları nötr` |
 | Bodrum ışığı üst katların ~%55'i, menzili %15 daha uzun | Kısıtlı ama oynanabilir; tek noktada karanlık kalmaz | `FLOOR_LIGHT_PROFILE` + test |
 | Bodrum yön levhaları: `MERDİVEN ↑` (3 adet) | Karanlıkta okunabilir yön; levhalar ışıksız materyal | `buildWayfindingSigns` + test |

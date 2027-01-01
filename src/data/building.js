@@ -620,36 +620,29 @@ const BASEMENT = {
   shortLabel: FLOOR_CONTRACT.basement.shortLabel,
   elevation: FLOOR_CONTRACT.basement.elevation,
   height: BUILDING.floorHeight,
-  description: 'Bodrum holü ve işlevi doğrulanmamış geçici alanlar',
+  description: 'Bodrum holü, kısa koridor ve bölünmemiş açık alan',
+  // KULLANICI KURALI: bodrumda oda uydurulmaz. Yalnız zemin kattan inen merdiven,
+  // iniş holü, kısa bir dolaşım koridoru ve bölünmemiş açık alan (temel geometri).
   cells: [
-    cell('b-corridor', -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, 8.0, 'b-corridor', 'corridor'),
+    cell('b-corridor', -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, 4.0, 'b-corridor', 'corridor'),
     cell('b-hall', X_WEST, Z_HALL_NORTH, X_EAST, Z_HALL_SOUTH, 'b-hall', 'hall'),
-    cell('b-left-1', X_WEST, Z_HALL_SOUTH, -HALF_CORRIDOR, 1.0, 'b-left-1'),
-    cell('b-left-2', X_WEST, 1.0, -HALF_CORRIDOR, 8.0, 'b-left-2'),
-    cell('b-right-1', HALF_CORRIDOR, Z_HALL_SOUTH, X_EAST, 1.0, 'b-right-1'),
-    cell('b-right-2', HALF_CORRIDOR, 1.0, X_EAST, 8.0, 'b-right-2'),
+    // Tek açık alan: batı, doğu ve güney hücreleri AYNI odaya bağlıdır (bölme yok).
+    cell('b-open-w', X_WEST, Z_HALL_SOUTH, -HALF_CORRIDOR, Z_SOUTH, 'b-open'),
+    cell('b-open-e', HALF_CORRIDOR, Z_HALL_SOUTH, X_EAST, Z_SOUTH, 'b-open'),
+    cell('b-open-s', -HALF_CORRIDOR, 4.0, HALF_CORRIDOR, Z_SOUTH, 'b-open'),
     cell('b-stair', WELLS.basement.x1, WELLS.basement.z1, WELLS.basement.x2, WELLS.basement.z2, 'b-stair', 'stair'),
     cell('b-shaft', WELLS.main.x1, WELLS.main.z1, WELLS.main.x2, WELLS.main.z2, null, 'sealed')
   ],
   rooms: [
-    room('b-hall', 'basement', 'Bodrum Holü', 'b-hall', { kind: 'hall', detail: 'Merdiven inişi ve dağılım' }),
+    room('b-hall', 'basement', 'Bodrum Holü', 'b-hall', { kind: 'hall', detail: 'Merdiven inişi' }),
     room('b-corridor', 'basement', 'Bodrum Koridoru', 'b-corridor', { kind: 'corridor', detail: 'Bodrum dolaşımı' }),
-    room('b-left-1', 'basement', 'Bodrum Alanı 1', 'b-left-1', {
-      provisional: true,
-      detail: 'Geçici blok — işlev doğrulanmadı'
-    }),
-    room('b-left-2', 'basement', 'Bodrum Alanı 2', 'b-left-2', {
-      provisional: true,
-      detail: 'Geçici blok — işlev doğrulanmadı'
-    }),
-    room('b-right-1', 'basement', 'Bodrum Alanı 3', 'b-right-1', {
-      provisional: true,
-      detail: 'Geçici blok — işlev doğrulanmadı'
-    }),
-    room('b-right-2', 'basement', 'Bodrum Alanı 4', 'b-right-2', {
-      provisional: true,
-      detail: 'Geçici blok — işlev doğrulanmadı'
-    }),
+    {
+      ...room('b-open', 'basement', 'Bodrum', 'b-open-w', {
+        provisional: true,
+        detail: 'Bölünmemiş açık alan — işlev ve yerleşim doğrulanmadı'
+      }),
+      cells: ['b-open-w', 'b-open-e', 'b-open-s']
+    },
     room('b-stair', 'basement', 'Bodrum Merdiveni', 'b-stair', { kind: 'stair', detail: 'Bodrum ↔ giriş katı' })
   ],
   doors: [
@@ -663,10 +656,8 @@ const BASEMENT = {
       height: 2.55
     },
     { id: 'd-b-stair', type: 'single', a: 'b-hall', b: 'b-stair', at: 0.5, width: 1.1, label: 'MERDİVEN', swing: 'a' },
-    { id: 'd-b-left-1', type: 'single', a: 'b-corridor', b: 'b-left-1', at: 0.5, width: 1.0, label: 'B1', swing: 'a' },
-    { id: 'd-b-left-2', type: 'single', a: 'b-corridor', b: 'b-left-2', at: 0.5, width: 1.0, label: 'B2', swing: 'a' },
-    { id: 'd-b-right-1', type: 'single', a: 'b-corridor', b: 'b-right-1', at: 0.5, width: 1.0, label: 'B3', swing: 'a' },
-    { id: 'd-b-right-2', type: 'single', a: 'b-corridor', b: 'b-right-2', at: 0.5, width: 1.0, label: 'B4', swing: 'a' }
+    // Tek geniş geçiş: koridorun güney ucundan açık alana.
+    { id: 'd-b-open', type: 'double', a: 'b-corridor', b: 'b-open-s', at: 0.5, width: 1.8, label: 'BODRUM', swing: 'a' }
   ],
   windows: [],
   holes: []

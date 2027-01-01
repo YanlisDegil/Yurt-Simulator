@@ -1246,16 +1246,7 @@ export function buildFurnitureLayout(plan) {
           layoutClassroom(layout, floor, room);
           break;
 
-        case 'b-left-1':
-          layoutBasementRoom(layout, floor, room);
-          break;
-        case 'b-left-2':
-          layoutBasementRoom(layout, floor, room);
-          break;
-        case 'b-right-1':
-          layoutBasementRoom(layout, floor, room);
-          break;
-        case 'b-right-2':
+        case 'b-open':
           layoutBasementRoom(layout, floor, room);
           break;
         case 'g-corridor':
