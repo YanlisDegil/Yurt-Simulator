@@ -284,58 +284,44 @@ function studentRoomFloor(config) {
     sealed = [],
     corridorEnd = Z_SOUTH,
     numberBase,
-    roomCount
+    roomCount,
+    passages = []
   } = config;
 
+  // KULLANICI KURALI (görev listesi 1): merdivenden çıkınca doğrudan uzun, dikey
+  // koridora ulaşılır. Ara bir YATAY HOL/koridor bandı yoktur; koridor kuzeye,
+  // merdiven boşluğunun kapısına kadar uzar. Islak hacim bloğu merdivenin sağında
+  // (batı kanadında) ayrı bir hücredir ve koridordan tek kapıyla girilir.
+  const corridorStartZ = Z_HALL_NORTH;
+
   const cells = [
-    cell(`${id}-corridor`, -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, corridorEnd, `${id}-corridor`, 'corridor'),
-    cell(`${id}-hall`, X_WEST, Z_HALL_NORTH, X_EAST, Z_HALL_SOUTH, `${id}-hall`, 'hall'),
+    cell(`${id}-corridor`, -HALF_CORRIDOR, corridorStartZ, HALF_CORRIDOR, corridorEnd, `${id}-corridor`, 'corridor'),
     cell(`${id}-stair-main`, WELLS.main.x1, WELLS.main.z1, WELLS.main.x2, WELLS.main.z2, `${id}-stair-main`, 'stair'),
     cell(`${id}-shaft`, WELLS.basement.x1, WELLS.basement.z1, WELLS.basement.x2, WELLS.basement.z2, null, 'sealed')
   ];
   const rooms = [
     room(`${id}-corridor`, id, `${shortLabel}. Kat Koridoru`, `${id}-corridor`, {
       kind: 'corridor',
-      detail: 'Öğrenci odalarına dağılım'
-    }),
-    room(`${id}-hall`, id, `${shortLabel}. Kat Holü`, `${id}-hall`, {
-      kind: 'hall',
-      detail: 'Merdiven sahanlığı ve dağılım'
+      detail: 'Merdiven çıkışından doğrudan başlayan uzun dikey koridor'
     }),
     room(`${id}-stair-main`, id, 'Ana Merdiven', `${id}-stair-main`, {
       kind: 'stair',
       detail: `${shortLabel}. kat merdiven çekirdeği`
     })
   ];
-  const doors = [
-    {
-      id: `p-${id}-corridor-hall`,
-      type: 'passage',
-      a: `${id}-corridor`,
-      b: `${id}-hall`,
-      at: 0.5,
-      width: 2.3,
-      height: 2.55
-    },
-    {
-      id: `d-${id}-stair`,
-      type: 'single',
-      a: `${id}-hall`,
-      b: `${id}-stair-main`,
-      at: 0.5,
-      width: 1.1,
-      label: 'MERDİVEN',
-      swing: 'a'
-    }
-  ];
+  const doors = passages.map((entry) => ({
+    id: entry.id,
+    type: 'passage',
+    a: entry.a,
+    b: entry.b,
+    at: entry.at ?? 0.5,
+    width: entry.width ?? 1.1,
+    height: 2.45
+  }));
   const windows = [
     ...(corridorEnd === Z_SOUTH
       ? [{ id: `w-${id}-corridor-s`, cell: `${id}-corridor`, side: 'south', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 }]
-      : []),
-    { id: `w-${id}-hall-n1`, cell: `${id}-hall`, side: 'north', at: 0.081, width: 1.4, height: 1.5, sill: 0.95 },
-    { id: `w-${id}-hall-n2`, cell: `${id}-hall`, side: 'north', at: 0.919, width: 1.4, height: 1.5, sill: 0.95 },
-    { id: `w-${id}-hall-w`, cell: `${id}-hall`, side: 'west', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 },
-    { id: `w-${id}-hall-e`, cell: `${id}-hall`, side: 'east', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 }
+      : [])
   ];
 
   const addSide = (specs, bands, side) => {
@@ -455,15 +441,16 @@ function studentRoomFloor(config) {
 // Batı (sağ) bandı: ıslak hacim bloğu merdivene en yakın uçtadır ve zemin kat
 // tuvaletiyle aynı dikey hattı paylaşır. Öğrenci odaları eşit genişliktedir.
 const L1_ROOM_START = 2.9;
+// Islak hacim bloğu artık merdivenin hemen sağında ayrı bir hücredir
+// (`l1-wet`), bu yüzden oda bandı doğrudan -5.8'den başlar.
 const LEVEL1_LEFT_BANDS = [
-  [Z_HALL_SOUTH, -2.2], // ortak banyo + tuvalet bloğu (3.6 m)
-  [-2.2, 0.2], // tenis odası (2.4 m)
+  [Z_HALL_SOUTH, 0.2], // ÇAMAŞIR ODASI (eski tenis + ayrı banyo birleşti, 6 m)
   [0.2, L1_ROOM_START], // öğretmen odası (2.7 m)
   ...splitRange(L1_ROOM_START, Z_SOUTH, 5) // 101, 102, 103, 104, 105 (2.22 m)
 ];
 
+// Etüt salonu ayrı hücre olarak tanımlanır (merdiven sahanlığının güneyinde).
 const LEVEL1_RIGHT_BANDS = [
-  [Z_HALL_SOUTH, 4.0], // etüt salonu (geniş; öğretmen odasının karşısında)
   [4.0, 9.0], // 106
   [9.0, Z_SOUTH] // 107
 ];
@@ -473,27 +460,18 @@ const LEVEL1 = studentRoomFloor({
   label: FLOOR_CONTRACT['level-1'].label,
   shortLabel: FLOOR_CONTRACT['level-1'].shortLabel,
   elevation: FLOOR_CONTRACT['level-1'].elevation,
-  description: 'Ortak banyo, tenis ve öğretmen odası, etüt salonu ve 101–107 odaları',
+  description: 'Çamaşır odası, ortak banyo (merdiven sağı), etüt salonu, öğretmen odası ve 101–107',
   leftBands: LEVEL1_LEFT_BANDS,
   rightBands: LEVEL1_RIGHT_BANDS,
   leftRooms: [
     {
-      id: 'l1-wet',
-      name: 'Ortak Banyo ve Tuvaletler',
-      label: 'BANYO',
-      kind: 'wet',
-      detail: 'Girişte çamaşır makinesi; sağda 3 banyo + 3 tuvalet, solda 3 lavabo',
-      doorLabel: 'BANYO',
-      doorWidth: 1.1
-    },
-    {
       id: 'l1-tennis',
-      name: 'Tenis Odası',
-      label: 'TENİS',
-      detail: 'Masa tenisi — merdivenden sonra sağdaki ilk oda',
+      name: 'Çamaşır Odası',
+      label: 'ÇAMAŞIR',
+      detail: 'Eski tenis odası + ayrı banyo birleştirildi; yıkama-kurutma ve ütü alanı, tenis ekipmanı köşede',
       doorType: 'double',
       doorWidth: 1.5,
-      doorLabel: 'TENİS'
+      doorLabel: 'ÇAMAŞIR'
     },
     {
       id: 'l1-teacher',
@@ -509,18 +487,65 @@ const LEVEL1 = studentRoomFloor({
     { id: 'l1-room-105', name: 'Oda 105', label: '105', detail: 'Öğrenci odası', doorLabel: '105' }
   ],
   rightRooms: [
+    { id: 'l1-room-106', name: 'Oda 106', label: '106', detail: 'Öğrenci odası', doorLabel: '106' },
+    { id: 'l1-room-107', name: 'Oda 107', label: '107', detail: 'Öğrenci odası', doorLabel: '107' }
+  ],
+  // Merdiven çıkışı: doğrudan koridora (ara hol yok). Sağda ıslak hacim bloğu,
+  // solda etüt salonu; sahanlık yalnızca merdivenin önündeki 1.3 m'lik alandır.
+  extraRooms: [
+    {
+      id: 'l1-stair-head',
+      name: 'Merdiven Sahanlığı',
+      kind: 'hall',
+      detail: 'Merdiven çıkışı — koridora doğrudan açılır',
+      x: [HALF_CORRIDOR, X_EAST],
+      z: [Z_HALL_NORTH, -7.9],
+      doorType: 'passage',
+      doorWidth: 1.15,
+      doorLabel: ''
+    },
     {
       id: 'l1-study',
       name: 'Etüt Salonu',
       label: 'ETÜT',
       kind: 'hall',
       detail: 'Duvar kenarlarında tek kişilik çalışma masaları',
+      x: [HALF_CORRIDOR, X_EAST],
+      z: [-7.9, 4.0],
       doorType: 'double',
       doorWidth: 1.6,
-      doorLabel: 'ETÜT'
+      doorLabel: 'ETÜT',
+      windows: [
+        { side: 'east', at: 0.22, width: 1.6, height: 1.5, sill: 0.95 },
+        { side: 'east', at: 0.62, width: 1.6, height: 1.5, sill: 0.95 }
+      ]
     },
-    { id: 'l1-room-106', name: 'Oda 106', label: '106', detail: 'Öğrenci odası', doorLabel: '106' },
-    { id: 'l1-room-107', name: 'Oda 107', label: '107', detail: 'Öğrenci odası', doorLabel: '107' }
+    {
+      id: 'l1-wet',
+      name: 'Ortak Banyo ve Tuvaletler',
+      label: 'BANYO',
+      kind: 'wet',
+      detail: 'Merdivenin sağında tek kapılı blok: duşlar, tuvaletler, lavabolar',
+      x: [X_WEST, -HALF_CORRIDOR],
+      z: [Z_HALL_NORTH, Z_HALL_SOUTH],
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorLabel: 'BANYO',
+      doorAt: 0.35,
+      windows: [
+        { side: 'west', at: 0.3, width: 1.3, height: 1.2, sill: 1.55 },
+        { side: 'west', at: 0.72, width: 1.3, height: 1.2, sill: 1.55 }
+      ]
+    }
+  ],
+  passages: [
+    {
+      id: 'p-level-1-stair-head',
+      a: 'c-l1-stair-head',
+      b: 'level-1-stair-main',
+      at: 0.5,
+      width: 2.2
+    }
   ],
   numberBase: 101,
   roomCount: 7
@@ -545,13 +570,8 @@ const LEVEL1 = studentRoomFloor({
 const L2_CORRIDOR_END = 6.2;
 
 const LEVEL2_LEFT_BANDS = [
-  [Z_HALL_SOUTH, -2.2], // ortak banyo + tuvalet bloğu (1. katla aynı dikey hat, 3.6 m)
-  [-2.2, 2.2], // etüt salonu (4.4 m)
+  [Z_HALL_SOUTH, 2.2], // etüt salonu (4.4 → 8 m; banyo bloğu merdivenin yanına taşındı)
   [2.2, L2_CORRIDOR_END] // oda (4.0 m) — numara bekliyor
-];
-
-const LEVEL2_RIGHT_BANDS = [
-  [Z_HALL_SOUTH, L2_CORRIDOR_END] // solda tek oda: 12. sınıf bölümü (geçici konum)
 ];
 
 const LEVEL2 = studentRoomFloor({
@@ -559,22 +579,12 @@ const LEVEL2 = studentRoomFloor({
   label: FLOOR_CONTRACT['level-2'].label,
   shortLabel: FLOOR_CONTRACT['level-2'].shortLabel,
   elevation: FLOOR_CONTRACT['level-2'].elevation,
-  description: 'Ortak banyo, etüt salonu, bir oda ve 12. sınıf bölümü — kısa koridor',
+  description: 'Ortak banyo (merdiven sağı), etüt salonu, bir oda ve 12. sınıf bölümü — kısa koridor',
   leftBands: LEVEL2_LEFT_BANDS,
-  rightBands: LEVEL2_RIGHT_BANDS,
+  rightBands: [],
   corridorEnd: L2_CORRIDOR_END,
   sealed: [{ minX: X_WEST, minZ: L2_CORRIDOR_END, maxX: X_EAST, maxZ: Z_SOUTH }],
   leftRooms: [
-    {
-      id: 'l2-wet',
-      name: 'Ortak Banyo ve Tuvaletler',
-      label: 'BANYO',
-      kind: 'wet',
-      detail: '1. katla aynı düzen: çamaşır makinesi, 3 duş, 3 tuvalet, 3 lavabo',
-      provisional: true,
-      doorLabel: 'BANYO',
-      doorWidth: 1.1
-    },
     {
       id: 'l2-study',
       name: 'Etüt Salonu',
@@ -595,16 +605,58 @@ const LEVEL2 = studentRoomFloor({
       doorLabel: ''
     }
   ],
-  rightRooms: [
+  rightRooms: [],
+  extraRooms: [
+    {
+      id: 'l2-stair-head',
+      name: 'Merdiven Sahanlığı',
+      kind: 'hall',
+      detail: 'Merdiven çıkışı — koridora doğrudan açılır',
+      x: [HALF_CORRIDOR, X_EAST],
+      z: [Z_HALL_NORTH, -7.9],
+      doorType: 'passage',
+      doorWidth: 1.15,
+      doorLabel: ''
+    },
     {
       id: 'l2-g12',
       name: '12. Sınıf Odası',
       label: '12-A',
       detail: '12. sınıf bölümü (geçici konum) — solda tek oda',
       provisional: true,
+      x: [HALF_CORRIDOR, X_EAST],
+      z: [-7.9, L2_CORRIDOR_END],
       doorType: 'double',
       doorWidth: 1.4,
-      doorLabel: '12-A'
+      doorLabel: '12-A',
+      windows: [
+        { side: 'east', at: 0.25, width: 1.6, height: 1.5, sill: 0.95 },
+        { side: 'east', at: 0.7, width: 1.6, height: 1.5, sill: 0.95 }
+      ]
+    },
+    {
+      id: 'l2-wet',
+      name: 'Ortak Banyo ve Tuvaletler',
+      label: 'BANYO',
+      kind: 'wet',
+      detail: '1. katla aynı düzen ve aynı dikey hat: duşlar, tuvaletler, lavabolar',
+      provisional: true,
+      x: [X_WEST, -HALF_CORRIDOR],
+      z: [Z_HALL_NORTH, Z_HALL_SOUTH],
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorLabel: 'BANYO',
+      doorAt: 0.35,
+      windows: [{ side: 'west', at: 0.5, width: 1.4, height: 1.2, sill: 1.5 }]
+    }
+  ],
+  passages: [
+    {
+      id: 'p-level-2-stair-head',
+      a: 'c-l2-stair-head',
+      b: 'level-2-stair-main',
+      at: 0.5,
+      width: 2.2
     }
   ],
   numberBase: 201,

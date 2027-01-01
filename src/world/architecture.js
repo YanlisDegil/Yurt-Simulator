@@ -852,7 +852,9 @@ function buildLighting(plan) {
       }
       if (room.kind === 'hall' || width * depth > 55) {
         const cols = width > 8 ? 2 : 1;
-        const rows = Math.max(2, Math.round(depth / 7));
+        // Armatür aralığı en az 1.1 m: sığ mekânlarda (merdiven sahanlığı 1.3 m)
+        // iki armatür üst üste binip z-fighting üretiyordu.
+        const rows = Math.max(1, Math.min(Math.max(2, Math.round(depth / 7)), Math.floor(depth / 1.1)));
         for (let i = 0; i < cols; i += 1) {
           for (let j = 0; j < rows; j += 1) {
             const x = cols === 1 ? cx : bounds.minX + width * (0.3 + i * 0.4);

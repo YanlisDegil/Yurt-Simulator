@@ -69,7 +69,7 @@ test('10 — eski oda kimlikleri göç eder, bilinmeyen kimlik çökmez', () => 
   assert.equal(broken.roomId, 'level-1-corridor');
 });
 
-test('11 — 1. kat sağ (batı) blok sırası: banyo, tenis, öğretmen, 101–105', () => {
+test('11 — 1. kat sağ (batı) blok sırası: banyo, çamaşır odası, öğretmen, 101–105', () => {
   assert.deepEqual(ordered(level1, 'west'), [
     'l1-wet',
     'l1-tennis',
@@ -83,11 +83,32 @@ test('11 — 1. kat sağ (batı) blok sırası: banyo, tenis, öğretmen, 101–
   const labels = ['l1-wet', 'l1-tennis', 'l1-teacher', 'l1-room-101', 'l1-room-105'].map(
     (id) => plan.doors.find((d) => d.id === `d-${id}`).label
   );
-  assert.deepEqual(labels, ['BANYO', 'TENİS', 'ÖĞRETMEN', '101', '105']);
+  assert.deepEqual(labels, ['BANYO', 'ÇAMAŞIR', 'ÖĞRETMEN', '101', '105']);
+  // Kullanıcı kararı: tenis odası adı ÇAMAŞIR ODASI oldu, ayrı banyo odası bu
+  // odayla birleştirildi (tek ıslak hacim bloğu merdivenin yanında).
+  const laundry = level1.rooms.find((r) => r.id === 'l1-tennis');
+  assert.equal(laundry.name, 'Çamaşır Odası');
+  assert.equal(level1.rooms.filter((r) => r.kind === 'wet').length, 1, '1. katta tek ıslak hacim bloğu olmalı');
 });
 
-test('11 — 1. kat sol (doğu) blokta etüt salonu, 106 ve 107', () => {
-  assert.deepEqual(ordered(level1, 'east'), ['l1-study', 'l1-room-106', 'l1-room-107']);
+test('11 — 1. kat sol (doğu) blokta merdiven sahanlığı, etüt salonu, 106 ve 107', () => {
+  assert.deepEqual(ordered(level1, 'east'), ['l1-stair-head', 'l1-study', 'l1-room-106', 'l1-room-107']);
+});
+
+test('11 — merdivenden çıkınca ara yatay hol yok, doğrudan dikey koridor var', () => {
+  for (const floor of [level1, level2]) {
+    const hall = floor.rooms.find((r) => r.id === `${floor.id}-hall`);
+    assert.ok(!hall, `${floor.id}: eski yatay hol hâlâ duruyor`);
+    const corridor = floor.cells.find((c) => c.id === `${floor.id}-corridor`);
+    assert.ok(corridor, `${floor.id}: koridor yok`);
+    // Koridor kuzeyde merdiven sahanlığına kadar uzanır (ara hol bandı yok).
+    assert.ok(corridor.rect.minZ <= -9.2 + 1e-6, `${floor.id}: koridor merdivene ulaşmıyor`);
+    const stairHead = floor.cells.find((c) => c.id === `c-${floor.id.replace('level-', 'l')}-stair-head`);
+    assert.ok(stairHead, `${floor.id}: merdiven sahanlığı yok`);
+    // Sahanlık sığdır: yatay koridor değil, yalnızca merdiven önü.
+    const depth = stairHead.rect.maxZ - stairHead.rect.minZ;
+    assert.ok(depth <= 1.5, `${floor.id}: sahanlık çok derin (${depth.toFixed(2)} m) — yatay hol olur`);
+  }
 });
 
 test('11 — 1. kat hücreleri çakışmaz ve koridor açık', () => {

@@ -772,13 +772,14 @@ function layoutWetBlock(layout, floor, room) {
   const doorWallX = isWest ? inner.maxX : inner.minX;
   const farWallX = isWest ? inner.minX : inner.maxX;
 
-  // Girişin hemen yanı: çamaşır makinesi.
+  // Çamaşır makinesi: kapı yayının dışında, bloğun güney ucunda.
   layout.add(floor, room, 'washingMachine', {
-    x: doorWallX - inward * 0.4, z: inner.minZ + 0.45, w: 0.62, d: 0.62, h: 0.88
+    x: doorWallX - inward * 0.45, z: inner.maxZ - 0.5, w: 0.62, d: 0.62, h: 0.88
   });
 
-  // Üç banyo (duş kabini) kuzey duvarı boyunca.
-  for (const step of [1.5, 2.75, 4.0]) {
+  // Üç banyo (duş kabini) kuzey duvarı boyunca; kapı yayı boş kalacak şekilde
+  // ilk kabin kapıdan 1.9 m uzakta başlar.
+  for (const step of [2.85, 4.1]) {
     layout.add(floor, room, 'shower', {
       x: doorWallX - inward * step, z: inner.minZ + 0.56, w: 1.1, d: 1.1, h: 2.2, rotY: Math.PI
     });
@@ -815,7 +816,7 @@ function layoutWetBlock(layout, floor, room) {
     rotY: isWest ? -Math.PI / 2 : Math.PI / 2, solid: false, mount: true
   });
   layout.add(floor, room, 'bin', {
-    x: doorWallX - inward * 0.35, z: inner.maxZ - 0.3, w: 0.34, d: 0.34, h: 0.62
+    x: doorWallX - inward * 1.35, z: inner.maxZ - 0.34, w: 0.34, d: 0.34, h: 0.62
   });
 }
 

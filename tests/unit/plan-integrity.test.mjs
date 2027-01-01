@@ -58,7 +58,14 @@ test('17 — ıslak hacim kapıları içeri açılır, 12. sınıf tuvaleti kana
   const wing = rooms.find((r) => r.id === 'l2-wet');
   assert.equal(wing.floorId, 'level-2');
   assert.equal(wing.floorId, 'level-2');
-  assert.ok(wing.bounds.minZ >= -5.8, 'banyo bloğu 2. katta değil');
+  // Banyo bloğu artık merdivenin hemen yanında (kuzey uçta) ve 1. katla aynı
+  // dikey hatta: iki katta da X aralığı ve Z bandı birebir aynıdır.
+  const wingL1 = rooms.find((r) => r.id === 'l1-wet');
+  assert.ok(wingL1, '1. kat banyo bloğu yok');
+  assert.ok(wing.bounds.maxZ <= -5.8 + 1e-6, 'banyo bloğu merdiven yanında değil');
+  assert.equal(wingL1.bounds.minX, wing.bounds.minX, 'banyo blokları aynı dikey hatta değil');
+  assert.equal(wingL1.bounds.maxX, wing.bounds.maxX, 'banyo blokları aynı dikey hatta değil');
+  assert.equal(wingL1.bounds.minZ, wing.bounds.minZ, 'banyo blokları aynı katta hizada değil');
 });
 
 test('18 — kapı kanadı görseli ve collider aynı açıdan türetilir (0/25/50/75/100)', () => {
