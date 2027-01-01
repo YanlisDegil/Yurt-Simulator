@@ -2,8 +2,12 @@
  * NPC ÇİZİMİ — gövde segmentleri + morph target'lı kafa.
  *
  * Tasarım kararları:
- *   • Her NPC ~5.000 üçgen: 1.092 kafa (24 blendshape) + anatomik gövde
- *     (elipsoid göğüs/kalça, konik uzuvlar, eller, ayakkabı, saç stilleri).
+ *   • Her NPC ~8.500 üçgen: 1.600 kafa (24 blendshape + dijital heykel) +
+ *     anatomik gövde (elipsoid göğüs/kalça, konik uzuvlar, **ayrı parmaklar**,
+ *     köprücük/diz kapağı, ayakkabı, saç stilleri).
+ *   • Kafa yüzeyi r14'te heykel fırçalarından geçer; ince detay (dudak çizgisi,
+ *     göz kapağı kıvrımı, nazolabial oluk, gözenek) **prosedürel normal map**
+ *     olarak DataTexture ile verilir — ek dosya/indirme yok.
  *   • Kafa morph'ları `mesh.morphTargetInfluences` ile sürülür; konuşurken çene
  *     açılır, gülümseme/kaş/göz kısma ifadesi durum vektöründen gelir.
  *   • Göz kapağı ayrı mesh (hızlı kırpma animasyonu), göz akı + iris ayrı küre.
@@ -16,6 +20,7 @@
 import * as THREE from 'three';
 import { buildKitGeometry } from '../world/kit-geometry.js';
 import { buildHeadGeometry, buildBodySegments, expressionWeights, HEAD_MORPH_NAMES } from '../world/npc-geometry.js';
+import { sculptNormalMap } from '../world/npc-sculpt.js';
 import { rgbOf } from './palette.js';
 
 const _matrix = new THREE.Matrix4();
@@ -53,6 +58,10 @@ function headGeometryFor(head) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(head.positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(head.normals, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(head.colors, 3));
+  // Heykel normal map'i parametrik UV'ye oturur; teğetler de geometriden gelir
+  // (three `tangent` özniteliği varsa TBN'i ondan kurar).
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(head.uvs, 2));
+  geometry.setAttribute('tangent', new THREE.Float32BufferAttribute(head.tangents, 4));
   geometry.setIndex(head.indices);
   geometry.morphAttributes.position = head.morphTargets.map(
     (target) => new THREE.Float32BufferAttribute(target.deltas, 3)
@@ -85,6 +94,39 @@ function contactShadowTexture() {
   const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   texture.needsUpdate = true;
   return texture;
+}
+
+/**
+ * Heykel normal map'i (r14): tarayıcıda aynı üreticiden yeniden hesaplanır,
+ * `DataTexture` olarak bir kez oluşturulur. U ekseninde tekrar (dikiş ensede),
+ * V ekseninde kırpma; renk uzayı lineer (normal verisi).
+ */
+function sculptNormalTexture() {
+  const map = sculptNormalMap();
+  const texture = new THREE.DataTexture(map.data, map.width, map.height, THREE.RGBAFormat);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  texture.name = 'npc-sculpt-normal';
+  return texture;
+}
+
+/** Kafa materyali: gövde malzemesinin normal map'li kopyası (tek örnek). */
+function headMaterial(materials) {
+  if (materials.materials?.npcHead) return materials.materials.npcHead;
+  const base = materials.get('npcBody') || materials.get('kitSolid');
+  const material = base.clone();
+  material.name = 'npcHead';
+  material.normalMap = sculptNormalTexture();
+  material.normalScale = new THREE.Vector2(1, 1);
+  material.roughness = 0.58;
+  material.needsUpdate = true;
+  materials.register?.('npcHead', material);
+  return material;
 }
 
 /** Segment geometrileri ölçüye göre önbelleğe alınır (aynı boy NPC'ler paylaşır). */
@@ -160,7 +202,7 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
 
       if (segment.name === 'head') {
         const geometry = headGeometryFor(head);
-        headMesh = new THREE.Mesh(geometry, materials.get('npcBody') || materials.get('kitSolid'));
+        headMesh = new THREE.Mesh(geometry, headMaterial(materials));
         headMesh.name = `head:${definition.id}`;
         headMesh.position.set(0, head.dimensions.height * 0.5, 0);
         headMesh.castShadow = Boolean(quality.shadows);
@@ -170,11 +212,11 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
         totalTris += head.triCount;
 
         // Gözler: ak + iris + göz kapağı
-        const eyeRadius = head.dimensions.width * 0.11;
+        const eyeRadius = head.dimensions.width * 0.072;
         eyes.radius = eyeRadius;
-        const eyeZ = head.dimensions.depth * 0.45;
-        const eyeX = head.dimensions.width * 0.19;
-        const eyeY = head.dimensions.height * 0.56;
+        const eyeZ = head.dimensions.depth * 0.42;
+        const eyeX = head.dimensions.width * 0.175;
+        const eyeY = head.dimensions.height * 0.545;
         for (const side of [-1, 1]) {
           const scleraGeo = new THREE.SphereGeometry(eyeRadius, 10, 8);
           const sclera = new THREE.Mesh(scleraGeo, materials.get('paper'));

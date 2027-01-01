@@ -148,3 +148,44 @@ sağda `d-l1-stair-head`, solda `d-l1-wet` (BANYO) kapıları.
 1. **Banyo kapısı koridorun YAN duvarında**: ıslak hacim bloğu koridor başında (Z −9.2…−5.8) ama kapısı kuzey duvarında değil, batı (sol) duvarında. Kapının tam koridorun kuzey duvarına alınması, bloğun merdiven/bodrum boşluğunun üstüne taşınmasını gerektirir (merdiven yer değiştirmeden mümkün değil).
 2. **Sahanlık holü geçişi dar**: 1.3 m derinlikteki holde 4.8 m'lik ayakkabı dolabı geçişi ~0.85 m'ye indiriyor; oyuncu sığıyor (test edildi) ama tekerlekli/çift kişi geçişi için dar.
 3. **Tarayıcı doğrulaması yok**: bu ortamda GPU/tarayıcı yok; yeni koridor başı yalnız yazılımsal rasterizer + plan çizimi + fizik simülasyonuyla doğrulandı (`DOĞRULANMAMIŞ` sınıfı).
+
+---
+
+# r14 turu — dijital heykel: NPC yüzü fırçalarla şekillendi, detay normal map'e pişti
+
+Kullanıcı isteği: *“Digital sculpting yap.”* — seçenekler sunuldu, seçilen kapsam:
+**NPC'leri heykel kalitesine çıkar** (prosedürel sculpt katmanı + normal map, GLB'ye gömülü,
+bütçe artırılarak).
+
+## Ne yapıldı
+
+| # | Konu | Ayrıntı | Kanıt |
+|---|------|---------|-------|
+| 1 | **Heykel çekirdeği** | `src/world/npc-sculpt.js`: yüz uzayında (u, v, w) tanımlı **17 kütle fırçası** (kaş çıkıntısı, glabella, şakak çukuru, burun sırtı/ucu/kanadı + yan oyuntu, ağız tümseği, üst/alt dudak, elmacık, yanak çukuru, çene topu + çene yuvarlama, çene hattı, alın düzlemi, kulak kepçesi/lopu) ve **11 ince oluk** (dudak çizgisi, göz kapağı kıvrımı, göz altı torbası, burun deliği, filtrum, ağız köşesi, nazolabial, mentolabial, kulak çukuru, kaz ayakları, kaş arası) + deri gözenekleri/alın/dudak çizgileri gürültüsü. | `tests/unit/npc-sculpt.test.mjs` (9 test) |
+| 2 | **İki ölçekli iş akışı** | Büyük kütleler (>1.5 cm) **geometriye** (silüet değişir, kafa 1.092 → **2.480 üçgen**), ince detay **256² teğet uzayı normal map**'e pişirilir. Harita parametrik UV'ye oturur → ayrı UV açma (unwrap) gerekmez. | `bakeSculptNormalMap`, maks eğim 1.0 (~45°), ortalama normal (0,0,1) |
+| 3 | **Gömülü PNG, sıfır bağımlılık** | `tools/assets/png.mjs` (yalnız Node `zlib`): yazıcı + çözücü. Normal map GLB içinde `images[].bufferView` olarak taşınır; harici doku dosyası **yok**. Materyalde `normalTexture`. | `tests/unit/npc-glb.test.mjs`, doğrulayıcı PNG'yi çözüp teksel normallerini denetler |
+| 4 | **Seyrek (sparse) morph hedefleri** | 24 blendshape × vertex dosya boyutunun ana kalemiydi. Hedefler glTF çekirdek `sparse accessor` ile yazılır (eklenti yok, Blender/three.js okur). Kafa çözünürlüğü **2,3×** artarken dosya **472 KB → 395 KB**. | `build-npc.mjs`, doğrulayıcı seyrek erişimcileri çözerek delta ölçer |
+| 5 | **UV dikişi enseye alındı** | Boylam 0 kafanın **arkasından** başlar (θ = π), UV `s = boylam/2π + 0.5`. Aksi hâlde yüzün tam ortasında (burun hattında) dikiş çizgisi görünüyordu. | `npc-sculpt.test.mjs`: `s=0.5` yüzün önü, `s=0/1` dikişte sürekli |
+| 6 | **Kutup normal hatası düzeltildi** | Izgaranın tepe/çene ucundaki 2 vertex'te üçgen normalleri birbirini götürüp **sıfır normal** bırakıyordu (r12'den beri). Radyal yedek eklendi; teğetler de artık birim. | `npc-sculpt.test.mjs`, doğrulayıcı "teğet birim uzunlukta değil" denetimi |
+| 7 | **Gövde heykel detayı** | Eller "eldiven blok"tan **beş ayrı parmağa** (başparmak + 4 parmak, ikişer boğum + eklem yumrusu, serçe kısa/eğik), diz kapağı (patella) eklendi; gövde 6.796 → **6.836 üçgen** (bütçe 9.000). | `npc-face.test.mjs`, `docs/onizleme/npc-r14-govde.png` |
+| 8 | **Çalışma zamanı** | Kafa mesh'i `uv` + `tangent` taşır; kafa materyali (`npcHead`) aynı üreticiden gelen `DataTexture` normal map'ini kullanır (indirme yok). Göz küresi oranı gerçekçi boyuta çekildi (kafa genişliğinin %11 → **%7,2**). | `src/render/npc-render.js`, `materials.register` |
+| 9 | **Dudak rengi hizalandı** | Dudak rengi maskesi v = −0.55'te kalıyordu (dudak hacmi −0.47'de) → renk lekesi dudağın altında duruyordu. Maske heykel fırçalarıyla aynı yere alındı. | `regionWeights` |
+
+## Doğrulama
+- `npm test` → **301/301** (+9 test: `tests/unit/npc-sculpt.test.mjs`)
+- `npm run assets:build` → 3 NPC GLB · kafa 2.480 + gövde 6.836 üçgen · 24 hedef · normal map 91 KB · **394,5 KB/dosya**
+- `npm run assets:validate` → 3/3 ✓ (bütçe 600 KB, 11.000 üçgen, delta ≤ 5 cm)
+- `npm run verify` → statik kontroller **0 başarısız**; `npm run build` çalışıyor
+- Görseller (`docs/onizleme/`): `npc-r14-heykel-kafa.png` (kil + ten, 4 açı), `npc-r14-yuz.png`, `npc-r14-govde.png`
+
+## Hâlâ açık (dürüst)
+1. **Fotogerçekçilik yok**: yüz hâlâ stilize — kütleler ve oluklar okunuyor ama gerçek bir
+   heykel gibi değil; kulak ayrı geometri değil, kabartma. Dudak hacmi alt yüz eğrisine
+   yeterince baskın çıkmıyor (profilde dudak çizgisi geometriden çok normal map'ten okunuyor).
+2. **Tarayıcı/GPU doğrulaması yok**: bu ortamda GPU yok; tüm görseller yazılımsal
+   rasterizer ile üretildi. Gerçek three.js görünümü (sheen + normal map + gölge)
+   **DOĞRULANMAMIŞ**.
+3. **Normal map yalnız kafada**: gövde kumaşı/derisi düz vertex rengi; gövde için UV açma
+   (unwrap) ve ikinci harita yapılmadı.
+4. **Kulaklar** kafatası yüzeyinde kabartma; ayrı kulak geometrisi (helix/antihelix
+   kıvrımları) bir sonraki adım.

@@ -86,13 +86,13 @@ function addBox(group, size, offset, color, rot) {
   }
 }
 
-function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot) {
+function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot, segments = CYL_SEGMENTS) {
   const hy = height / 2;
   const ringBottom = [];
   const ringTop = [];
   const slope = (radiusBottom - radiusTop) / Math.max(height, 1e-6);
-  for (let i = 0; i <= CYL_SEGMENTS; i += 1) {
-    const a = (i / CYL_SEGMENTS) * Math.PI * 2;
+  for (let i = 0; i <= segments; i += 1) {
+    const a = (i / segments) * Math.PI * 2;
     const cx = Math.cos(a);
     const cz = Math.sin(a);
     const nx = cx;
@@ -107,7 +107,7 @@ function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot)
       pushVertex(group, applyEuler(cx * radiusTop, hy, cz * radiusTop, rot), normal, color, offset)
     );
   }
-  for (let i = 0; i < CYL_SEGMENTS; i += 1) {
+  for (let i = 0; i < segments; i += 1) {
     const b0 = ringBottom[i];
     const b1 = ringBottom[i + 1];
     const t0 = ringTop[i];
@@ -123,8 +123,8 @@ function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot)
     const normal = applyEuler(0, sign, 0, rot);
     const center = pushVertex(group, applyEuler(0, y, 0, rot), normal, color, offset);
     const ring = [];
-    for (let i = 0; i <= CYL_SEGMENTS; i += 1) {
-      const a = (i / CYL_SEGMENTS) * Math.PI * 2;
+    for (let i = 0; i <= segments; i += 1) {
+      const a = (i / segments) * Math.PI * 2;
       ring.push(
         pushVertex(
           group,
@@ -135,7 +135,7 @@ function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot)
         )
       );
     }
-    for (let i = 0; i < CYL_SEGMENTS; i += 1) {
+    for (let i = 0; i < segments; i += 1) {
       if (sign > 0) group.indices.push(center, ring[i + 1], ring[i]);
       else group.indices.push(center, ring[i], ring[i + 1]);
     }
@@ -236,7 +236,17 @@ export function buildKitGeometry(parts) {
     const offset = part.c || [0, 0, 0];
     const rot = part.rot || null;
     if (part.shape === 'cyl') {
-      addCylinder(group, part.r ?? 0.1, part.rTop ?? part.r ?? 0.1, part.h ?? 0.1, offset, color, rot);
+      // `cylSeg`: ince parçalarda (parmak, köprücük) çevre bölüntüsünü düşürür.
+      addCylinder(
+        group,
+        part.r ?? 0.1,
+        part.rTop ?? part.r ?? 0.1,
+        part.h ?? 0.1,
+        offset,
+        color,
+        rot,
+        part.cylSeg ?? CYL_SEGMENTS
+      );
     } else if (part.shape === 'sphere') {
       addSphere(group, part.r ?? 0.1, offset, color, rot, part.squash ?? 1, part.seg || null);
     } else if (part.shape === 'ellipsoid') {

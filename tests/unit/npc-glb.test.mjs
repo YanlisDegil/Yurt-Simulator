@@ -55,10 +55,21 @@ test('NPC GLB yazıcı deterministik ve depodaki dosya güncel', () => {
 test('NPC GLB: harici bağımlılık yok, tek materyal, boy tanıma yakın', () => {
   for (const definition of NPC_DEFINITIONS) {
     const { json, bin } = parseGlb(readFileSync(join(npcDir, `${definition.id}.glb`)));
-    assert.equal(json.images, undefined, 'gömülü görsel var');
+    // r14: tek gömülü görsel — dijital heykel normal map'i (harici dosya değil).
+    assert.equal(json.images.length, 1, 'normal map gömülü değil');
+    assert.equal(json.images[0].mimeType, 'image/png');
+    assert.equal(json.images[0].uri, undefined, 'görsel harici dosyaya bağlı');
+    assert.equal(json.materials[0].normalTexture.index, 0);
+    assert.equal(json.textures[0].source, 0);
+    const headPrim = json.meshes[0].primitives[0];
+    for (const attribute of ['TEXCOORD_0', 'TANGENT', 'NORMAL', 'COLOR_0']) {
+      assert.ok(headPrim.attributes[attribute] !== undefined, `${attribute} yok`);
+    }
     assert.equal(json.buffers[0].uri, undefined, 'harici buffer');
     assert.equal(json.materials.length, 1);
     for (const accessor of json.accessors) {
+      // Seyrek morph hedefleri taban bufferView'ı taşımaz (yalnız sparse bloğu).
+      if (accessor.bufferView === undefined) continue;
       const view = json.bufferViews[accessor.bufferView];
       assert.ok((view.byteOffset || 0) + view.byteLength <= bin.length, 'tampon taşması');
     }

@@ -345,10 +345,16 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
     owns(material) {
       return Object.values(materials).includes(material);
     },
+    /** Çalışma zamanında üretilen malzemeyi (ör. NPC kafa normal map'i) kaydeder. */
+    register(key, material) {
+      materials[key] = material;
+      return material;
+    },
     dispose() {
       for (const texture of paintings) texture.dispose();
       for (const material of new Set(Object.values(materials))) {
         if (material.map && !paintings.includes(material.map)) material.map.dispose();
+        if (material.normalMap) material.normalMap.dispose();
         material.dispose();
       }
       paintings.length = 0;

@@ -67,10 +67,17 @@ durağı kullanılır, bu yüzden tablo eksik olsa da sistem çökmez.
 
 `src/world/npc-geometry.js` (saf, `three` bağımlılığı yok):
 
-- Enlem/boylam ızgarası (LAT 22 × LON 26) → **1.092 üçgen**, `HEAD_BUDGET
-  { maxTriangles: 1200, morphTargets: 24 }` içinde. Göz çukuru hafif içe çöker,
-  kaş ince bant olarak vertex rengiyle işlenir; göz akı/iris/kapak ayrı mesh'tir
-  (kapak yuvarlatılmış, kırpma animasyonu `position.y` + ölçek ile).
+- Enlem/boylam ızgarası (LAT 32 × LON 40) → **2.480 üçgen**, `HEAD_BUDGET
+  { maxTriangles: 2600, morphTargets: 24 }` içinde. Göz akı/iris/kapak ayrı mesh'tir
+  (kapak yuvarlatılmış, kırpma animasyonu `position.y` + ölçek ile). Izgara dikişi
+  **ensenin** ortasından geçer (boylam 0 = arka), yüzde dikiş çizgisi görünmez.
+- **Dijital heykel (r14):** yüzey `npc-sculpt.js` fırçalarından geçer — 17 kütle
+  fırçası (kaş çıkıntısı, elmacık, burun sırtı/ucu/kanadı, ağız tümseği, dudak
+  hacimleri, çene topu, şakak çukuru, kulak kepçesi…) vertex normali boyunca iter,
+  büyük itme **24 mm** (bütçe 32 mm). İnce detay (11 oluk: dudak çizgisi, göz kapağı
+  kıvrımı, nazolabial, mentolabial, burun deliği, gözenekler, alın/dudak çizgileri)
+  **256² teğet uzayı normal map**'e pişirilir; kafa `TEXCOORD_0` + `TANGENT` taşır ve
+  harita GLB'nin **içine gömülü PNG** olarak yazılır (harici dosya yok).
 - 24 ARKit benzeri hedef: `jawOpen`, `mouthSmile`, `mouthFrown`, `mouthPucker`,
   `mouthLeft`, `mouthRight`, `browInnerUp`, `browDown`, `eyeBlinkL/R`, `eyeSquint`,
   `eyeWide`, `noseSneer`, `cheekPuff`, `cheekSquint`, `lipPress`, `tongueOut` vb.
@@ -84,11 +91,12 @@ durağı kullanılır, bu yüzden tablo eksik olsa da sistem çökmez.
 - **Anatomik oranlar** (boyun kesri): kalça `0.52H`, omuz `0.815H`, çene `0.836H`,
   diz `0.285H`, ayak bileği `0.055H`. Uzuvlar konik silindir (r→rTop), eklemler küre,
   gövde/kalça/baldır/ayakkabı **elipsoid** (`shape:'ellipsoid'`, `seg` ile yumuşatılır).
-  Eller (avuç + başparmak + parmak bloğu) ve ayakkabı (taban + gövde + burun + topuk)
-  ayrı parçalardır; ayakkabı tabanı **y=0**'a basar.
+  Eller **beş ayrı parmak** (başparmak + 4 parmak, ikişer boğum + eklem yumrusu),
+  diz kapağı ve ayakkabı (taban + gövde + burun + topuk) ayrı parçalardır; ayakkabı
+  tabanı **y=0**'a basar. Parmaklar `cylSeg: 6` ile üretilir (üçgen bütçesi).
 - `hairStyle`: `short | buzz | ponytail | bun | cap`. Ölçüler kafa geometrisinden
   (`headSize`) gelir, göz hattının (`0.56·Hh`) üstünde başlar → yüzü kapatmaz.
-- Gövde bütçesi: **6.796 üçgen** (test sınırı 9.000).
+- Gövde bütçesi: **6.836 üçgen** (test sınırı 9.000).
 
 ## 5. GLB hattı (NPC)
 
@@ -97,16 +105,25 @@ npm run assets:build      # kit-parts.json + kit GLB + 3 NPC GLB yazar
 npm run assets:validate   # hepsini yeniden üretip diskle karşılaştırır + bütçe denetimi
 ```
 
-| Dosya | Kafa | Gövde | Hedef | Boyut |
-|---|---|---|---|---|
-| `public/models/npc/sefa.glb` | 1.092 üçgen | 6.796 üçgen | 24 | ~461 KB |
-| `public/models/npc/semih.glb` | 1.092 | 6.796 | 24 | ~461 KB |
-| `public/models/npc/kemal.glb` | 1.092 | 6.796 | 24 | ~461 KB |
+| Dosya | Kafa | Gövde | Hedef | Normal map | Boyut |
+|---|---|---|---|---|---|
+| `public/models/npc/sefa.glb` | 2.480 üçgen | 6.836 üçgen | 24 (seyrek) | 256² PNG, 91 KB | ~395 KB |
+| `public/models/npc/semih.glb` | 2.480 | 6.836 | 24 (seyrek) | 256² PNG | ~395 KB |
+| `public/models/npc/kemal.glb` | 2.480 | 6.836 | 24 (seyrek) | 256² PNG | ~395 KB |
+
+**Seyrek morph hedefleri:** 24 blendshape × vertex sayısı dosya boyutunun ana
+kalemiydi (r12'de 1.092 vertex'te 178 KB, 32×40 ızgarada 400 KB'ı aşacaktı). Hedefler
+glTF çekirdeğindeki **sparse accessor** ile yazılır: yalnız sıfırdan farklı vertexler
+(indeks + değer) saklanır, eklenti gerekmez, Blender ve three.js okur. Böylece kafa
+çözünürlüğü 2,3 kat artarken dosya **472 KB → 395 KB**'a indi.
 
 Doğrulayıcı (`tools/assets/validate-npc.mjs`) şunları denetler: GLB başlığı/uzunluğu,
 20–30 blendshape, `weights` uzunluğu = hedef sayısı, her hedef accessor'ı POSITION ile
-aynı vertex sayısında, delta ≤ 5 cm, üçgen ≤ 9 000, dosya ≤ 600 KB, harici URI/gömülü
-görsel yok, hedef isimleri çalışma zamanı listesiyle **birebir aynı**, toplam boy
+aynı vertex sayısında (seyrek hedefler çözülerek), delta ≤ 5 cm, üçgen ≤ 11 000
+(kafa ≤ 2 600, gövde ≤ 9 000), dosya ≤ 600 KB, harici URI yok, **tek gömülü görsel**
+(normal map PNG; çözülüp teksel normallerinin birim uzunlukta olduğu ve haritanın düz
+olmadığı denetlenir), `TEXCOORD_0`/`TANGENT` var ve teğetler birim + el kuralı ±1,
+UV aralığı [0,1], hedef isimleri çalışma zamanı listesiyle **birebir aynı**, toplam boy
 tanıma %15 içinde. Hedef isimleri `mesh.extras.targetNames` ve
 `node.weights` üzerinden taşınır; Blender'a aktarımda blendshape'ler `Shape Keys`
 olarak görünür (`tools/blender/` betikleri CI'a hazırdır, sandbox'ta Blender yok).
@@ -172,7 +189,8 @@ start: {
 | `tests/unit/npc-clock.test.mjs` | Saat biçimi, program pencereleri (19:00/20:00/20:15/21:30), sarma, duraklatma |
 | `tests/unit/npc-system.test.mjs` | Durak seçimi, rota koridoru/kapısı, varış, konuşma dönüşü, yakınlık, kapı kancası, determinizm |
 | `tests/unit/npc-face.test.mjs` | Üçgen bütçesi, 24 hedefin tümü etkin, delta ≤ 5 cm, bölgesellik, renkler, ifade ağırlıkları |
-| `tests/unit/npc-glb.test.mjs` | GLB bütçesi, isim eşliği, determinizm, harici bağımlılık yok |
+| `tests/unit/npc-glb.test.mjs` | GLB bütçesi, isim eşliği, determinizm, harici bağımlılık yok, gömülü normal map + UV/teğet |
+| `tests/unit/npc-sculpt.test.mjs` | Heykel fırçaları (bütçe/simetri/anatomi), normal map (birim normaller, eğim, yüz simetrisi), PNG gidiş-dönüş, UV dikişi, heykelin silüeti değiştirmesi |
 | `tests/unit/npc-dialogue.test.mjs` | Ağaç kapanması, saat duyarlılığı, yalnız Sefa satış yapar |
 | `tests/integration/scene.test.mjs` | Gerçek three.js: 3 kafa mesh'i, 24 `morphTargetInfluences`, konuşurken çene açılması, dispose |
 
@@ -187,3 +205,9 @@ start: {
   dolanma yok (mobilya çarpışması NPC'ler için uygulanmıyor).
 - **Cihaz testi yok:** diyalog daktilosu, dokunmatik seçenekler ve performans gerçek
   telefonda denenmedi; `docs/testing.md` M-10…M-13 bunun içindir.
+- **Yüz hâlâ stilize:** heykel katmanı kaş/elmacık/burun/dudak/çene kütlelerini ve
+  ince olukları ekliyor ama fotogerçekçi bir yüz değil; kulaklar ayrı geometri değil,
+  kafatası üzerinde kabartma. Normal map yalnız kafada var (gövde kumaşı düz).
+- **Yazılımsal render ile doğrulandı:** bu ortamda GPU/tarayıcı yok; heykel ve normal
+  map `docs/onizleme/npc-r14-*.png` görüntüleriyle (yazılımsal rasterizer, teğet uzayı
+  normal map örnekleyerek) denetlendi. Tarayıcıdaki gerçek görünüm **DOĞRULANMAMIŞ**.
