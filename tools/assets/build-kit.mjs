@@ -35,7 +35,9 @@ export const KIT_DIMENSIONS = Object.freeze({
   bin: { w: 0.34, d: 0.34, h: 0.62 },
   plant: { w: 0.8, d: 0.8, h: 1.5 },
   bench: { w: 1.8, d: 0.45, h: 0.48 },
-  waterDispenser: { w: 0.4, d: 0.4, h: 1.05 }
+  waterDispenser: { w: 0.4, d: 0.4, h: 1.05 },
+  washer: { w: 0.62, d: 0.62, h: 0.88 },
+  dryingRack: { w: 1.4, d: 0.6, h: 1.6 }
 });
 
 const MATERIAL_DEFS = {

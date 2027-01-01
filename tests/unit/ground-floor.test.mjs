@@ -125,8 +125,11 @@ test('09 — müdür ve personel odaları ayrı kimlik taşır', () => {
   assert.ok(director.wallClock >= 1, 'müdür odasında duvar saati yok');
   assert.ok(director.bookshelf >= 1, 'müdür odasında evrak rafı yok');
 
-  assert.ok(staff.desk >= 3, 'personel odasında üç çalışma masası olmalı');
-  assert.ok(staff.locker >= 1, 'personel odasında dolap yok');
+  // Görev 9: üç öğrenci masası yerine TEK personel masası + alet dolabı.
+  assert.equal(staff.desk, 1, 'personel odasında tek personel masası olmalı');
+  assert.ok(staff.locker >= 1, 'personel odasında alet/ekipman dolabı yok');
+  assert.ok(staff.counter >= 1, 'personel odasında ekipman tezgâhı yok');
+  assert.equal(staff.noticeboard, undefined, 'personel odasında havada pano olmamalı');
   assert.ok(staff.coatRack >= 1, 'personel odasında askılık yok');
   assert.ok(staff.wallClock >= 1, 'personel odasında duvar saati yok');
 

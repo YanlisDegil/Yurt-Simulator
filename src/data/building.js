@@ -101,12 +101,13 @@ function centerAt(span, at) {
 // ---------------------------------------------------------------------------
 
 // Kullanıcı tarifi (ZEMİN KAT, koridorun SOLU — girişten merdivene doğru):
-// 1. Müdür odası, 2. Personel odası, 3. Yemekhane lavabosu, 4. Tuvalet.
-// Tuvalet merdivene en yakın (kuzey) uçtadır; üst katların ıslak hacimleriyle
-// aynı dikey hatta oturur.
+// 1. Müdür odası, 2. Personel odası, 3. Tuvalet + lavabo (TEK alan, tek kapı).
+// KULLANICI DÜZELTMESİ (görev 8): "ayrı lavabo odası kaldırılacak; lavabo ve
+// tuvalet aynı alanda olacak." Bu yüzden eski 'g-wash' hücresi kaldırıldı ve
+// ıslak hacim z −5.8…5.8 aralığını tek parça kaplıyor. Blok merdivene en
+// yakın (kuzey) uçtadır; üst katların ıslak hacimleriyle aynı dikey hatta.
 const groundLeft = [
-  { id: 'g-wc', z: [Z_HALL_SOUTH, 2.0], room: 'g-wc' },
-  { id: 'g-wash', z: [2.0, 5.8], room: 'g-wash' },
+  { id: 'g-wc', z: [Z_HALL_SOUTH, 5.8], room: 'g-wc' },
   { id: 'g-staff', z: [5.8, 9.6], room: 'g-staff' },
   { id: 'g-director', z: [9.6, Z_SOUTH], room: 'g-director' }
 ];
@@ -143,13 +144,9 @@ const GROUND = {
       kind: 'hall',
       detail: 'Merdivenlere ve katlara geçiş'
     }),
-    room('g-wc', 'ground', 'Tuvalet', 'g-wc', {
+    room('g-wc', 'ground', 'Tuvalet ve Lavabo', 'g-wc', {
       kind: 'wet',
-      detail: 'Koridorun kuzey ucunda, merdivene yakın ıslak hacim'
-    }),
-    room('g-wash', 'ground', 'Yemekhane Lavabosu', 'g-wash', {
-      kind: 'wet',
-      detail: 'Yemekhane öncesi el yıkama ve bulaşık alanı'
+      detail: 'Koridorun kuzey ucunda tek kapılı ıslak hacim: tuvalet kabinleri, lavabolar ve bulaşık alanı bir arada'
     }),
     room('g-staff', 'ground', 'Personel Odası', 'g-staff', {
       detail: 'Masa, dolap, personel ekipmanı ve takım aletleri'
@@ -199,8 +196,7 @@ const GROUND = {
       height: 2.2,
       label: 'YEMEKHANE'
     },
-    { id: 'd-g-wc', type: 'single', a: 'g-corridor', b: 'g-wc', at: 0.197, width: 0.95, label: 'TUVALET', swing: 'b' },
-    { id: 'd-g-wash', type: 'single', a: 'g-corridor', b: 'g-wash', at: 0.49, width: 0.95, label: 'LAVABO', swing: 'b' },
+    { id: 'd-g-wc', type: 'single', a: 'g-corridor', b: 'g-wc', at: 0.42, width: 0.95, label: 'TUVALET & LAVABO', swing: 'b' },
     { id: 'd-staff', type: 'single', a: 'g-corridor', b: 'g-staff', at: 0.682, width: 0.95, label: 'PERSONEL', swing: 'b' },
     { id: 'd-director', type: 'single', a: 'g-corridor', b: 'g-director', at: 0.85, width: 0.95, label: 'MÜDÜR', swing: 'b' },
     {
@@ -224,9 +220,9 @@ const GROUND = {
     { id: 'w-director-s', cell: 'g-director', side: 'south', at: 0.55, width: 1.5, height: 1.45, sill: 0.95 },
     { id: 'w-director-w', cell: 'g-director', side: 'west', at: 0.5, width: 1.5, height: 1.45, sill: 0.95 },
     { id: 'w-staff-w', cell: 'g-staff', side: 'west', at: 0.5, width: 1.5, height: 1.45, sill: 0.95 },
-    { id: 'w-wc-w1', cell: 'g-wc', side: 'west', at: 0.29, width: 1.0, height: 0.7, sill: 1.75 },
-    { id: 'w-wc-w2', cell: 'g-wc', side: 'west', at: 0.74, width: 1.0, height: 0.7, sill: 1.75 },
-    { id: 'w-wash-w', cell: 'g-wash', side: 'west', at: 0.5, width: 1.4, height: 1.5, sill: 0.95 },
+    { id: 'w-wc-w1', cell: 'g-wc', side: 'west', at: 0.12, width: 1.0, height: 0.7, sill: 1.75 },
+    { id: 'w-wc-w2', cell: 'g-wc', side: 'west', at: 0.3, width: 1.0, height: 0.7, sill: 1.75 },
+    { id: 'w-wash-w', cell: 'g-wc', side: 'west', at: 0.8, width: 1.4, height: 1.5, sill: 0.95 },
     { id: 'w-vestibule-w', cell: 'g-vestibule', side: 'west', at: 0.5, width: 0.9, height: 1.3, sill: 1.3 },
     { id: 'w-hall-n1', cell: 'g-hall', side: 'north', at: 0.081, width: 1.4, height: 1.5, sill: 0.95 },
     { id: 'w-hall-n2', cell: 'g-hall', side: 'north', at: 0.919, width: 1.4, height: 1.5, sill: 0.95 },
@@ -512,7 +508,10 @@ const LEVEL1 = studentRoomFloor({
       z: [Z_HALL_NORTH, -7.9],
       doorType: 'passage',
       doorWidth: 1.15,
-      doorLabel: ''
+      doorLabel: '',
+      // Görev 11: sahanlığın (H alanı) dış duvarında pencere olsun, gün ışığı
+      // alsın; pencere duvara gömülüdür, dolaşımı kapatmaz.
+      windows: [{ side: 'east', at: 0.5, width: 1.1, height: 1.45, sill: 1.05 }]
     },
     {
       id: 'l1-study',
@@ -636,7 +635,8 @@ const LEVEL2 = studentRoomFloor({
       z: [Z_HALL_NORTH, -7.9],
       doorType: 'passage',
       doorWidth: 1.15,
-      doorLabel: ''
+      doorLabel: '',
+      windows: [{ side: 'east', at: 0.5, width: 1.1, height: 1.45, sill: 1.05 }]
     },
     {
       id: 'l2-g12',

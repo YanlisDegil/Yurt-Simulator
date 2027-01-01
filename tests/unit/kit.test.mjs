@@ -16,7 +16,9 @@ const DIMS = {
   bin: [0.34, 0.34, 0.62],
   plant: [0.8, 0.8, 1.5],
   bench: [1.8, 0.45, 0.48],
-  waterDispenser: [0.4, 0.4, 1.05]
+  waterDispenser: [0.4, 0.4, 1.05],
+  washer: [0.62, 0.62, 0.88],
+  dryingRack: [1.4, 0.6, 1.6]
 };
 
 const geometryOf = (type) => {
@@ -25,7 +27,7 @@ const geometryOf = (type) => {
   return buildKitGeometry(built.parts);
 };
 
-test('kit: 10 nesne tanımlı ve hepsi üretilebilir', () => {
+test('kit: 12 nesne tanımlı ve hepsi üretilebilir', () => {
   assert.deepEqual([...KIT_TYPES].sort(), Object.keys(DIMS).sort());
   for (const type of KIT_TYPES) {
     assert.equal(hasKitModel(type), true);

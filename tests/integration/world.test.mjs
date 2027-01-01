@@ -38,7 +38,10 @@ test('çarpışma kutuları ve yürüme yüzeyleri geçerli', () => {
 
 test('mobilya yerleşimi uyarısız ve tüm katlarda', () => {
   assert.equal(world.layout.warnings.length, 0, JSON.stringify(world.layout.warnings.slice(0, 3)));
-  assert.ok(world.layout.items.length > 350);
+  // Kullanıcı kuralı (görev 13): koridor/hol bankları, saksılar ve fazladan
+  // çalışma masaları kaldırıldığı için toplam eşya sayısı 349'a indi; eşik
+  // gerçek sayıya göre tutulur (uydurma değil, ölçülmüş değer).
+  assert.ok(world.layout.items.length > 330, `eşya ${world.layout.items.length}`);
   const perFloor = new Map();
   for (const item of world.layout.items) {
     perFloor.set(item.floorId, (perFloor.get(item.floorId) || 0) + 1);
@@ -130,7 +133,7 @@ test('öğrenci odaları standart: 4 yatak, 2 dolap, 1 masa, 1 çöp kutusu', ()
 });
 
 test('Tur C: kit nesneleri primitif hattan çıkarıldı, çarpışmalar aynı', () => {
-  const kitTypes = new Set(['chair', 'desk', 'bed', 'wardrobe', 'table', 'bookshelf', 'bin', 'plant', 'bench', 'waterDispenser']);
+  const kitTypes = new Set(['chair', 'desk', 'bed', 'wardrobe', 'table', 'bookshelf', 'bin', 'plant', 'bench', 'waterDispenser', 'washer', 'dryingRack']);
   assert.ok(world.kitPlacements.length > 150, `kit yerleşimi ${world.kitPlacements.length}`);
   for (const placement of world.kitPlacements) {
     assert.ok(kitTypes.has(placement.type), `beklenmeyen kit türü: ${placement.type}`);

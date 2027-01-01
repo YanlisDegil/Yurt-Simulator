@@ -250,6 +250,15 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       if (armR) armR.rotation.x = swing * 0.8;
       if (foreL) foreL.rotation.x = -0.2 - Math.max(0, swingAlt) * 0.5;
       if (foreR) foreR.rotation.x = -0.2 - Math.max(0, swing) * 0.5;
+      // Ayak bileği: taban yere paralel kalsın (yürürken ayak havada süzülmez,
+      // basış anında yere tam basar). Bilek açısı uyluk + baldır toplamının
+      // tersidir; duruşta sıfırdır.
+      const footL = joints.get('footLeft');
+      const footR = joints.get('footRight');
+      const shinAngleL = Math.max(0, -swing) * 0.9;
+      const shinAngleR = Math.max(0, -swingAlt) * 0.9;
+      if (footL) footL.rotation.x = -(swing + shinAngleL) * 0.85;
+      if (footR) footR.rotation.x = -(swingAlt + shinAngleR) * 0.85;
 
       const torso = joints.get('torso');
       if (torso) {

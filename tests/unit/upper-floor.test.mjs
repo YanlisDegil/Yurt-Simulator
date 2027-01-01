@@ -183,11 +183,14 @@ test('12 — oda 102 kişisel eşyalarla döşeli', () => {
   }
 });
 
-test('13 — tenis odası ekipmanı ve mini oyun', () => {
+test('13 — çamaşır odası ekipmanı (eski tenis odası) ve mini oyun', () => {
   const types = itemsOf('l1-tennis').map((i) => i.type);
-  for (const required of ['tableTennis', 'scoreBoard', 'ballBasket', 'rackStand', 'wallPad']) {
-    assert.ok(types.includes(required), `tenis odasında ${required} yok`);
+  // Görev 3: oda ÇAMAŞIR ODASI oldu — makineler, kurutmalık, katlama tezgâhı,
+  // temizlik lavabosu şart. Tenis ekipmanı (raketlik + top sepeti) kalabilir.
+  for (const required of ['washer', 'dryingRack', 'counter', 'mopSink', 'rackStand', 'ballBasket']) {
+    assert.ok(types.includes(required), `çamaşır odasında ${required} yok`);
   }
+  assert.ok(types.filter((t) => t === 'washer').length >= 2, 'çamaşır makinesi az');
   const room = level1.rooms.find((r) => r.id === 'l1-tennis');
   const game = createTennisGame({ room: room.bounds, seed: 7 });
   game.start();
@@ -258,4 +261,40 @@ test('16 — haritada "12. Sınıf Bölümü (geçici konum)" yazısı var', () 
   assert.ok(floorsSource.includes('12. Sınıf Bölümü (geçici konum)'));
   assert.ok(mapSource.includes('area.mapLabel'), 'harita alt bölge etiketini yazmıyor');
   assert.equal(SUB_AREAS['grade-12-wing'].mapLabel, '12. Sınıf Bölümü (geçici konum)');
+});
+
+test('11 — her odanın kapı karşısı duvarında pencere var (gün ışığı)', () => {
+  // Görev 11: "kapının karşısındaki duvarda pencere olsun, ışık alsın; geometri
+  // kapatmasın." Bodrum hariç bütün odalarda kapı duvarının KARŞISINDA en az
+  // bir pencere bulunur; pencere duvara gömülüdür, dolaşımı kapatmaz.
+  const oppo = { west: 'east', east: 'west', north: 'south', south: 'north' };
+  const problems = [];
+  for (const floor of plan.floors) {
+    if (floor.id === 'basement') continue;
+    for (const room of floor.rooms) {
+      if (room.kind === 'corridor' || room.kind === 'stair') continue;
+      const b = room.bounds;
+      const doors = floor.doors.filter((d) => {
+        const c = d.center;
+        const nearX = Math.min(Math.abs(c.x - b.minX), Math.abs(c.x - b.maxX)) < 0.4;
+        const nearZ = Math.min(Math.abs(c.z - b.minZ), Math.abs(c.z - b.maxZ)) < 0.4;
+        const inZ = c.z > b.minZ - 0.4 && c.z < b.maxZ + 0.4;
+        const inX = c.x > b.minX - 0.4 && c.x < b.maxX + 0.4;
+        return (nearX && inZ) || (nearZ && inX);
+      });
+      if (!doors.length) continue;
+      const walls = doors.map((d) => {
+        if (Math.abs(d.line - b.minX) < 0.4) return 'west';
+        if (Math.abs(d.line - b.maxX) < 0.4) return 'east';
+        if (Math.abs(d.line - b.minZ) < 0.4) return 'north';
+        return 'south';
+      });
+      const wanted = new Set(walls.map((w) => oppo[w]));
+      const sides = floor.windows.filter((w) => room.cells.includes(w.cellId)).map((w) => w.side);
+      if (!sides.some((side) => wanted.has(side))) {
+        problems.push(`${room.id}: kapı ${walls.join('/')}, pencere ${sides.join(',') || 'yok'}`);
+      }
+    }
+  }
+  assert.deepEqual(problems, [], problems.join('; '));
 });

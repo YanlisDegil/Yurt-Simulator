@@ -13,7 +13,7 @@ import { PLAYER } from '../../src/config.js';
  *  - Dışarıdan birkaç basamakla çıkılır, giriş kapısı biraz yüksektedir.
  *  - Dış kapı → ~1 m ince giriş holü → ikinci kapı → ana koridor.
  *  - Yemekhane SAĞDA (doğu), büyük ve ayrı bir mekân.
- *  - Sol sırası: müdür → personel → yemekhane lavabosu → tuvalet.
+ *  - Sol sırası: müdür → personel → tuvalet+lavabo (tek alan, görev 8).
  */
 
 const plan = buildPlan();
@@ -80,8 +80,8 @@ test('yemekhane sağda (doğu), girişi koridorun doğu duvarında', () => {
   assert.ok(area > 90, `yemekhane alanı ${area.toFixed(1)} m² — büyük olmalı`);
 });
 
-test('sol taraf sırası: müdür → personel → yemekhane lavabosu → tuvalet', () => {
-  const order = ['g-director', 'g-staff', 'g-wash', 'g-wc'].map(roomOf);
+test('sol taraf sırası: müdür → personel → tuvalet ve lavabo (tek alan)', () => {
+  const order = ['g-director', 'g-staff', 'g-wc'].map(roomOf);
   for (const room of order) assert.ok(room, 'oda eksik');
   for (const room of order) assert.ok(room.bounds.maxX < 0, `${room.id} batıda değil`);
   // Girişten (güney, büyük z) merdivene (kuzey, küçük z) doğru sıra.
@@ -91,8 +91,13 @@ test('sol taraf sırası: müdür → personel → yemekhane lavabosu → tuvale
       `${order[i].id} ${order[i + 1].id} odasından güneyde olmalı`
     );
   }
-  // Tuvalet merdivene en yakın odadır.
-  assert.ok(order[3].bounds.minZ <= ground.rooms.find((r) => r.id === 'g-hall').bounds.maxZ + 1e-6);
+  // Islak hacim merdivene en yakın odadır.
+  assert.ok(order[2].bounds.minZ <= ground.rooms.find((r) => r.id === 'g-hall').bounds.maxZ + 1e-6);
+  // Görev 8: ayrı lavabo odası olmayacak; lavabo tuvaletle aynı alanda.
+  assert.ok(!ground.rooms.some((r) => r.id === 'g-wash'), 'ayrı lavabo odası hâlâ duruyor');
+  const wetItems = world.layout.items.filter((item) => item.roomId === 'g-wc').map((item) => item.type);
+  assert.ok(wetItems.includes('sink'), 'ıslak hacimde lavabo yok');
+  assert.ok(wetItems.includes('toilet'), 'ıslak hacimde klozet yok');
 });
 
 test('koridora girince sağda masa var, yürüme genişliği korunuyor', () => {
@@ -110,7 +115,7 @@ test('koridora girince sağda masa var, yürüme genişliği korunuyor', () => {
 });
 
 test('her ıslak hacim kapısı gerçek duvar boşluğundan geçiyor', () => {
-  for (const id of ['g-wc', 'g-wash']) {
+  for (const id of ['g-wc']) {
     const door = doorOf(`d-${id}`);
     assert.ok(door, `${id} kapısı yok`);
     const opening = ground.walls

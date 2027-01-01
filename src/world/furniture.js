@@ -173,7 +173,7 @@ const BUILDERS = {
     const rand = itemRandom(item);
     const parts = [
       b('woodDark', [-w / 2 + 0.02, h / 2, 0], [0.04, h, d]),
-      b('woodDark', [w / 2 - 0.02, h / 2, 0], [0.04, h, d]),
+      b('woodDark', [w / 2 - 0.02, (h - 0.06) / 2, 0], [0.04, h - 0.06, d]),
       b('woodDark', [0, h / 2, -d / 2 + 0.015], [w, h, 0.03])
     ];
     const levels = Math.max(3, Math.round(h / 0.4));
@@ -364,6 +364,45 @@ const BUILDERS = {
       b('woodDark', [0, 0.22, -d / 2 + 0.06], [w, 0.44, 0.06]),
       b('woodDark', [0, 0.22, d / 2 - 0.06], [w, 0.44, 0.06])
     ];
+    return { parts };
+  },
+
+  /**
+   * AYAKKABI DOLABI (kullanıcı görevi 12): duvara yaslı tek büyük dolap
+   * sistemi. Gözler (raflar) açık; her gözde ayakkabı çiftleri durur.
+   * Derinlik düşük tutulur (0.32 m) ki koridorda geçişi daraltmasın.
+   */
+  shoeCabinet(item) {
+    const { w, d, h } = item;
+    const parts = [
+      b('woodDark', [0, (h - 0.06) / 2, -d / 2 + 0.015], [w, h - 0.06, 0.03]),
+      b('woodDark', [-w / 2 + 0.02, (h - 0.06) / 2, 0], [0.04, h - 0.06, d]),
+      b('woodDark', [w / 2 - 0.02, (h - 0.06) / 2, 0], [0.04, h - 0.06, d]),
+      b('wood', [0, h - 0.02, 0], [w, 0.04, d]),
+      b('wood', [0, 0.06, 0], [w, 0.04, d])
+    ];
+    const shelves = Math.max(2, Math.round(h / 0.34));
+    for (let i = 1; i < shelves; i += 1) {
+      const y = 0.06 + ((h - 0.1) / (shelves - 1)) * i;
+      parts.push(b('wood', [0, y, 0], [w - 0.08, 0.03, d - 0.02]));
+    }
+    // Göz bölmeleri: dikey ayırıcılar
+    const bays = Math.max(2, Math.round(w / 0.55));
+    for (let i = 1; i < bays; i += 1) {
+      const x = -w / 2 + (w / bays) * i;
+      parts.push(b('woodDark', [x, h / 2, 0], [0.03, h - 0.1, d - 0.03]));
+    }
+    // Ayakkabı çiftleri: her gözde bir çift (deterministik yerleşim).
+    for (let bay = 0; bay < bays; bay += 1) {
+      const cx = -w / 2 + (w / bays) * (bay + 0.5);
+      for (let shelf = 0; shelf < shelves - 1; shelf += 1) {
+        if ((bay + shelf) % 3 === 2) continue; // bazı gözler boş kalır
+        const y = 0.06 + ((h - 0.1) / (shelves - 1)) * (shelf + 0.5) - 0.04;
+        const mat = (bay + shelf) % 2 === 0 ? 'black' : 'woodDark';
+        parts.push(b(mat, [cx - 0.07, y, 0.02], [0.12, 0.08, 0.24]));
+        parts.push(b(mat, [cx + 0.07, y, 0.02], [0.12, 0.08, 0.24]));
+      }
+    }
     return { parts };
   },
 
