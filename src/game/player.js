@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { clampPitch } from '../controls/look.js';
 import { findSafeSpot, inspectStanding, recoverFromFall } from '../physics/safety.js';
 
 export function createPlayer({ physics, config, camera }) {
@@ -41,9 +42,8 @@ export function createPlayer({ physics, config, camera }) {
   function update(dt, input) {
     const look = input.consumeLook();
     state.yaw -= look.x;
-    state.pitch -= input.state.invertY ? -look.y : look.y;
-    const limit = body.pitchLimit;
-    state.pitch = Math.max(-limit, Math.min(limit, state.pitch));
+    // Ters çevirme girdi katmanında uygulanır; burada ikinci kez çevrilmez.
+    state.pitch = clampPitch(state.pitch - look.y, body.pitchLimit);
 
     const wantForward = input.state.enabled ? input.state.forward : 0;
     const wantRight = input.state.enabled ? input.state.right : 0;
@@ -144,7 +144,7 @@ export function createPlayer({ physics, config, camera }) {
     velocity.x = 0;
     velocity.z = 0;
     state.yaw = yaw;
-    state.pitch = pitch;
+    state.pitch = clampPitch(pitch, body.pitchLimit);
     state.grounded = false;
     updateCamera();
   }

@@ -43,6 +43,7 @@ import { createPlayer } from '../game/player.js';
 import { createInput } from '../controls/input.js';
 import { createHud } from '../ui/hud.js';
 import { createMapOverlay } from '../ui/map.js';
+import { shouldPauseOnUnlock } from '../controls/look.js';
 import { createDialogueUi } from '../ui/dialogue.js';
 import { createGameClock } from '../game/clock.js';
 import { createNpcSystem } from '../game/npc-system.js';
@@ -547,14 +548,20 @@ function ensureInput() {
     needsRender = true;
   });
   input.on('escape', () => {
-    if (map?.isOpen) {
-      toggleMap();
-      return;
-    }
+    // Konuşma paneli açıkken ESC yalnızca konuşmayı kapatır (panel kendi
+    // dinleyicisinde kapatır); oyun menüsü açılmaz.
+    if (dialogue?.isOpen) return;
+    if (map?.isOpen) return;
     if (running) pause('Duraklatıldı');
   });
   input.on('lockchange', (locked) => {
-    if (!locked && running && !map?.isOpen) pause('Fare kilidi kapandı');
+    // Konuşma/harita paneli fare kilidini bilerek bırakır; bu bir duraklama değildir.
+    const shouldPause = shouldPauseOnUnlock({
+      running,
+      dialogueOpen: Boolean(dialogue?.isOpen),
+      mapOpen: Boolean(map?.isOpen)
+    });
+    if (!locked && shouldPause) pause('Fare kilidi kapandı');
   });
   input.on('lockrefused', (message) => hud.toast(message, 4));
   applyUserSettings();
@@ -708,6 +715,7 @@ async function startGame() {
 
 function pause(reason) {
   running = false;
+  input?.resetLook?.();
   if (dialogue?.isOpen) dialogue.close();
   menu?.classList.add('is-open');
   menu?.setAttribute('aria-hidden', 'false');
@@ -721,6 +729,7 @@ function pause(reason) {
 function resume() {
   ensureInput();
   running = true;
+  input?.resetLook?.();
   menu?.classList.remove('is-open');
   menu?.setAttribute('aria-hidden', 'true');
   input?.setEnabled(true);
