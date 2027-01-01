@@ -316,13 +316,26 @@ function buildStairs(plan) {
 
       // Taşıyıcı gövde (beton): kaplama kalınlığı kadar alçak biter ve rıht
       // kaplamasına yer açmak için alçalan yüzden 1.4 cm içeride durur.
-      parts.push(
-        box(
-          'stone',
-          [cx, lower + (height - TREAD) / 2, cz - (descendSign * RISER) / 2],
-          [width, Math.max(0.02, height - TREAD), Math.max(0.02, depth - RISER)]
-        )
+      // Gövde aynı zamanda KATI kutudur: merdivenin içinden (alttan, yandan)
+      // geçilemez — yalnız yürüme yüzeyi tanımlamak yetmiyordu.
+      // Taşıyıcı gövde (beton): basamak kaplamasının ALTINDA ince bir eğimli
+      // plak. Eskiden gövde kat kotundan basamak kotuna kadar doluydu; bu dolgu
+      // üstteki kolun altında 1.6 m'lik bir tavan oluşturup merdiveni çıkarken
+      // kafanın/kameranın zeminden geçmesine yol açıyordu (ALAN 11/32).
+      const bodyThickness = 0.26;
+      const bodyCenterY = topY - TREAD - bodyThickness / 2;
+      const stepBody = box(
+        'stone',
+        [cx, bodyCenterY, cz - (descendSign * RISER) / 2],
+        [width, bodyThickness, Math.max(0.02, depth - RISER)]
       );
+      parts.push(stepBody);
+      // Katı kutu üst yüzü basamak kaplamasının hemen altında: tırmanırken
+      // kendi basamağı engele dönüşmüyor, alttan geçmek de mümkün değil.
+      // NOT: Basamaklar katı kutu YAPILMAZ. Oyuncu kapsülü (r = 0.30 m) basamak
+      // derinliğinden (0.28 m) büyük; iki basamak ilerideki rıht kapsüle değip
+      // tırmanışı kilitliyordu. Basamaklar yürüme yüzeyi (walkable) olarak
+      // çözülür; geçiş engeli yalnız sahanlık gövdeleridir.
       // Ahşap basamak kaplaması: 1 cm öne taşan burun payı ile.
       parts.push(
         box('stairTread', [cx, topY - TREAD / 2, cz], [width - 0.012, TREAD, depth + 0.01], {
@@ -363,6 +376,12 @@ function buildStairs(plan) {
       box('ceiling', [lcx, landing.topY - 0.21, lcz], [lw, 0.22, ld], { shadow: 'both' })
     );
     parts.push(box('stone', [lcx, landing.topY - 0.06, lcz], [lw, 0.08, ld], { shadow: 'receive' }));
+    // Sahanlık da katı: altından/üstünden slab içinden geçilmiyor.
+    addCollider(
+      colliders,
+      box('stone', [lcx, landing.topY - 0.16, lcz], [lw, 0.32, ld], { solid: false }),
+      `stair:${stair.id}:landing`
+    );
     parts.push(
       box('stairTread', [lcx, landing.topY - 0.01, lcz], [lw - 0.02, 0.02, ld - 0.02], { shadow: 'receive' })
     );
