@@ -303,3 +303,49 @@ mesh'i, ~13,7 bin üçgen. İlk açılışta ~170 KB GLB indirilir.
 5. **İndirme anı:** ilk açılışta ~170 KB GLB indirilir; Service Worker önbelleği
    ve ilerleme göstergesi ayrı iş (yükleme sırasında “Varlıklar yükleniyor…”
    metni var, yüzde yok).
+
+# r17 turu — HDRI ortam haritası (IBL) uygulandı
+
+Kullanıcı isteği: *“HDRI uygula.”* — yerleşim/ölçü/rotasyon **değişmedi**; yalnız
+aydınlatma ve yansıma kaynağı değişti.
+
+## Ne yapıldı
+
+| # | Konu | Ayrıntı | Kanıt |
+|---|------|---------|-------|
+| 1 | **Varlık** | Poly Haven "Sky" HDRI (CC0, `@pmndrs/assets@1.7.0` içindeki 512×256 EXR) → `public/models/hdri/sky.hdr` (256×128 RGBE, 97 KB) | `tests/unit/environment.test.mjs`: boyut/başlık/flipY/boyut bütçesi |
+| 2 | **Dönüştürücü** | `tools/assets/hdri-from-exr.mjs`: yarım-float EXR → RGBE, paylaşımlı üs, **satır ters çevirme** (EXRLoader `flipY:false` ↔ HDRLoader `flipY:true`), RLE | aynı girdi → bayt bayt aynı çıktı (`cmp`) |
+| 3 | **Yükleme** | `vendor/three/addons/loaders/HDRLoader.js` (three 0.188, MIT) vendor'a eklendi; import map zaten `three/addons/` → `./vendor/three/addons/` | `loadHdriTexture` testi: eşleme + doğrusal renk uzayı |
+| 4 | **Sahne** | `src/render/environment.js`: PMREM `fromEquirectangular` → `scene.environment` + `scene.background` (tek doku), `environmentIntensity 0.65`, `backgroundIntensity 0.75`, `backgroundBlurriness 0.35` | 15 test (bağlama, yedek, dispose) |
+| 5 | **Güneş hizası** | HDRI güneşi ölçüldü: azimut 34.5°, yükseklik 48.5°; sahne güneşi 35.2°/49.0° → `rotationDeg = 0.7` | test: döndürülmüş güneş yönünde parlaklık tepe değerin >%25'i |
+| 6 | **Yedek yol** | HDRI yok/bozuk → `RoomEnvironment` (0.55); o da yoksa yansımasız. Hata fırlatılmaz | testler: 404, PMREM hatası, iki hatanın üst üste gelmesi |
+| 7 | **Teardown** | `disposeEnvironment` PMREM hedefi + doku bırakır, `background`/`environmentRotation`/`intensity` alanlarını geri yükler | "kur → bırak → yeniden kur" döngü testi |
+| 8 | **GPU'suz kanıt** | `tools/preview/render-scene.mjs --env` (gökyüzü arka planı + yarıküre ışınımı), `tools/preview/render-env.mjs` (panorama) | `docs/onizleme/hdri-r17-sahne.png`, `docs/onizleme/hdri-r17-ortam.png` |
+
+## Ölçülen değerler
+
+| Ölçüm | Değer |
+|---|---|
+| HDRI ortalama parlaklık / tepe | 0.69 / ≈6.4×10³ (güneş diski) |
+| Yukarı bakan yarıküre ışınımı (Lambert) | 1.407 → /π ≈ 0.45 |
+| +X / +Z / aşağı yarıküre | 1.195 / 0.902 / 0.184 |
+| `environmentIntensity` | 0.65 → yukarı bakan beyaz yüzeyde ≈0.29 birim yansıma (prosedürel 0.55'in karşılığı) |
+| Dosya | 512×256 EXR → 256×128 RGBE, 97 KB (yarım-float doku 512 KB'tı) |
+
+## Doğrulama
+- `npm test` → **339/339** (+15: `tests/unit/environment.test.mjs`)
+- `npm run verify` → statik kontroller **0 başarısız**
+- `npm run build` → `CACHE_TAG = yurt-2026-12-31-r17`
+- Görsel: `docs/onizleme/hdri-r17-ortam.png` (panorama, ufuk çizgisi + güneş halkası),
+  `docs/onizleme/hdri-r17-sahne.png` (oda 102 içi · doğu blok oda · dış cephe)
+
+## Hâlâ açık (dürüst)
+1. **Tarayıcı/GPU doğrulaması yok:** rasterizer PMREM üretmiyor, yansıma/pürüzlülük
+   çizmiyor, ACES ton eşlemesi yapmıyor. `--env` yalnız **arka plan + yarıküre
+   ışınımı** ekler; parlaklık ayarları cihazda ince ayar ister (TD-12).
+2. **Gökyüzü statik:** oyun saati 18:40'ta başlasa da dış aydınlatma günün saatine
+   göre değişmiyor; `night`/`sunset` HDRI'ları pakette var ama geçiş yapılmadı.
+3. **Yansımalar:** ayna (metalness 1.0) ve cam artık gerçek gökyüzünü yansıtır, ama
+   bu yalnız PMREM üzerinden; ekran uzayı yansıma (SSR) yok.
+4. **Eski yedek:** `RoomEnvironment` hâlâ vendor'da ve yedek yolda kullanılıyor
+   (bilinçli: varlık yüklenemezse oyun boş kalmasın).

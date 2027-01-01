@@ -37,7 +37,7 @@ otomatik test ile kapatılanlar; cihaz testi gerektirenler ayrıca işaretlendi.
 | YS-05-02 | P0 | Bağlam kaybı için kurtarma akışı yok | **KAPANDI (kod)** | `src/render/lifecycle.js` + `main.js` `webglcontextlost/restored`, yeniden dene / düşük kalite düğmeleri; `tests/unit/lifecycle.test.mjs` |
 | YS-05-03 | P0 | Menü açıkken tam render + kalite ölçümü | **KAPANDI** | `main.js` `playable` koşulu; menüde tek kare; `src/game/quality-controller.js` (`active:false` → pencere sıfır); `tests/unit/quality-controller.test.mjs` |
 | YS-05-04 | P1 | Resize dinleyicisi dispose'da kaldırılmıyor | **KAPANDI** | `createRenderer.dispose()` → `removeEventListener` |
-| YS-05-05 | P1 | PMREM render target referansı kayboluyor | **KAPANDI** | `createEnvironment()` `{texture, target}` döndürür, `disposeEnvironment()` target'ı bırakır |
+| YS-05-05 | P1 | PMREM render target referansı kayboluyor | **KAPANDI** | `createEnvironment()` `{texture, target}` döndürür, `disposeEnvironment()` target'ı bırakır; **r17:** HDRI yolunda kaynak eşlenik küre doku da bırakılır, sahne alanları geri yüklenir (`tests/unit/environment.test.mjs`) |
 | YS-05-06 | P1 | Remount eski çalışan sahneyi önce yok ediyor | **KAPANDI** | `applyVisualProfile()`: önce kur, başarılıysa bırak; hata → mevcut sahne korunur |
 | YS-05-07 | P1 | `applyProfile` kullanılmıyor, strateji çelişkili | **KAPANDI** | Tek strateji: renderer sabit, `applyProfile` runtime ayarları uygular; antialias değişmez olarak belgelendi (`docs/render-lifecycle.md`) |
 | YS-05-08 | P1 | Kapı kapanırken oyuncu kontrolü | **KAPANDI (kod)** | `doors.update()` her iki yönde `leafHitsCircle` ile test eder; engelde durur, 0.35 s sonra tersine döner (`resolveBlockedSwing`); `tests/unit/door-geometry.test.mjs` |

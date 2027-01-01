@@ -7,7 +7,7 @@
 - Lisans: MIT — `vendor/three/LICENSE`
 - Kullanılan modüller: `three.module.js`, `three.core.js`, `addons/loaders/GLTFLoader.js`,
   `addons/utils/BufferGeometryUtils.js`, `addons/utils/SkeletonUtils.js`,
-  `addons/environments/RoomEnvironment.js`
+  `addons/environments/RoomEnvironment.js`, `addons/loaders/HDRLoader.js` (r17)
 
 ## Proje kit nesneleri (Tur C) — `public/models/kit/`
 
@@ -54,6 +54,19 @@ roughness 0.415) ve **doku yoktur**; kütüphane bu değerleri isim eşlemesiyle
 normalize eder (`normalizeMaterial`), taban renkleri korunur. Cam, kütüphanenin
 şeffaf cam malzemesine bağlanır. Lisans yükümlülüğü yok (CC0), künye yine de
 `public/models/ASSET-LICENSE.txt` + bu belgede tutulur.
+
+## Poly Haven — Sky HDRI (r17) — `public/models/hdri/`
+
+- Konum: `public/models/hdri/sky.hdr` (256×128 RGBE, 97 KB)
+- Lisans: **CC0 1.0 Universal** (kamu malı) — https://polyhaven.com/license
+- Kaynak: Poly Haven "Sky" HDRI; dağıtım zinciri `@pmndrs/assets@1.7.0`
+  (npm, `CC0-1.0`, `hdri/sky.exr`) → `tools/assets/hdri-from-exr.mjs` ile
+  512×256 EXR'den **yarısı ölçekte** RGBE `.hdr`'a çevrildi.
+- Dönüşüm tarifi ve tuzaklar: `docs/asset-pipeline.md` §6e.
+- Lisans yükümlülüğü yok (CC0); künye yine de burada ve dosya başlığında
+  (`#?RADIANCE` yorumu) tutulur.
+- Ölçülen değerler (test: `tests/unit/environment.test.mjs`): ortalama parlaklık
+  0.69, güneş tepe değeri ≈ 6.4×10³, yukarı bakan yarıküre ışınımı/π ≈ 0.45.
 
 ## Prosedürel dokular
 

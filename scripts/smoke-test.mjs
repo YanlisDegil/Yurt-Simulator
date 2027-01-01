@@ -102,6 +102,10 @@ const REQUIRED = [
   'vendor/three/three.core.js',
   'vendor/three/addons/loaders/GLTFLoader.js',
   'vendor/three/addons/utils/BufferGeometryUtils.js',
+  'vendor/three/addons/loaders/HDRLoader.js',
+  'vendor/three/addons/environments/RoomEnvironment.js',
+  'src/render/environment.js',
+  'public/models/hdri/sky.hdr',
   'vendor/three/LICENSE',
   'denetim/index.html',
   'public/models/ASSET-LICENSE.txt'

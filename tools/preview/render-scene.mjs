@@ -11,8 +11,14 @@
  * şeffaflık ve anti-aliasing **yok** — bu yüzden görüntü oyun içi görünümün
  * birebir kanıtı değil, **yerleşim/ölçü kanıtıdır**.
  *
+ * `--env` (r17): `public/models/hdri/sky.hdr` CPU'da örneklenir; boş pikseller
+ * gökyüzüyle doldurulur ve yüzeylere **HDRI yarıküre ışınımı** (cosine ağırlıklı
+ * Lambert ortalaması) eklenir. PMREM yok — yansıma/pürüzlülük ve ACES ton
+ * eşlemesi taklit edilmez, bu yüzden bu mod **yön/renk kanıtıdır**, birebir
+ * render değildir.
+ *
  * Kullanım:
- *   node tools/preview/render-scene.mjs çıktı.png görüşler.json [--no-assets]
+ *   node tools/preview/render-scene.mjs çıktı.png görüşler.json [--no-assets] [--env]
  *
  * görüşler.json: { "doors": {"kapı-id": 0.5}, "panels": [{ "eye": [x,y,z], "target": [x,y,z], "fov": 70 }] }
  *
@@ -49,11 +55,14 @@ const { createMaterials } = await import('../../src/render/materials.js');
 const { buildScene } = await import('../../src/render/scene.js');
 const { createDoors } = await import('../../src/interaction/doors.js');
 const { createAssetLibrary } = await import('../../src/render/assets.js');
-const { QUALITY_PROFILES } = await import('../../src/config.js');
+const { QUALITY_PROFILES, ENVIRONMENT } = await import('../../src/config.js');
+const { createEnvSampler } = await import('./env-map.mjs');
+const { hdriRotationRadians } = await import('../../src/render/environment.js');
 
 const OUT = process.argv[2] || 'docs/onizleme/sahne-onizleme.png';
 const VIEWS_FILE = process.argv[3];
 const NO_ASSETS = process.argv.includes('--no-assets');
+const USE_ENV = process.argv.includes('--env');
 const VIEW_FILE_DATA = VIEWS_FILE ? JSON.parse(readFileSync(VIEWS_FILE, 'utf8')) : null;
 const VIEW_SPECS = Array.isArray(VIEW_FILE_DATA) ? VIEW_FILE_DATA : VIEW_FILE_DATA?.panels || [];
 const DOOR_STATE = Array.isArray(VIEW_FILE_DATA) ? {} : VIEW_FILE_DATA?.doors || {};
@@ -85,6 +94,59 @@ for (const [id, ratio] of Object.entries(DOOR_STATE)) {
   if (!doors.setOpen(id, ratio)) console.warn(`kapı yok: ${id}`);
 }
 console.log('scene assets', JSON.stringify(api.assets), 'doors', doors.doors.length);
+
+// --- ortam haritası (r17) ----------------------------------------------------
+// Gerçek .hdr dosyası, Three.js'in eşlenik küre kuralıyla örneklenir.
+let env = null;
+let ambientFor = () => ({ value: 0, tint: [1, 1, 1] });
+if (USE_ENV) {
+  const { HDRLoader } = await import('../../vendor/three/addons/loaders/HDRLoader.js');
+  const buffer = readFileSync(new URL('../../public/models/hdri/sky.hdr', import.meta.url));
+  const texture = new HDRLoader().parse(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength));
+  const sampler = createEnvSampler({ ...texture, channels: 4 });
+  const rotation = hdriRotationRadians();
+  env = { sampler, rotation, cos: Math.cos(rotation), sin: Math.sin(rotation) };
+
+  // Kosinüs ağırlıklı yarıküre ışınımı; normal başına önbelleklenir.
+  const cache = new Map();
+  const steps = 48;
+  ambientFor = (normal) => {
+    const key = `${normal[0].toFixed(1)},${normal[1].toFixed(1)},${normal[2].toFixed(1)}`;
+    const hit = cache.get(key);
+    if (hit) return hit;
+    // Normal çevresinde teğet taban (yarıküre normalin etrafına oturur).
+    const [nx, ny, nz] = normal;
+    const t0 = Math.abs(nx) < 0.9 ? [0, nz, -ny] : [-nz, 0, nx];
+    const tl = Math.hypot(...t0) || 1;
+    const tangent = [t0[0] / tl, t0[1] / tl, t0[2] / tl];
+    const bitangent = [ny * tangent[2] - nz * tangent[1], nz * tangent[0] - nx * tangent[2], nx * tangent[1] - ny * tangent[0]];
+    let r = 0, g = 0, b = 0, wsum = 0;
+    for (let i = 0; i < steps; i += 1) {
+      // Fibonacci yarıküresi: zc = cos(enlem) = kosinüs ağırlığı
+      const zc = 1 - (i + 0.5) / steps;
+      const rad = Math.sqrt(Math.max(0, 1 - zc * zc));
+      const phi = i * 2.399963229728653;
+      const cx = Math.cos(phi) * rad;
+      const cy = Math.sin(phi) * rad;
+      const d = [
+        tangent[0] * cx + bitangent[0] * cy + nx * zc,
+        tangent[1] * cx + bitangent[1] * cy + ny * zc,
+        tangent[2] * cx + bitangent[2] * cy + nz * zc
+      ];
+      const s = sampler.sample(...d);
+      r += s[0] * zc; g += s[1] * zc; b += s[2] * zc; wsum += zc;
+    }
+    const safe = wsum || 1;
+    const avg = [r / safe, g / safe, b / safe];
+    const value = (0.2126 * avg[0] + 0.7152 * avg[1] + 0.0722 * avg[2]) / Math.PI;
+    const peak = Math.max(avg[0], avg[1], avg[2]) || 1;
+    // 0.45: bu HDRI'de yukarı bakan yarıkürenin ışınımı/π ≈ 0.45 (bkz. ENVIRONMENT notu)
+    const entry = { value: Math.min(1, value / 0.45), tint: [avg[0] / peak, avg[1] / peak, avg[2] / peak] };
+    cache.set(key, entry);
+    return entry;
+  };
+  console.log('ortam', `sky.hdr ${texture.width}×${texture.height}`, 'güneş hizası', `${ENVIRONMENT.hdri.rotationDeg}°`);
+}
 
 // --- toplama -----------------------------------------------------------------
 const tris = [];
@@ -154,6 +216,35 @@ function render({ eye, target, fov = 62, width = 900, height = 600 }) {
     return [width / 2 + (xc / zc) * f * (height / 2), height / 2 - (yc / zc) * f * (height / 2), zc];
   };
   const light = new THREE.Vector3(-0.4, 0.8, 0.45).normalize();
+
+  // --- arka plan: gökyüzü (yalnız `--env`) -----------------------------------
+  if (env) {
+    const { sampler, cos, sin } = env;
+    // `backgroundRotation` ile aynı: örnekleme yönü R_y(θ) ile döndürülür.
+    const k = ENVIRONMENT.hdri.backgroundIntensity * 0.5;
+    const tone = (v) => Math.min(255, Math.round(255 * Math.pow((v * k) / (1 + v * k), 1 / 2.2)));
+    const halfW = width / 2;
+    const halfH = height / 2;
+    for (let y = 0; y < height; y += 1) {
+      const yc = -(y + 0.5 - halfH) / (f * halfH);
+      for (let x = 0; x < width; x += 1) {
+        const xc = (x + 0.5 - halfW) / (f * halfH);
+        let dx = forward.x + right.x * xc + up.x * yc;
+        let dy = forward.y + right.y * xc + up.y * yc;
+        let dz = forward.z + right.z * xc + up.z * yc;
+        const len = Math.hypot(dx, dy, dz) || 1;
+        dx /= len; dy /= len; dz /= len;
+        // R_y(θ): x' = cosθ·x + sinθ·z, z' = -sinθ·x + cosθ·z
+        const rx = cos * dx + sin * dz;
+        const rz = -sin * dx + cos * dz;
+        const c = sampler.sample(rx, dy, rz);
+        const o = (y * width + x) * 3;
+        img[o] = tone(c[0]);
+        img[o + 1] = tone(c[1]);
+        img[o + 2] = tone(c[2]);
+      }
+    }
+  }
   for (const tri of tris) {
     const p = tri.p.map(project);
     if (p.some((q) => q === null)) continue;
@@ -163,7 +254,14 @@ function render({ eye, target, fov = 62, width = 900, height = 600 }) {
     const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
     const len = Math.hypot(...n) || 1;
     const nd = Math.abs((n[0] * light.x + n[1] * light.y + n[2] * light.z) / len);
-    const shade = tri.emissive ? 1 : 0.45 + 0.65 * nd;
+    let shade = tri.emissive ? 1 : 0.45 + 0.65 * nd;
+    let rgb = tri.rgb;
+    if (env && !tri.emissive) {
+      // Ortam terimi: HDRI yarıküre ışınımı (renk sıcaklığını da taşır).
+      const amb = ambientFor([n[0] / len, n[1] / len, n[2] / len]);
+      shade = 0.30 + 0.55 * nd + 0.30 * amb.value;
+      rgb = [tri.rgb[0] * (0.6 + 0.4 * amb.tint[0]), tri.rgb[1] * (0.6 + 0.4 * amb.tint[1]), tri.rgb[2] * (0.6 + 0.4 * amb.tint[2])];
+    }
     const minX = Math.max(0, Math.floor(Math.min(p[0][0], p[1][0], p[2][0])));
     const maxX = Math.min(width - 1, Math.ceil(Math.max(p[0][0], p[1][0], p[2][0])));
     const minY = Math.max(0, Math.floor(Math.min(p[0][1], p[1][1], p[2][1])));
@@ -183,9 +281,9 @@ function render({ eye, target, fov = 62, width = 900, height = 600 }) {
         const o = y * width + x;
         if (z >= depth[o]) continue;
         depth[o] = z;
-        img[o * 3] = Math.min(255, Math.round(tri.rgb[0] * 255 * shade));
-        img[o * 3 + 1] = Math.min(255, Math.round(tri.rgb[1] * 255 * shade));
-        img[o * 3 + 2] = Math.min(255, Math.round(tri.rgb[2] * 255 * shade));
+        img[o * 3] = Math.min(255, Math.round(rgb[0] * 255 * shade));
+        img[o * 3 + 1] = Math.min(255, Math.round(rgb[1] * 255 * shade));
+        img[o * 3 + 2] = Math.min(255, Math.round(rgb[2] * 255 * shade));
       }
     }
   }

@@ -40,7 +40,7 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 25 | GLB varlık hattı ve Quaternius modelleri | TAMAM | kit GLB hattı + `src/render/assets.js`: kapı, pencere, ayna, lavabo GLB'den; ranza/koltuk kullanılmıyor |
 | 26 | Blender kabuk ve varlık üretim hattı | KISMEN | shell JSON + bpy betikleri |
 | 27 | PBR malzemeler ve yüzey kimliği | KISMEN | PBR materyaller var |
-| 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight |
+| 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight + **r17: CC0 HDRI ortam haritası** (PMREM, güneş hizası 0.7°, yedek: RoomEnvironment); gün 24 saat döngüsüne bağlı ışık geçişi ve tarayıcı doğrulaması yok |
 | 29 | Z-fighting, yüzey ofsetleri ve geometri temizliği | TAMAM | zfight.test.mjs — 0 çakışma |
 | 30 | Instancing, sector culling ve LOD | KISMEN | instancing + sektör; LOD yok |
 | 31 | NPC karakter görsel kimliği | KISMEN | prosedürel NPC görselleri |

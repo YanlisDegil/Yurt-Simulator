@@ -23,6 +23,15 @@ Statik mimari ve mobilya birleştirildiği için parça sayısı çizim çağrı
 **çizim çağrısı parça sayısından bağımsızdır**. Kat+sektör ayrımı sayesinde kamera bir
 kattayken diğer üç katın instance'ları frustum dışında kalır ve GPU'ya gitmez.
 
+## 1a. Ortam haritası maliyeti (r17)
+
+| Öğe | Değer | Not |
+|---|---|---|
+| HDRI indirme | 97 KB (`.hdr`, 256×128 RGBE) | Yalnız orta/yüksek profilde; düşükte hiç indirilmez |
+| Kaynak doku belleği | 256×128 × RGBA half-float = 256 KB | PMREM'e kopyalandıktan sonra **bırakılır** |
+| PMREM küp doku | 256² × 6 × RGBA16F + mip zinciri ≈ 1,5 MB VRAM | `scene.environment` + `scene.background` aynı doku |
+| Kurulum süresi | PMREM `fromEquirectangular` ≈ birkaç ms (GPU) | Kalite değişiminde yeniden üretilir |
+
 ## 1b. Instancing ve culling (Tur B — YS-05-11 / YS-05-12)
 
 `src/render/instancing.js` parçaları `kat|sektör|geometri|malzeme|gölge` anahtarıyla

@@ -11,8 +11,8 @@
  * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
  */
 
-export const VERSION = '2026.12.31-r16';
-export const CACHE_TAG = 'yurt-2026-12-31-r16';
+export const VERSION = '2026.12.31-r17';
+export const CACHE_TAG = 'yurt-2026-12-31-r17';
 export const UNIT = 'meter';
 
 export const BUILDING = Object.freeze({
@@ -76,6 +76,33 @@ export const INPUT = Object.freeze({
   joystickRadius: 46,
   keyLookSpeed: 1.9, // ok tuşları ile bakış (erişilebilirlik)
   pointerLockEnabled: true
+});
+
+/**
+ * ORTAM (IBL) — r17.
+ *
+ * `models/hdri/sky.hdr`: Poly Haven "Sky" (CC0 1.0), `@pmndrs/assets` 1.7.0
+ * paketindeki EXR'den 256×128 RGBE'ye çevrildi (künye: docs/asset-licenses.md).
+ *
+ * `rotationDeg`: sahne güneşi `(17, 24, 12)` → azimut 35.2°, yükseklik 49.0°;
+ * HDRI'nin ölçülen güneşi azimut 34.5°, yükseklik 48.5° → fark 0.7°. Bu değer
+ * gökyüzündeki güneşi sahne güneşiyle aynı yere oturtur (yansımalar ve gölgeler
+ * aynı yönü gösterir). Ölçüm: tools/preview/render-env.mjs + tests/unit/environment.test.mjs.
+ *
+ * `intensity`: HDRI'nin yukarı bakan yarıküre ışınımı (Lambert ortalaması) 1.41;
+ * 0.65 × 1.41/π ≈ 0.29 birim yansıma verir — prosedürel ortamın (0.55) yerini
+ * aynı aydınlık seviyesinde alır. Profil bazında artırmak için burayı değiştirin.
+ */
+export const ENVIRONMENT = Object.freeze({
+  hdri: Object.freeze({
+    url: './models/hdri/sky.hdr',
+    rotationDeg: 0.7,
+    intensity: 0.65,
+    backgroundIntensity: 0.75,
+    backgroundBlurriness: 0.35
+  }),
+  proceduralIntensity: 0.55,
+  proceduralSigma: 0.04
 });
 
 export const QUALITY_PROFILES = Object.freeze({

@@ -152,3 +152,29 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
 - **Sahip / sonraki adım:** `docs/testing.md` M-14/M-15'in işaretlenmesi; gerekirse
   `sun.shadow.bias` profil başına ayarlanabilir hâle getirilir.
 - **Kapatma testi:** M-14/M-15 kaydı + PERF-003 baseline.
+
+## TD-12 — HDRI ortam haritası tarayıcıda doğrulanmadı, günün saatine bağlı değil
+
+- **Etki:** Tüm iç mekân aydınlatması/yansımaları; `src/render/environment.js`,
+  `src/config.js` (`ENVIRONMENT`), `public/models/hdri/sky.hdr`
+- **Risk:** `environmentIntensity = 0.65`, `backgroundIntensity = 0.75`,
+  `backgroundBlurriness = 0.35` değerleri **ölçümle** değil, HDRI'nin ışınım
+  ölçümü + eski prosedürel değere denklik hesabıyla seçildi. ACES ton eşlemesi ve
+  gerçek GPU'da parlaklık/doygunluk **gözle doğrulanmadı** — beyaz duvarlar fazla
+  mavi ya da gökyüzü fazla parlak görünebilir.
+- **İkinci sınır:** Gökyüzü **statik**. Oyun saati 18:40'ta başlıyor ama dış
+  aydınlatma günün saatine göre değişmiyor; `night`/`sunset` HDRI'ları pakette
+  mevcut, saat→ortam geçişi (yeniden PMREM + dispose) yapılmadı.
+- **Neden şimdi kapatılamıyor:** Geliştirme ortamında tarayıcı/GPU yok; görsel
+  kanıt GPU'suz rasterizer ile üretiliyor ve rasterizer PMREM/yansıma çizmiyor
+  (`tools/preview/render-scene.mjs --env` yalnız arka plan + yarıküre ışınımı).
+- **Geçici çözüm:** Tek HDRI + yedek `RoomEnvironment`; tüm ayarlar
+  `src/config.js` içinde tek yerde, profilsiz. `environmentRotation` güneşe göre
+  hizalı (0.7°), böylece yansıma/gölge yönü tutarlı.
+- **Gereken veri:** Telefon + masaüstü ekran görüntüsü; istenirse `night` HDRI ile
+  A/B karşılaştırması.
+- **Sahip / sonraki adım:** `ENVIRONMENT.hdri` değerlerinin cihazda ince ayarı;
+  `clock.js` saatine bağlı ortam seçimi (`buildEnvironment` zaten parametrik).
+- **Kapatma testi:** `tests/unit/environment.test.mjs` yeşil kalırken M-16 ekran
+  görüntüsü + FPS kaydı (`docs/testing.md`).
+

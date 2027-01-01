@@ -37,7 +37,11 @@ küre abajur, eğimli sırt, yaprak gibi şekiller ifade edilemiyordu. Kit hatt�
 | `tools/blender/build_shell.py` | Kabuğu bpy ile kurar, `yurt-shell.glb` dışa aktarır |
 | `tools/blender/validate_shell.py` | Kabuk GLB üçgen/malzeme/kot bütçesi |
 | `src/render/assets.js` | **r16:** CC0 GLB kütüphanesi — manifest, yükleme, materyal normalizasyonu, ölçü/çapa, instancing |
-| `tools/preview/render-scene.mjs` | Sahneyi GPU'suz rasterize eder (varlık değişiminin görsel denetimi) |
+| `tools/preview/render-scene.mjs` | Sahneyi GPU'suz rasterize eder (varlık değişiminin görsel denetimi); `--env` ile HDRI arka planı + yarıküre ışınımı |
+| `src/render/environment.js` | **r17:** HDRI yükleme → PMREM, sahne bağlama/geri alma, prosedürel yedek |
+| `tools/assets/hdri-from-exr.mjs` | **r17:** EXR → Radiance `.hdr` (RGBE + RLE, satır ters çevirme) |
+| `tools/preview/env-map.mjs` | Eşlenik küre örnekleyici (three'nin `equirectUv` + `flipY` kuralı) |
+| `tools/preview/render-env.mjs` | HDRI panoramasını üçgenin gördüğü gibi yazar (varlık/yön kanıtı) |
 
 ## 3. İlk 10 nesne
 
@@ -182,3 +186,57 @@ kapı kanadı mesh'i; toplam ~13,7 bin üçgen (bütçe: 40 bin).
   ayrı bir iş.
 - NPC'lerde iskelet/skinning yok; GLB'ler morph target taşır ama kemik/klip içermez.
 - Cihazda FPS ölçülmedi; üçgen sayıları koddan hesaplanır, ölçüm değildir.
+
+## 6e. HDRI ortam hattı (r17)
+
+Sahne aydınlatması artık **gerçek HDRI** kullanır: `RoomEnvironment` (prosedürel
+stüdyo kutusu) yedek yola indi.
+
+```
+public/models/hdri/sky.hdr (256×128 RGBE, 97 KB)
+        │  HDRLoader (vendor)                     ← tarayıcıda yalnız bu çalışır
+        ▼
+  eşlenik küre doku (HalfFloat, EquirectangularReflectionMapping)
+        │  PMREMGenerator.fromEquirectangular()   ← ön filtre: pürüzlülük → mip
+        ▼
+  PMREM küp doku ──┬─► scene.environment  (intensity 0.65)
+                   └─► scene.background   (intensity 0.75, blurriness 0.35)
+                        environmentRotation = backgroundRotation = 0.7° (güneş hizası)
+```
+
+**Üretim (derleme zamanı, bir kez):**
+
+```bash
+npm pack @pmndrs/assets@1.7.0 && tar -xzf pmndrs-assets-1.7.0.tgz
+# package/hdri/sky.exr (base64 gömülü JS modülünden çıkarılmış hâli)
+npm pack three@0.188.0 && tar -xzf three-0.188.0.tgz
+# package/examples/jsm/loaders/EXRLoader.js + libs/fflate.module.js → kardeş dizinler
+THREE_EXR_LOADER=/yol/loaders/EXRLoader.js \
+  node tools/assets/hdri-from-exr.mjs sky.exr public/models/hdri/sky.hdr --scale 0.5
+```
+
+**Neden 512×256 EXR değil, 256×128 `.hdr`:** tarayıcıya EXR çözücü (EXRLoader +
+fflate ≈ 300 KB kod) göndermemek için; 512 KB yarım-float doku yerine 97 KB dosya.
+IBL için 256×128 fazlasıyla yeterli, arka plan `backgroundBlurriness = 0.35` ile
+zaten yumuşatılıyor.
+
+**İki tuzak (ikisi de testle kilitli):**
+
+| Tuzak | Sonuç | Çözüm |
+|---|---|---|
+| Satır sırası | `EXRLoader` `flipY: false`, `HDRLoader` `flipY: true` → gökyüzü **baş aşağı** gelir | Dönüştürücü satırları **ters** yazar; `environment.test.mjs` güneşin ufkun üstünde olduğunu doğrular |
+| Renk uzayı/eşleme | `texture.mapping` boş kalırsa PMREM eşlenik küre sanmaz | `loadHdriTexture()` `EquirectangularReflectionMapping` + `LinearSRGBColorSpace` atar |
+
+**Güneş hizası (`ENVIRONMENT.hdri.rotationDeg = 0.7`):** sahne güneşi
+`DirectionalLight(17, 24, 12)` → azimut 35.2°, yükseklik 49.0°. HDRI'nin ölçülen
+güneşi azimut 34.5°, yükseklik 48.5° (en parlak %0.02'nin ağırlıklı yönü). Fark
+0.7°; `environmentRotation.y` bu kadar döndürülerek gökyüzündeki güneş sahne
+güneşiyle aynı yere oturtulur (yansıma ve gölge yönü tutarlı). Ölçüm:
+`node tools/preview/render-env.mjs` → "güneş: azimut 34.5°, yükseklik 49.1°".
+
+**Yedek yol:** dosya yok / 404 / bozuk başlık / PMREM hatası → `RoomEnvironment`
+prosedürel ortamı (intensity 0.55) kurulur; o da olmazsa sahne yansımasız açılır.
+`disposeEnvironment()` PMREM hedefini + dokuyu bırakır ve `scene.background` /
+`environmentRotation` / `intensity` alanlarını **kurulum öncesi** değerlerine
+döndürür (profil değişiminde arka plan rengi geri gelir).
+

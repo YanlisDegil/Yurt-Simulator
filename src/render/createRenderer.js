@@ -13,6 +13,7 @@
  */
 
 import * as THREE from 'three';
+import { buildEnvironment } from './environment.js';
 
 const BASE_ATTRIBUTES = Object.freeze({
   alpha: false,
@@ -130,37 +131,20 @@ export function createRenderer({ canvas, profile }) {
 }
 
 /**
- * Ortam yansıması. PMREM render target'ı SAKLANIR ve teardown'da dispose edilir
- * (YS-05-05). Hata durumunda sahne yansımasız açılır (WEBGL-005).
- * @returns {Promise<null | {texture: THREE.Texture, target: THREE.WebGLRenderTarget}>}
+ * Ortam yansıması (IBL). r17'den beri **HDRI** (`models/hdri/sky.hdr`) kullanılır;
+ * dosya yoksa/parse edilemezse prosedürel `RoomEnvironment` yedeğine düşer
+ * (WEBGL-005). Ayrıntı ve geri alma sözleşmesi: `src/render/environment.js`.
+ *
+ * PMREM render target'ı SAKLANIR ve teardown'da dispose edilir (YS-05-05);
+ * `scene.background`/`environmentRotation` kurulum öncesi hâline döner.
+ * @returns {Promise<null | {source:'hdri'|'procedural', texture: THREE.Texture, target: THREE.WebGLRenderTarget}>}
  */
-export async function createEnvironment(renderer, scene, enabled) {
+export async function createEnvironment(renderer, scene, enabled, deps) {
   if (!enabled) {
     scene.environment = null;
     return null;
   }
-  let pmrem = null;
-  try {
-    const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
-    pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    const target = pmrem.fromScene(room, 0.04);
-    room.dispose?.();
-    scene.environment = target.texture;
-    scene.environmentIntensity = 0.55;
-    return { texture: target.texture, target };
-  } catch (error) {
-    console.warn('Ortam haritası oluşturulamadı, yansımasız devam ediliyor:', error);
-    scene.environment = null;
-    return null;
-  } finally {
-    pmrem?.dispose();
-  }
+  return buildEnvironment(renderer, scene, deps);
 }
 
-export function disposeEnvironment(environment, scene) {
-  if (!environment) return;
-  environment.target?.dispose?.();
-  environment.texture?.dispose?.();
-  if (scene) scene.environment = null;
-}
+export { disposeEnvironment } from './environment.js';

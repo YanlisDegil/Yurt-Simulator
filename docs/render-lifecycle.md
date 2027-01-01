@@ -35,6 +35,21 @@ uygulama ömrü ─────────────────────�
 4. Oyuncu, dünya, fizik, kamera yeniden kurulmaz → konum/yön/kapı durumu korunur.
 5. Kapı durumu `doors.state()` ile alınıp yeni kapılara `setOpen()` ile geri yazılır.
 
+### 3b. Ortam haritası (IBL) yaşam döngüsü (r17)
+
+`createEnvironment(renderer, scene, profile.environment)` → `src/render/environment.js`.
+Düşük profilde (`environment: false`) hiç yüklenmez; orta/yüksekte HDRI kurulur.
+
+| Adım | Sahip | Kural |
+|---|---|---|
+| Kurulum | `buildEnvironment()` | HDRI doku → PMREM → `scene.environment` **ve** `scene.background` aynı doku. Kaynak eşlenik küre doku PMREM'e kopyalandıktan hemen sonra dispose edilir |
+| Geri alma | `disposeEnvironment(env, scene)` | PMREM hedefi + dokusu dispose; `environment`, `environmentIntensity`, `environmentRotation`, `background`, `backgroundIntensity`, `backgroundBlurriness`, `backgroundRotation` **kurulum öncesi** değerlerine döner |
+| Hata | `buildEnvironment()` | HDRI → `RoomEnvironment` → yansımasız. Hata fırlatmaz, `console.warn` yazar; sahne asla boş kalmaz |
+| Kalite değişimi | `main.js` | `disposeEnvironment` **yeni sahne kurulduktan sonra** çağrılır (YS-05-06 sırası); aynı renderer üzerinde yeniden PMREM üretilir |
+
+Sızıntı testi: `tests/unit/environment.test.mjs` ("profil değişimi: kur → bırak →
+yeniden kur döngüsü sızdırmaz", "disposeEnvironment: sahne durumu geri yüklenir").
+
 ## 4. Ölçüm politikası (P0-3)
 
 * Ölçüm yalnız `running && !document.hidden && state === READY && !portrait`.
