@@ -298,3 +298,35 @@ test('11 — her odanın kapı karşısı duvarında pencere var (gün ışığ�
   }
   assert.deepEqual(problems, [], problems.join('; '));
 });
+
+test('r13 — koridor başı: tek merdiven kapısı (sağda), banyo solda, arada boşluk yok', () => {
+  for (const floor of [level1, level2]) {
+    const doors = plan.doors.filter((d) => d.floorId === floor.id);
+    // 1) Koridorun kuzey duvarındaki ikinci merdiven açıklığı KALDIRILDI.
+    assert.equal(doors.some((d) => /corridor-stair/.test(d.id ?? '')), false,
+      `${floor.id}: koridor→merdiven ikinci açıklığı hâlâ var`);
+    // Duvarda koridor genişliğinde açıklık kalmadı: koridorun kuzey duvarı sağlam.
+    const corridor = floor.rooms.find((r) => r.kind === 'corridor');
+    const b = corridor.bounds;
+    const northOpenings = doors.filter((d) => d.wallDir === 'x' && Math.abs(d.line - b.minZ) < 0.01);
+    for (const opening of northOpenings) {
+      const overlapsCorridor = opening.openingStart < b.maxX - 0.02 && opening.openingEnd > b.minX + 0.02;
+      assert.equal(overlapsCorridor, false, `${floor.id}: koridorun kuzey duvarında açıklık var (${opening.id})`);
+    }
+    // 2) Merdivene tek bağlantı: sahanlık holünün açıklığı (SAĞDAKİ kapı) duruyor.
+    const stairLink = doors.find((d) => /stair-head/.test(d.id ?? '') && d.type === 'passage' && d.wallDir === 'x');
+    assert.ok(stairLink, `${floor.id}: sahanlık → merdiven açıklığı yok`);
+    // 3) Banyo+tuvalet tek blok, kapısı koridor BAŞINDA (güney oda sırasında değil).
+    const wet = floor.rooms.filter((r) => r.kind === 'wet');
+    assert.equal(wet.length, 1, `${floor.id}: tek ıslak hacim olmalı`);
+    const wetDoor = doors.find((d) => d.id === `d-${wet[0].id}`);
+    assert.ok(wetDoor, `${floor.id}: banyo kapısı yok`);
+    assert.ok(wetDoor.center.z < b.minZ + 3.6, `${floor.id}: banyo kapısı koridor başında değil`);
+    assert.equal(wetDoor.wallDir, 'z', `${floor.id}: banyo kapısı koridorun yan duvarından olmalı`);
+    assert.equal(wetDoor.label, 'BANYO');
+  }
+  // 4) Kabukta tek merdiven açıklığı kaldı: z=-9.2 duvarında koridor aralığında boşluk yok.
+  const parts = world.parts.filter((p) => p.mat === 'wall' && Math.abs((p.c?.[2] ?? 0) + 9.2) < 0.01 && p.c[1] > 3 && p.c[1] < 6.6);
+  const covered = parts.some((p) => Math.abs(p.c[0] - -1.51) < 1.2 && p.s[0] > 5);
+  assert.equal(covered, true, 'koridorun kuzey duvarı tek parça değil');
+});

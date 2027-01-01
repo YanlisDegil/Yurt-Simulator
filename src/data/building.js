@@ -555,15 +555,11 @@ const LEVEL1 = studentRoomFloor({
       at: 0.5,
       width: 2.2
     },
-    // Merdivenin üst ucu doğrudan koridora açılır (kullanıcı kuralı): ayrı
-    // merdiven kapısı yok, ara hol yok.
-    {
-      id: 'p-level-1-corridor-stair',
-      a: 'level-1-corridor',
-      b: 'level-1-stair-main',
-      at: 0.5,
-      width: 1.05
-    }
+    // KULLANICI DÜZELTMESİ (r13): koridorun kuzey duvarında İKİNCİ bir merdiven
+    // açıklığı vardı; sahanlık holünün açıklığıyla yan yana durup aralarında
+    // işe yaramaz bir duvar parçası ("boşluk") bırakıyordu. Tek merdiven
+    // bağlantısı SAĞDAKİ kapıdan (sahanlık holü) yapılır; koridorun kuzey
+    // duvarı sağlamdır ve sol taraftaki tek kapı banyo+tuvalete açılır.
   ],
   numberBase: 101,
   roomCount: 7
@@ -678,13 +674,7 @@ const LEVEL2 = studentRoomFloor({
       at: 0.5,
       width: 2.2
     },
-    {
-      id: 'p-level-2-corridor-stair',
-      a: 'level-2-corridor',
-      b: 'level-2-stair-main',
-      at: 0.5,
-      width: 1.05
-    }
+    // r13: 1. kattaki düzeltmenin aynısı — çift merdiven kapısı yok.
   ],
   numberBase: 201,
   roomCount: 1

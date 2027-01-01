@@ -108,3 +108,39 @@ sahne tarafında temas gölgesi, yere basan yürüyüş ve daha iyi malzeme ekle
 6. **GLB boyutu** 369 KB → **461 KB**/NPC çıktı (bütçe 600 KB). Sebep: gövde 3.832 → 6.796 üçgen. Oyun çalışma zamanı GLB'yi yüklemiyor (prosedürel üretim), dosyalar doğrulama/ihracat içindir.
 7. **Tarayıcı doğrulaması yok**: bu ortamda tarayıcı çalışmadığı için gerçek WebGL çıktısı (gölge yumuşaklığı, materyal sheen, tone mapping) gözle onaylanmadı; yalnızca yazılımsal önizleme ve birim testleri var.
 8. **Pages**: yayın yalnız `main`/`rebuild/**` dalında tetikleniyor; PR birleştirilince site r12'ye güncellenir.
+
+---
+
+# r13 turu — koridor başı: boşluk kaldırıldı, tek merdiven kapısı + banyo solda
+
+Kullanıcı geri bildirimi (1. kat koridoru ekran görüntüsüyle): *“burada neden boşluk
+var? Sağdaki kapı kalsın, koridora sağdan bağlanmalı; soldaki kapı da banyo ve tuvalet
+için olmalı. Diğer banyoyu odaların sırasından kaldır; tuvalet ile banyo birleşik, o da
+koridor başında, odalar sırasında değil.”*
+
+**Teşhis:** Koridorun kuzey ucunda **aynı merdiven boşluğuna açılan İKİ kapı** vardı:
+biri koridorun kuzey duvarında (`p-level-*-corridor-stair`, X 0.05…1.10), diğeri
+merdiven sahanlığı holünün kuzey duvarında (`p-level-*-stair-head`, X 1.98…4.18).
+İkisinin arasında 0.88 m'lik işe yaramaz bir duvar parçası (“boşluk”) kalıyordu;
+ekran görüntüsündeki iki kapı da aynı merdivene bakıyordu.
+
+| # | Konu | Ne yapıldı | Kanıt |
+|---|------|-----------|-------|
+| — | **Boşluk / çift kapı** | `p-level-1-corridor-stair` ve `p-level-2-corridor-stair` **kaldırıldı**. Koridorun kuzey duvarı artık tek parça (z = −9.2, X −5.00…1.975 kesintisiz). | Kabuk parça denetimi: `wall c −1.51 s 6.97`; test `r13 — koridor başı: tek merdiven kapısı (sağda), banyo solda, arada boşluk yok` |
+| — | **Sağdaki kapı = merdiven** | Merdivene tek bağlantı sağdaki kapıdan: koridor → sahanlık holü (`d-l1-stair-head`, X 1.15) → merdiven (`p-level-1-stair-head`, X 1.98…4.18). 2. katta aynı düzen. | Yürüyüş simülasyonu: sahanlık → hol → koridor **geçti**; `npm test` 292/292 |
+| — | **Soldaki kapı = banyo + tuvalet** | Koridor başında, sol duvardaki tek kapı `d-l1-wet` (BANYO) — duşlar + WC kabinleri + lavabolar tek blok, **tek kapı**. Odalar sırasının ilk kapısı artık banyo değil, koridor başının kendi kapısı. | `l1-wet` tek `wet` odası; test: “tek ıslak hacim olmalı” + “banyo kapısı koridor başında” |
+| — | **Diğer banyo** | 1. katta ikinci ıslak hacim **yok** (r11'de ayrı lavabo odası kaldırılmıştı, r13'te çift merdiven kapısı da gitti); ıslak hacim yalnızca koridor başındaki blok. | `level1.rooms.filter(kind==='wet').length === 1` |
+
+## Doğrulama (r13)
+- `npm test` → **292/292** (+1 test: koridor başı kuralı)
+- `npm run verify` → statik kontroller **0 başarısız**
+- `npm run assets:build` → kabuk belgesi yenilendi (312 süpürgelik, 72 duvar)
+- `assembleWorld` → yerleşim uyarısı **yok**
+- Yürüyüş simülasyonları: merdiven → sahanlık holü → koridor **geçti**; koridor → banyo **geçti**; koridor → 104 **geçti**
+- `/tmp/npc.mjs` 16 saatlik NPC simülasyonu → **takılma yok**
+- `npm run build` → `dist/`, `CACHE_TAG = yurt-2026-12-31-r13`
+
+## Hâlâ açık (dürüst)
+1. **Banyo kapısı koridorun YAN duvarında**: ıslak hacim bloğu koridor başında (Z −9.2…−5.8) ama kapısı kuzey duvarında değil, batı (sol) duvarında. Kapının tam koridorun kuzey duvarına alınması, bloğun merdiven/bodrum boşluğunun üstüne taşınmasını gerektirir (merdiven yer değiştirmeden mümkün değil).
+2. **Sahanlık holü geçişi dar**: 1.3 m derinlikteki holde 4.8 m'lik ayakkabı dolabı geçişi ~0.85 m'ye indiriyor; oyuncu sığıyor (test edildi) ama tekerlekli/çift kişi geçişi için dar.
+3. **Tarayıcı doğrulaması yok**: bu ortamda GPU/tarayıcı yok; yeni koridor başı yalnız yazılımsal rasterizer + plan çizimi + fizik simülasyonuyla doğrulandı (`DOĞRULANMAMIŞ` sınıfı).
