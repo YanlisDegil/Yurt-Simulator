@@ -21,7 +21,16 @@ import * as THREE from 'three';
 import { buildKitGeometry } from '../world/kit-geometry.js';
 import { buildHeadGeometry, buildBodySegments, expressionWeights, HEAD_MORPH_NAMES } from '../world/npc-geometry.js';
 import { sculptNormalMap } from '../world/npc-sculpt.js';
+import { solveTwoBone, gaitFoot, distributeLookAt, lookAngles, groundHipOffset, IK_LIMITS } from '../world/ik.js';
 import { rgbOf } from './palette.js';
+
+const clamp = (value, min, max) => (value < min ? min : value > max ? max : value);
+const normalizeAngle = (angle) => {
+  let a = angle;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+};
 
 const _matrix = new THREE.Matrix4();
 const _quat = new THREE.Quaternion();
@@ -39,6 +48,73 @@ function mergeGeometryData(data) {
     for (let i = 0; i < group.indices.length; i += 1) indices.push(group.indices[i] + offset);
   }
   return { positions, normals, colors, indices };
+}
+
+/**
+ * KEMİK HİYERARŞİSİ (r15). r14'e kadar tüm eklem grupları `root`un **kardeşiydi**:
+ * uyluğu döndürmek bacağı büküyordu ama baldır/ayak yerinde kalıyordu (eklem
+ * gerçekten çalışmıyordu). Burada segmentler anatomik zincire bağlanır:
+ *
+ *   pelvis → torso → { head → hair, armL/R → forearmL/R }
+ *   pelvis → thighL/R → shinL/R → footL/R
+ *
+ * Çocuk düğümün konumu, ebeveyn pivotuna göre yeniden yazılır (mesh'ler kendi
+ * eklem uzayında kaldığı için geometri kaymaz).
+ */
+const BONE_PARENT = Object.freeze({
+  torso: 'pelvis',
+  head: 'torso',
+  hair: 'head',
+  armLeft: 'torso',
+  forearmLeft: 'armLeft',
+  armRight: 'torso',
+  forearmRight: 'armRight',
+  thighLeft: 'pelvis',
+  shinLeft: 'thighLeft',
+  footLeft: 'shinLeft',
+  thighRight: 'pelvis',
+  shinRight: 'thighRight',
+  footRight: 'shinRight'
+});
+
+function rigify(root, joints) {
+  const order = ['pelvis', 'torso', 'head', 'hair', 'armLeft', 'forearmLeft', 'armRight', 'forearmRight', 'thighLeft', 'shinLeft', 'footLeft', 'thighRight', 'shinRight', 'footRight'];
+  for (const name of order) {
+    const joint = joints.get(name);
+    const parentName = BONE_PARENT[name];
+    if (!joint || !parentName) continue;
+    const parent = joints.get(parentName);
+    if (!parent) continue;
+    // Dünya konumu (root'a göre) → ebeveyne göre bağıl konum
+    const world = joint.getWorldPosition(joint.position.clone());
+    const parentWorld = parent.getWorldPosition(parent.position.clone());
+    parent.add(joint);
+    joint.position.copy(world.sub(parentWorld));
+  }
+  return root;
+}
+
+/** Eklem pivotlarından kemik uzunlukları (m). */
+export function measureRig(joints) {
+  const y = (name) => joints.get(name)?.position.y ?? 0;
+  const hipY = y('thighLeft');
+  const kneeY = y('shinLeft');
+  const ankleY = y('footLeft');
+  const shoulderY = y('armLeft');
+  const elbowY = y('forearmLeft');
+  return {
+    hipY,
+    kneeY,
+    ankleY,
+    shoulderY,
+    elbowY,
+    upper: hipY - kneeY,
+    lower: kneeY - ankleY,
+    armUpper: shoulderY - elbowY,
+    // Ön kol ayrı eklem değil: uzunluk gövde geometrisinden türetilir
+    // (npc-geometry: üst kol 0.185·h, ön kol 0.15·h → oran 0.15/0.185).
+    armLower: (shoulderY - elbowY) * (0.15 / 0.185)
+  };
 }
 
 function segmentGeometry(parts) {
@@ -268,16 +344,30 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       totalTris += built.triCount;
     }
 
+    // Ölçüler MUTLAK pivotlardan alınır → hiyerarşiden ÖNCE.
+    const rig = measureRig(joints);
+    rigify(root, joints);
+    // Kalça inişi (groundHipOffset) kökü değil PELVIS'i indirir: kök inseydi
+    // ayaklar da toprağa gömülürdü.
+    const pelvis = joints.get('pelvis');
+    const pelvisBaseY = pelvis ? pelvis.position.y : 0;
+
     humans.push({
       definition,
       root,
       contact,
       joints,
+      rig,
+      pelvis,
+      pelvisBaseY,
       headMesh,
       eyes,
       blinkPhase: 2.1 + ((definition.id.charCodeAt(0) % 7) * 0.83),
       blinkTimer: 0,
       walkPhase: 0,
+      lastX: null,
+      lastZ: null,
+      rotY: null,
       talking: 0,
       smile: definition.face?.smile ?? 0.2,
       state: 'idle'
@@ -316,79 +406,174 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       if (!snapshot) continue;
       const { root, joints } = human;
       root.position.set(snapshot.x, snapshot.y, snapshot.z);
-      root.rotation.y = snapshot.rotY;
+      // Yön yumuşatması (r15): `npc-system` rotY'yi anında atıyordu; 180°'lik bir
+      // dönüş tek karede gövdeyi sıçratıyor, yerdeki ayakları da ~0.3 m savuruyordu.
+      // Açısal hız π rad/s (180°/s) ile sınırlanır → dönüş ~1 s, ayak kayması
+      // kare başına ≤ 3 cm. Bacaklar yalnız sagittal düzlemde döndüğü için ayak
+      // dönüşe karşı bükülemez; kalan kayma gerçek bir insanın "adım dönüşü"dür.
+      if (human.rotY === null || !Number.isFinite(human.rotY)) {
+        human.rotY = snapshot.rotY || 0;
+      } else {
+        const delta = normalizeAngle((snapshot.rotY || 0) - human.rotY);
+        const maxStep = IK_LIMITS.turnRate * dt;
+        human.rotY = normalizeAngle(human.rotY + clamp(delta, -maxStep, maxStep));
+      }
+      root.rotation.y = human.rotY;
 
       const walking = snapshot.state === 'walk';
       anyWalking = anyWalking || walking;
       human.state = snapshot.state;
 
-      // Yürüyüş döngüsü
+      // Yürüyüş döngüsü: faz KAT EDİLEN MESAFEYE bağlı (r15). Bir basış fazı
+      // (π rad) tam olarak `stride` kadar yol alır → basan ayak dünyada durur,
+      // kayma olmaz. Hız sabit bir omega ile değil, gerçek yer değiştirmeyle sürülür;
+      // NPC yavaşlarsa adım da yavaşlar.
+      const strideLength = IK_LIMITS.stride;
       if (walking) {
-        human.walkPhase += dt * 7.4;
+        const dx = human.lastX === null ? 0 : snapshot.x - human.lastX;
+        const dz = human.lastZ === null ? 0 : snapshot.z - human.lastZ;
+        const moved = Math.hypot(dx, dz);
+        human.walkPhase += (Math.min(moved, 0.5) / strideLength) * Math.PI;
+        human.lastX = snapshot.x;
+        human.lastZ = snapshot.z;
       } else {
         human.walkPhase += dt * 1.4;
+        human.lastX = snapshot.x;
+        human.lastZ = snapshot.z;
       }
-      const swing = walking ? Math.sin(human.walkPhase) * 0.55 : Math.sin(human.walkPhase) * 0.04;
-      const swingAlt = walking ? Math.sin(human.walkPhase + Math.PI) * 0.55 : 0;
+      if (!Number.isFinite(human.walkPhase)) human.walkPhase = 0;
+      human.walkPhase %= Math.PI * 2;
+
+      // --- TERS KİNEMATİK (r15) ---------------------------------------------
+      // Bacaklar **ayak hedeflerine** çözülür; ayak basış fazında yerde kalır
+      // (gövdeye göre sabit hızla geriye kayar → kayma yok), salınımda yay çizer.
+      // Kalça yüksekliği, basan ayağın yere değmesi için iki turda çözülür.
+      const rig = human.rig;
       const thighL = joints.get('thighLeft');
       const thighR = joints.get('thighRight');
       const shinL = joints.get('shinLeft');
       const shinR = joints.get('shinRight');
+      const footL = joints.get('footLeft');
+      const footR = joints.get('footRight');
       const armL = joints.get('armLeft');
       const armR = joints.get('armRight');
       const foreL = joints.get('forearmLeft');
       const foreR = joints.get('forearmRight');
-      if (thighL) thighL.rotation.x = swing;
-      if (thighR) thighR.rotation.x = swingAlt;
-      if (shinL) shinL.rotation.x = Math.max(0, -swing) * 0.9;
-      if (shinR) shinR.rotation.x = Math.max(0, -swingAlt) * 0.9;
-      if (armL) armL.rotation.x = swingAlt * 0.8;
-      if (armR) armR.rotation.x = swing * 0.8;
-      if (foreL) foreL.rotation.x = -0.2 - Math.max(0, swingAlt) * 0.5;
-      if (foreR) foreR.rotation.x = -0.2 - Math.max(0, swing) * 0.5;
-      // Ayak bileği: taban yere paralel kalsın (yürürken ayak havada süzülmez,
-      // basış anında yere tam basar). Bilek açısı uyluk + baldır toplamının
-      // tersidir; duruşta sıfırdır.
-      const footL = joints.get('footLeft');
-      const footR = joints.get('footRight');
-      const shinAngleL = Math.max(0, -swing) * 0.9;
-      const shinAngleR = Math.max(0, -swingAlt) * 0.9;
-      if (footL) footL.rotation.x = -(swing + shinAngleL) * 0.85;
-      if (footR) footR.rotation.x = -(swingAlt + shinAngleR) * 0.85;
+
+      let hipDrop = 0; // pelvis'in inişi — kollar da aynı kadar iner
+      if (rig && thighL && thighR && shinL && shinR && footL && footR) {
+        const stride = walking ? IK_LIMITS.stride : 0.1;
+        const lift = walking ? IK_LIMITS.lift : 0.012;
+        const phaseL = human.walkPhase;
+        const phaseR = human.walkPhase + Math.PI;
+        const feet = [
+          walking ? gaitFoot({ phase: phaseL, stride, lift, ankleHeight: rig.ankleY }) : { y: rig.ankleY, z: 0.03, planted: true, weight: 1 },
+          walking ? gaitFoot({ phase: phaseR, stride, lift, ankleHeight: rig.ankleY }) : { y: rig.ankleY, z: 0.03, planted: true, weight: 1 }
+        ];
+
+        // Kalça yüksekliği: adım açısı büyükse bacak yetişmez → **pelvis**,
+        // hedeflere yetecek kadar alçalır (insan kalçası gibi iner); kök yerinde
+        // kalır, böylece ayaklar yere gömülmez.
+        const drop = -groundHipOffset({
+          hipY: rig.hipY,
+          legs: feet.map((target) => ({ upper: rig.upper, lower: rig.lower, target }))
+        });
+        hipDrop = drop;
+        if (human.pelvis) human.pelvis.position.y = human.pelvisBaseY - drop;
+        // Çözüm: hedefler ayak bileği konumları (diz ÖNE kırılır).
+        // Eklem açıları pelvis'e GÖRE olduğu için kalça yüksekliği pelvis indikten
+        // sonraki değerdir.
+        const hipY = rig.hipY - drop;
+        const solved = feet.map((foot) =>
+          solveTwoBone({
+            root: { y: hipY, z: 0 },
+            target: foot,
+            upper: rig.upper,
+            lower: rig.lower,
+            bendSign: -1
+          })
+        );
+        // Kemik zinciri: uyluk ve baldır açıları (baldır, uyluğa GÖRE).
+        thighL.rotation.x = solved[0].thigh;
+        shinL.rotation.x = clamp(solved[0].shin, -IK_LIMITS.maxJointBend, IK_LIMITS.maxJointBend);
+        thighR.rotation.x = solved[1].thigh;
+        shinR.rotation.x = clamp(solved[1].shin, -IK_LIMITS.maxJointBend, IK_LIMITS.maxJointBend);
+
+        // Ayak bileği: taban yere paralel kalsın; salınımda burun hafif kalkar.
+        const ankle = (foot, index) => {
+          if (!foot) return;
+          const total = solved[index].thigh + solved[index].shin;
+          const toeLift = feet[index].planted ? 0 : 0.28;
+          const compensation = clamp(-total + toeLift, -IK_LIMITS.maxAnkleCompensation, IK_LIMITS.maxAnkleCompensation);
+          foot.rotation.x = compensation;
+        };
+        ankle(footL, 0);
+        ankle(footR, 1);
+
+        // Kök sabit: zemin teması kökün altında kalır (kök inseydi ayak gömülürdü).
+        root.position.y = snapshot.y;
+        human.contact.position.y = 0.012;
+      }
+
+      // --- KOLLAR: iki kemikli IK, el hedefleri yürüyüşte ters salınım ---
+      if (rig && armL && armR && foreL && foreR) {
+        // Kol-bacak karşıtlığı: sol ayak faz 0'da ÖNDE (z = +stride/2) → sol kol
+        // GERİDE olmalı. `cos` bu eşleşmeyi verir; `sin` kolları çeyrek faz
+        // kaydırıyordu (iki kol birden öne savruluyordu).
+        const swingArm = walking ? Math.cos(human.walkPhase) * 0.26 : Math.sin(human.walkPhase * 0.6) * 0.015;
+        // Omuz da pelvis ile birlikte indiği için hedefler aynı kadar kaydırılır.
+        const targets = [
+          { y: rig.elbowY - 0.2 - hipDrop, z: walking ? -swingArm : 0.03 },
+          { y: rig.elbowY - 0.2 - hipDrop, z: walking ? swingArm : 0.03 }
+        ];
+        const arms = [armL, armR];
+        const forearms = [foreL, foreR];
+        for (let i = 0; i < 2; i += 1) {
+          const result = solveTwoBone({
+            root: { y: rig.shoulderY - hipDrop, z: 0 },
+            target: targets[i],
+            upper: rig.armUpper,
+            lower: rig.armLower,
+            bendSign: 1 // dirsek arkaya kırılır
+          });
+          arms[i].rotation.x = result.thigh;
+          forearms[i].rotation.x = clamp(result.shin, -IK_LIMITS.maxJointBend, IK_LIMITS.maxJointBend);
+        }
+      }
 
       const torso = joints.get('torso');
       if (torso) {
         torso.rotation.x = walking ? 0.06 : Math.sin(human.walkPhase * 0.6) * 0.015;
         torso.rotation.z = walking ? Math.sin(human.walkPhase) * 0.03 : 0;
       }
+
+      // --- BAKIŞ IK: oyuncuya dönüş boyun + kafa arasında paylaşılır ---
       const headJoint = joints.get('head');
       if (headJoint) {
-        headJoint.rotation.x = walking ? -0.03 : Math.sin(human.walkPhase * 0.4) * 0.02;
-        headJoint.rotation.y = walking ? 0 : Math.sin(human.walkPhase * 0.23) * 0.08;
-      }
-      const hairJoint = joints.get('hair');
-      if (hairJoint) {
-        hairJoint.rotation.copy(headJoint ? headJoint.rotation : new THREE.Euler());
-      }
-      // Yere basma: en gergin bacağın bileği duruş yüksekliğinde kalacak şekilde
-      // kök dikeyde kaydırılır (iki bacaklı basit IK). Bacak bükülünce ayak
-      // havada süzülmez, gövde insan gibi hafifçe alçalır.
-      if (thighL && thighR && shinL && shinR && footL && footR) {
-        const drop = (thigh, shin, foot) => {
-          const a = thigh.rotation.x;
-          const b = shin.rotation.x;
-          const upper = thigh.position.y - shin.position.y;
-          const lower = shin.position.y - foot.position.y;
-          return upper * Math.cos(a) + lower * Math.cos(a + b) - (upper + lower);
-        };
-        const offset = Math.max(drop(thighL, shinL, footL), drop(thighR, shinR, footR));
-        if (offset < 0) {
-          root.position.y += offset;
-          // Temas gölgesi zeminde kalır (kök alçalsa da yere yapışık).
-          human.contact.position.y = 0.012 - offset;
-        } else {
-          human.contact.position.y = 0.012;
+        let yaw = 0;
+        let pitch = walking ? -0.03 : Math.sin(human.walkPhase * 0.4) * 0.02;
+        if (playerPosition && rig) {
+          const eyeY = rig.hipY + 0.62;
+          const headY = root.position.y + eyeY;
+          const angles = lookAngles(
+            { x: snapshot.x, y: headY, z: snapshot.z },
+            { x: playerPosition.x, y: playerPosition.y + 1.62, z: playerPosition.z }
+          );
+          const distance = Math.hypot(playerPosition.x - snapshot.x, playerPosition.z - snapshot.z);
+          // Yalnız yakınken bak (uzaktaki oyuncuya kafa çevirmek doğal değil).
+          const interest = clamp((6 - distance) / 2.5, 0, 1);
+          // Görsel gövde yumuşatılmış `rotY` ile dönüyor; bakış da ona göre.
+          const localYaw = normalizeAngle(angles.yaw - human.rotY);
+          yaw = localYaw * interest;
+          pitch = clamp(angles.pitch * interest, -IK_LIMITS.headPitch, IK_LIMITS.headPitch);
         }
+        const distributed = distributeLookAt({ yaw, pitch });
+        headJoint.rotation.y = distributed.head.yaw;
+        headJoint.rotation.x = distributed.head.pitch;
+        if (torso) torso.rotation.y = distributed.neck.yaw * 0.6;
+        // Saç kafa ekleminin ÇOCUĞU: ek dönüş yazılmaz (çift dönüş olurdu).
+        const hairJoint = joints.get('hair');
+        if (hairJoint) hairJoint.rotation.set(0, 0, 0);
       }
 
       // Konuşma + ifade
@@ -432,6 +617,7 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
 
   return {
     group,
+    humans,
     update,
     dispose,
     stats: {

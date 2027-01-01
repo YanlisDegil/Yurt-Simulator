@@ -17,6 +17,7 @@ import { assembleWorld } from '../../src/world/assemble.js';
 import { QUALITY_PROFILES } from '../../src/config.js';
 import { createNpcSystem } from '../../src/game/npc-system.js';
 import { HEAD_MORPH_NAMES } from '../../src/world/npc-geometry.js';
+import { gaitFoot, IK_LIMITS } from '../../src/world/ik.js';
 
 // `three` çıplak import'u tarayıcıda import map ile çözülür; Node'da kanca gerekir.
 register(new URL('../support/three-hooks.mjs', import.meta.url), {
@@ -188,5 +189,67 @@ test("NPC görselleri: 3 karakter, morph target'lı kafa, yürüyüş animasyonu
 
   visuals.dispose();
   assert.equal(scene.children.includes(visuals.group), false, 'NPC grubu sahneden kaldırılmadı');
+  materials.dispose();
+});
+
+test('NPC IK: kemik hiyerarşisi, ayak yere basması, diz öne kırılması, oyuncuya bakış', () => {
+  const scene = new THREE.Scene();
+  const materials = createMaterials({ textureSize: 64, anisotropy: 1 });
+  const system = createNpcSystem({ plan });
+  const visuals = createNpcVisuals({ scene, materials, system, quality: profile });
+  // Semih sabah 06:00–09:00 arası sürekli yürür (program): IK'yı onunla ölçüyoruz.
+  const human = visuals.humans.find((entry) => entry.definition.id === 'semih') || visuals.humans[0];
+  const { joints, rig } = human;
+
+  // 1) Gerçek kemik zinciri: r14'te tüm eklemler root'un kardeşiydi (eklem
+  //    dönünce alt segment yerinde kalıyordu).
+  assert.equal(joints.get('shinLeft').parent, joints.get('thighLeft'), 'baldır uyluğa bağlı değil');
+  assert.equal(joints.get('footLeft').parent, joints.get('shinLeft'), 'ayak baldıra bağlı değil');
+  assert.equal(joints.get('forearmLeft').parent, joints.get('armLeft'), 'ön kol üst kola bağlı değil');
+  assert.equal(joints.get('head').parent, joints.get('torso'), 'kafa gövdeye bağlı değil');
+  assert.ok(rig.upper > 0.3 && rig.lower > 0.3, `kemik uzunlukları ${rig.upper}/${rig.lower}`);
+
+  // 2) Yürüyüş: basan ayağın dünyevi yüksekliği bilek kotunda kalmalı (kayma yok).
+  const foot = joints.get('footLeft');
+  let plantedError = 0;
+  let trackError = 0;
+  let kneeForwardFrames = 0;
+  let walkingFrames = 0;
+  for (let i = 0; i < 160; i += 1) {
+    system.update(0.05, { clockMinutes: 7 * 60, playerPosition: { x: 0, y: 6.2, z: 4 } });
+    visuals.update(0.05, { talkId: null, playerPosition: { x: 0, y: 6.2, z: 4 } });
+    if (human.state !== 'walk') continue;
+    walkingFrames += 1;
+    const world = foot.getWorldPosition(new THREE.Vector3());
+    const localY = world.y - human.root.position.y;
+    // Basış fazı: hedef bilek kotunda (yere basıyor).
+    if (Math.abs(localY - rig.ankleY) < 0.02) plantedError = Math.max(plantedError, Math.abs(localY - rig.ankleY));
+    // IK hedefi: hedefe *tam* oturmalı (kayma yok → dünyada duran ayak).
+    const target = gaitFoot({ phase: human.walkPhase, stride: IK_LIMITS.stride, lift: IK_LIMITS.lift, ankleHeight: rig.ankleY });
+    const local = human.root.worldToLocal(world.clone());
+    trackError = Math.max(trackError, Math.hypot(local.y - target.y, local.z - target.z));
+    const thigh = joints.get('thighLeft').rotation.x;
+    const kneeZ = -rig.upper * Math.sin(thigh);
+    if (kneeZ > 0.005) kneeForwardFrames += 1;
+  }
+  assert.ok(walkingFrames > 10, `yürüyüş karesi ${walkingFrames}`);
+  assert.ok(plantedError < 0.02, `basan ayak bilek kotundan ${plantedError.toFixed(3)} m sapıyor`);
+  assert.ok(trackError < 0.002, `ayak IK hedefinden ${trackError.toFixed(4)} m sapıyor`);
+  assert.ok(kneeForwardFrames > walkingFrames * 0.5, `diz öne kırılmıyor (${kneeForwardFrames}/${walkingFrames})`);
+
+  // 3) Bakış IK: yan taraftaki oyuncuya kafa dönmeli (gövde dönmeden).
+  const head = joints.get('head');
+  let maxYaw = 0;
+  for (let i = 0; i < 40; i += 1) {
+    // Oyuncu NPC'nin 2 m yanında (yakınlık penceresi içinde) duruyor.
+    const playerPosition = { x: human.root.position.x + 2, y: human.root.position.y, z: human.root.position.z };
+    system.update(0.05, { clockMinutes: 7 * 60, playerPosition });
+    visuals.update(0.05, { talkId: null, playerPosition });
+    maxYaw = Math.max(maxYaw, Math.abs(head.rotation.y));
+  }
+  assert.ok(maxYaw > 0.05, `kafa oyuncuya dönmüyor (${maxYaw.toFixed(3)})`);
+  assert.ok(Math.abs(head.rotation.y) <= (70 * Math.PI) / 180 + 1e-6, 'kafa dönüş sınırı aşıldı');
+
+  visuals.dispose();
   materials.dispose();
 });

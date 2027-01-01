@@ -63,6 +63,77 @@ durağı kullanılır, bu yüzden tablo eksik olsa da sistem çökmez.
 - `beginTalk(id) / endTalk() / talking()` — konuşma sırasında NPC durur ve oyuncuya
   döner (`atan2` ile yön); hareket döngüsü sıfırlanır.
 
+### 3.1 İskelet hiyerarşisi ve inverse kinematics (r15)
+
+`src/world/ik.js` (saf matematik, three.js yok) ve `src/render/npc-render.js`.
+
+**Kemik zinciri.** r14'te eklem grupları `root`un **kardeşiydi**: uyluğu döndürmek
+bacağı büküyor ama baldır/ayak yerinde kalıyordu (eklem "kopuk" görünüyordu).
+`rigify(root, joints)` artık gerçek parent ilişkisini kurar:
+
+```
+root
+├─ pelvis ─ torso ─ head ─ hair
+│           └─ arm ─ forearm ─ (el)
+└─ thigh ─ shin ─ foot
+```
+
+Ölçüler (`measureRig`) hiyerarşi kurulmadan **önce** dünya konumlarından alınır —
+sonra `joints.position` bağıl olduğu için yanlış çıkar. Gerçek pivolardan:
+`hipY 0.9256 · kneeY 0.5073 · ankleY 0.0979 · shoulderY 1.4507 · elbowY 1.1214`
+→ `upper 0.4183 · lower 0.4094 · armUpper 0.3385 · armLower 0.2745` m (ön kol ayrı eklem
+değil; uzunluğu gövde geometrisindeki orandan — 0.15·h / 0.185·h — türetilir).
+
+**İki kemikli çözücü.** `solveTwoBone({root, target, upper, lower, bendSign})`
+kosinüs teoremiyle açıları verir (`d(a) = (0, −cos a, −sin a)`); hedef erişilemezse
+uzuv **tam gergin** (`straight`) kalır ve `reached:false` döner — sessizce uzuv
+kopmaz. Diz **öne** (`bendSign −1`), dirsek **arkaya** (`+1`) kırılır.
+
+**Ayak basışı (kayma yok).** `gaitFoot({phase, stride, lift, ankleHeight})` hedefi
+üretir: basış fazında (0…π) ayak **yere sabit** — `z = stride·(0.5 − p/π)`, `y = ankleHeight`;
+salınım fazında smoothstep + `sin²` yayı. Yürüyüş **fazı sabit bir omega ile değil,
+kat edilen mesafeyle** ilerler (`(moved / stride)·π`): bir basış fazı tam olarak bir
+adım boyu yol alır, yani basan ayak dünyada **durur**. r14'te faz `dt·7.4` ile
+sabit hızda ilerliyordu → ayak gövde hızıyla eşleşmiyor, yerde kayıyordu.
+
+**Kalça inişi.** Uzuv erişim sınırını aşan adımda **pelvis** alçalır
+(`groundHipOffset`, kaydırma `≤ 0`). Alçalma köke değil pelvis'e uygulanır; kök
+inseydi ayaklar da toprağa gömülürdü (ilk uygulamada tam olarak bu oluyordu:
+2,3 cm'e kadar gömülme). Kolların hedefleri de aynı `hipDrop` kadar kaydırılır.
+
+**Ölçülen kayma (yazılımsal canlı simülasyon).**
+
+| Ölçüm | 20 fps (dt = 0.05) | 60 fps (dt = 0.0167) |
+|---|---|---|
+| Basış boyunca basan ayağın **dünyadaki** yer değiştirmesi (yön dönüşü olmayan kareler) | **0,000000 m** | **0,000000 m** |
+| Bileğin IK hedefinden sapması | **0,000000 m** | **0,000000 m** |
+| Salınım → basış geçiş karesindeki ayak sıçraması (gövde yolculuğu dâhil) | 8,4 cm | 2,9 cm |
+| Dönüş sırasında basan ayağın kare başına savrulması | 7,3 cm | 2,9 cm |
+
+Dönüş kayması, gövdenin kendi ekseni çevresinde dönmesinden gelir; bacaklar
+sagittal düzlemde döndüğü için ayak dönüşe karşı bükülemez. Gövde dönüş hızı
+`IK_LIMITS.turnRate = π rad/s` (180°/s) ile sınırlandı — r15 öncesinde yön
+`atan2` ile **tek karede** atanıyordu (180° dönüşte ayak 30 cm savruluyordu).
+
+**Kol salınımı.** Eller de hedefe çözülür; hedef `z = ±cos(faz)·0.26` m. `cos`
+şart: faz 0'da **sol ayak önde**, dolayısıyla **sol kol geride** olmalı. r15'in ilk
+denemesinde `sin` kullanılmıştı → kollar bacaklara göre çeyrek faz kayıyor, iki kol
+birden öne savruluyordu.
+
+**Bakış.** `distributeLookAt(desired, limits)` yaw/pitch'i boyun (25° / 12°) ve kafa
+(70° / 28°) arasında paylaştırır; `lookAngles(from, to)` hedef yönünü verir. NPC
+oyuncuya yakınken gövde dönmeden başını çevirir; menzil dışında (`interest = 0`)
+bakış sıfırlanır.
+
+**FABRIK.** `solveFabrik(points, target)` çok eklemli zincir için yedek çözücü
+(10 iterasyon, 1e-4 tolerans, kök sabit, uzunluklar korunur) — kütüphane olarak
+test edilir; **görselde bacaklar/kollar iki kemikli çözücüyü kullanır**.
+
+Duruş kanıtı: `docs/onizleme/npc-r15-yuruyus.png` — soldan sağa dört yürüyüş fazı
+(temas · orta basış · itiş · orta salınım) + oyuncuya dönmüş kafa paneli. Görüntü
+`tools/preview/render-npc-pose.mjs` ile **gerçek rig'in dünya matrislerinden**
+yazılımsal olarak üretilir (zemin çizgisi y = 0; tabanlar çizginin üstünde duruyor).
+
 ## 4. Kafa geometrisi ve 24 blendshape
 
 `src/world/npc-geometry.js` (saf, `three` bağımlılığı yok):
@@ -177,10 +248,12 @@ start: {
 | `src/world/npc-spec.js` | Karakter tanımları, duraklar, diyalog ağacı |
 | `src/game/npc-system.js` | Rota, yürüyüş, yakınlık, konuşma durumu |
 | `src/world/npc-geometry.js` | Kafa + 24 blendshape + gövde segmentleri (saf) |
-| `src/render/npc-render.js` | Three.js görselleri, ifade/göz kırpma/yürüyüş |
+| `src/world/ik.js` | Saf IK matematiği: iki kemikli çözücü, ayak izi, kalça kotu, FABRIK, bakış paylaşımı |
+| `src/render/npc-render.js` | Three.js görselleri: kemik hiyerarşisi (`rigify`), IK sürüşü, ifade/göz kırpma |
 | `src/ui/dialogue.js` | DOM diyalog paneli |
 | `tools/assets/build-npc.mjs` | NPC GLB yazıcısı (kafa + gövde, morph target) |
 | `tools/assets/validate-npc.mjs` | NPC GLB bütçe/uyum doğrulayıcısı |
+| `tools/preview/render-npc-pose.mjs` | GPU'suz duruş önizlemesi: gerçek rig'in dünya matrislerini yazılımsal rasterize eder |
 
 ## 8. Testler
 
@@ -192,12 +265,26 @@ start: {
 | `tests/unit/npc-glb.test.mjs` | GLB bütçesi, isim eşliği, determinizm, harici bağımlılık yok, gömülü normal map + UV/teğet |
 | `tests/unit/npc-sculpt.test.mjs` | Heykel fırçaları (bütçe/simetri/anatomi), normal map (birim normaller, eğim, yüz simetrisi), PNG gidiş-dönüş, UV dikişi, heykelin silüeti değiştirmesi |
 | `tests/unit/npc-dialogue.test.mjs` | Ağaç kapanması, saat duyarlılığı, yalnız Sefa satış yapar |
-| `tests/integration/scene.test.mjs` | Gerçek three.js: 3 kafa mesh'i, 24 `morphTargetInfluences`, konuşurken çene açılması, dispose |
+| `tests/unit/ik.test.mjs` | İki kemikli çözücü (erişim sınırı, gergin dal, kemik uzunlukları), `gaitFoot` basış/salınım, `groundHipOffset`, FABRIK yakınsaması, bakış paylaşımı sınırları |
+| `tests/integration/scene.test.mjs` | Gerçek three.js: 3 kafa mesh'i, 24 `morphTargetInfluences`, konuşurken çene açılması, dispose; **r15:** kemik zinciri (baldır→uyluk, ayak→baldır, ön kol→kol, kafa→gövde), basan ayağın bilek kotunda kalması (<2 cm), dizin öne kırılması, oyuncuya kafa dönüşü + 70° sınırı |
 
 ## 9. Bilinen sınırlar
 
-- **İskelet/skinning yok:** gövde segmentleri ayrı mesh'ler; omuz/kalça dönüşü yok,
-  yürüyüş kol/bacak salınımı ve gövde salınımıyla taklit edilir.
+- **Skinning (deri deformasyonu) yok:** r15'te eklemler gerçek hiyerarşiye bağlandı ve
+  IK ile sürülüyor, ama gövde hâlâ **ayrı mesh segmentleri**; eklem yerlerinde deri
+  bükülmesi (weight painting / skin) yok — dirsek/diz iç yüzünde segment aralığı
+  yakın planda görülebilir. Kıyafet kumaşı katı.
+- **FABRIK yalnız matematik katmanında:** çok eklemli çözücü test edilir ama görselde
+  bacak/kollar iki kemikli çözücüyle sürülür; omurga zinciri (bel/göğüs) IK'ya bağlı değil.
+- **Dönüşte ayak kayması:** basış boyunca basan ayak dünyada tam duruyor, ama gövde
+  dönerken (kapı önü, varış yönelmesi) ayak gövdeyle birlikte **pivot** yapıyor —
+  60 fps'de kare başına 2,9 cm. Bacaklar sagittal düzlemde döndüğü için ayak dönüşe
+  karşı bükülemez; gerçek çözüm ayak yaw eklemi (ve skinning) gerektirir.
+- **Salınım→basış geçişi:** temas karesinde ayak dünyada 2,9 cm sıçrıyor (60 fps;
+  bunun 2,1 cm'i gövdenin kendi yolculuğu). `sin²` zarfı kalkış/iniş dikey hızını
+  sıfırlıyor, ama temas anındaki yatay hız sıfırlanmıyor.
+- **Kollar sagittal:** kol IK'sı yalnız ön-arka (y-z) düzlemde çözülür; kollar gövdeye
+  yaslanmaz (adduksiyon yok), omuz ile üst kol arasında dikiş görülebilir.
 - **Yüz animasyonu kodla sürülür**, konuşma sesi/lip-sync dosyası yok; çene açıklığı
   metin uzunluğuna göre sinüzoidal.
 - **Kalabalık yok:** yalnızca 3 adlandırılmış karakter (isteğe bağlı, kapsam kararı).

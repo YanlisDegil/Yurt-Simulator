@@ -189,3 +189,58 @@ bütçe artırılarak).
    (unwrap) ve ikinci harita yapılmadı.
 4. **Kulaklar** kafatası yüzeyinde kabartma; ayrı kulak geometrisi (helix/antihelix
    kıvrımları) bir sonraki adım.
+
+---
+
+# r15 turu — inverse kinematics: ayak yere basıyor, eklemler gerçekten bükülüyor
+
+Kullanıcı isteği: *“İnverse kinematics uygula.”* — NPC uzuvları elle ayarlanmış
+sinüs açılarıyla değil, **hedeflere göre** sürülecek: bacaklar yere bassın (kayma
+olmasın), bakış hedefe kilitlensin.
+
+## Ne yapıldı
+
+| # | Konu | Ayrıntı | Kanıt |
+|---|------|---------|-------|
+| 1 | **Gerçek kemik hiyerarşisi** | r14'te bütün eklem grupları `root`un **kardeşiydi**: uyluğu döndürmek bacağı büküyor, baldır/ayak **yerinde kalıyordu**. `rigify(root, joints)` ile `pelvis→torso→{head→hair, arm→forearm}` ve `pelvis→thigh→shin→foot` zinciri kuruldu. Ölçüler (`measureRig`) hiyerarşiden **önce** alınır. | `tests/integration/scene.test.mjs` (parent eşliği), kemik uzunlukları |
+| 2 | **İki kemikli IK çözücü** | `src/world/ik.js` — `solveTwoBone` kosinüs teoremi; diz **öne** (`bendSign −1`), dirsek **arkaya**; erişilemeyen hedefte uzuv **gergin** kalır ve `reached:false` döner (NaN/kopma yok). | `tests/unit/ik.test.mjs` (11 test) |
+| 3 | **Ayak yerde kaymıyor** | `gaitFoot` basış fazında ayağı sabit hızla geriye kaydırır; yürüyüş fazı **kat edilen mesafeye** bağlandı (`moved/stride·π`) — r14'te `dt·7.4` sabitti, ayak gövde hızıyla eşleşmiyordu. | Ölçüm: basan ayağın dünyadaki yer değiştirmesi **0,000000 m/kare** (20 ve 60 fps) |
+| 4 | **Kalça inişi pelvis'e taşındı** | Erişim sınırını aşan adımda kalça alçalır (`groundHipOffset ≤ 0`). İlk uygulamada **kök** alçaltılmıştı → ayaklar 2,3 cm toprağa gömülüyordu; şimdi kök sabit, **pelvis** iniyor, kollar da aynı `hipDrop` kadar kaydırılıyor. | Ölçüm: bileğin IK hedefinden sapması **0,000000 m**; `npc-r15-yuruyus.png` zemin çizgisi |
+| 5 | **Bakış IK'si** | `distributeLookAt` yaw/pitch'i boyun (25°/12°) ve kafa (70°/28°) arasında paylaştırır, `lookAngles` hedefi verir; menzil dışında bakış sıfır. Bakış, yumuşatılmış gövde yaw'ına göre hesaplanır. | Entegrasyon testi: oyuncuya kafa dönüşü + 70° sınırı |
+| 6 | **Dönüş sıçraması giderildi** | Yön `atan2` ile **tek karede** atanıyordu (180° dönüşte ayak 30 cm savruluyordu). `IK_LIMITS.turnRate = π rad/s` (180°/s) ile sınırlandı. | Ölçüm: dönüşte kare başına savrulma 30 cm → **2,9 cm** (60 fps) |
+| 7 | **Kol-bacak karşıtlığı** | İlk denemede kol salınımı `sin(faz)` ile çeyrek faz kayıyordu → iki kol birden öne savruluyordu. `cos(faz)` sol ayak öndeyken sol kolu geriye alır. | `npc-r15-yuruyus.png` (panel 2) |
+| 8 | **Duruş önizleme aracı** | `tools/preview/render-npc-pose.mjs`: gerçek three.js nesne grafiğinin dünya matrislerini GPU'suz rasterize eder (zemin çizgisi + 10/20 cm çentik). | `docs/onizleme/npc-r15-yuruyus.png` |
+| 9 | **FABRIK (yedek çözücü)** | `solveFabrik` çok eklemli zincir için 10 iterasyon / 1e-4 toleransla çalışır, kök sabit, uzunluklar korunur. Görselde bacak/kollar iki kemikli çözücüyü kullanır — FABRIK bugün **matematik katmanında**. | `ik.test.mjs` |
+
+## Ölçülen değerler (yazılımsal simülasyon)
+
+| Ölçüm | 20 fps | 60 fps |
+|---|---|---|
+| Basış boyunca basan ayağın dünyadaki kayması | 0,000000 m | 0,000000 m |
+| Bileğin IK hedefinden sapması | 0,000000 m | 0,000000 m |
+| Salınım → basış geçişinde ayak sıçraması (gövde yolculuğu dâhil) | 8,4 cm | 2,9 cm |
+| Dönüşte basan ayağın kare başına savrulması | 7,3 cm | 2,9 cm |
+
+## Doğrulama
+- `npm test` → **313/313** (+12 test: 11 `tests/unit/ik.test.mjs`, 1 entegrasyon)
+- `npm run verify` → statik kontroller **197 geçti, 0 başarısız**
+- `npm run build` → `dist/`, `CACHE_TAG = yurt-2026-12-31-r15`
+- Görsel: `docs/onizleme/npc-r15-yuruyus.png` (4 yürüyüş fazı + bakış paneli)
+
+## Hâlâ açık (dürüst)
+1. **Skinning yok:** eklemler gerçek hiyerarşide ve IK ile sürülüyor ama gövde hâlâ
+   **ayrı mesh segmentleri**. Dirsek/diz iç yüzünde ve omuzda segment aralığı yakın
+   planda görülüyor (görselde beyaz omuz/üst kol dikişi); deri bükülmesi (weight
+   painting) yok, kıyafet katı.
+2. **Dönüşte pivot kayması:** basan ayak gövdeyle birlikte dönüyor (60 fps'de kare
+   başına 2,9 cm). Bacaklar sagittal düzlemde döndüğü için ayak dönüşe karşı
+   bükülemiyor; çözüm ayak yaw eklemi + skinning ister.
+3. **Temas anı:** salınımdan basışa geçişte ayak dünyada 2,9 cm sıçrıyor (60 fps;
+   2,1 cm'i gövdenin kendi yolculuğu). `sin²` zarfı dikey hızı sıfırlıyor, yatay
+   hız sıfırlanmıyor.
+4. **FABRIK görselde kullanılmıyor:** yalnız kütüphane + test; omurga (bel/göğüs)
+   zinciri IK'ya bağlı değil, gövde salınımı hâlâ sinüs.
+5. **Kollar yalnız ön-arka:** adduksiyon/abdüksiyon yok; eller gövdeye yaslanmıyor.
+6. **Tarayıcı/GPU doğrulaması yok:** bu ortamda GPU yok. Duruş, gerçek rig'in dünya
+   matrislerinden yazılımsal rasterizer ile üretildi; oyun içi görünüm (gölge, normal
+   map, ton eşlemesi, 60 fps akıcılık) **DOĞRULANMAMIŞ**.
