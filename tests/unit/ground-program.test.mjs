@@ -123,3 +123,24 @@ test('her ıslak hacim kapısı gerçek duvar boşluğundan geçiyor', () => {
     );
   }
 });
+
+test('bütün kapılar gerçek duvar boşluğu ve geçilebilir eşik', () => {
+  const floorsById = plan.floorsById;
+  const problems = [];
+  for (const floor of plan.floors) {
+    const openings = floor.walls.flatMap((wall) => wall.openings);
+    for (const door of floor.doors) {
+      if (door.type === 'passage') continue;
+      const opening = openings.find((entry) => entry.id === `${floor.id}/${door.id}`);
+      if (!opening) {
+        problems.push(`${floor.id}/${door.id}: duvar açıklığı yok`);
+        continue;
+      }
+      const y = floorsById[floor.id].elevation;
+      if (!physics.isFree(door.center.x, y, door.center.z, 0.28, 1.7)) {
+        problems.push(`${floor.id}/${door.id}: eşikten geçilemiyor`);
+      }
+    }
+  }
+  assert.deepEqual(problems, [], problems.join('; '));
+});

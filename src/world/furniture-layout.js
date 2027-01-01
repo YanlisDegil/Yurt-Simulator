@@ -65,14 +65,15 @@ function doorClearZones(plan, floor, room, inner) {
     if (door.type === 'passage') continue;
     const { x, z } = door.center;
     const swing = door.swingNormal;
-    // Kapı kanadı bu odaya doğru mu açılıyor?
-    const toward = (roomCenter.x - x) * swing.x + (roomCenter.z - z) * swing.z;
-    if (toward <= 0.05) continue;
     const nearX = Math.abs(x - inner.minX) < 0.4 || Math.abs(x - inner.maxX) < 0.4;
     const nearZ = Math.abs(z - inner.minZ) < 0.4 || Math.abs(z - inner.maxZ) < 0.4;
     if (!nearX && !nearZ) continue;
     if (x < inner.minX - 0.4 || x > inner.maxX + 0.4) continue;
     if (z < inner.minZ - 0.4 || z > inner.maxZ + 0.4) continue;
+
+    // Kapı kanadı bu odaya doğru mu açılıyor?
+    const toward = (roomCenter.x - x) * swing.x + (roomCenter.z - z) * swing.z;
+    if (toward <= 0.05) continue;
 
     const depth = 1.55;
     const halfSpan = door.width / 2 + 0.35;
@@ -447,6 +448,21 @@ function layoutDining(layout, floor, room) {
 function layoutOffice(layout, floor, room, variant) {
   const { inner } = layout.orient(floor, room);
   const cz = (inner.minZ + inner.maxZ) / 2;
+  // Kapı yay alanına eşya konmaz (kullanıcı: kapılar mobilyaya çarpmamalı).
+  const { zones } = layout.roomContext(floor, room);
+  const free = (x, z, w, d) =>
+    !zones.some(
+      (zone) => x + w / 2 > zone.minX && x - w / 2 < zone.maxX && z + d / 2 > zone.minZ && z - d / 2 < zone.maxZ
+    );
+  const placeFree = (type, candidates) => {
+    for (const spec of candidates) {
+      if (free(spec.x, spec.z, spec.w, spec.d)) {
+        layout.add(floor, room, type, spec);
+        return true;
+      }
+    }
+    return false;
+  };
 
   if (variant === 'director') {
     const deskX = inner.minX + 0.42;
@@ -458,10 +474,15 @@ function layoutOffice(layout, floor, room, variant) {
     layout.add(floor, room, 'bookshelf', {
       x: (inner.minX + inner.maxX) / 2 + 0.2, z: inner.minZ + 0.2, w: 1.5, d: 0.34, h: 1.9
     });
-    layout.add(floor, room, 'wardrobe', {
-      x: inner.maxX - 0.65, z: inner.maxZ - 0.35, w: 1.1, d: 0.6, h: 1.15, rotY: Math.PI
-    });
-    layout.add(floor, room, 'plant', { x: inner.minX + 0.5, z: inner.maxZ - 0.55, w: 0.8, d: 0.8, h: 1.4 });
+    placeFree('wardrobe', [
+      { x: inner.maxX - 0.65, z: inner.minZ + 1.35, w: 1.1, d: 0.6, h: 1.15, rotY: 0 },
+      { x: inner.maxX - 0.65, z: inner.minZ + 0.4, w: 1.1, d: 0.6, h: 1.15, rotY: 0 },
+      { x: inner.minX + 0.65, z: inner.maxZ - 0.35, w: 1.1, d: 0.6, h: 1.15, rotY: Math.PI }
+    ]);
+    placeFree('plant', [
+      { x: inner.maxX - 0.55, z: inner.minZ + 0.55, w: 0.8, d: 0.8, h: 1.4 },
+      { x: inner.minX + 0.55, z: inner.maxZ - 2.1, w: 0.8, d: 0.8, h: 1.4 }
+    ]);
     layout.add(floor, room, 'rug', { x: (inner.minX + inner.maxX) / 2, z: cz, w: 2.4, d: 1.7, h: 0.02, solid: false });
     // ALAN 09: masa üstü isimlik ve duvar saati — oda kimliğini taşıyan iki işaret.
     layout.add(floor, room, 'nameplate', {
@@ -488,17 +509,22 @@ function layoutOffice(layout, floor, room, variant) {
   layout.add(floor, room, 'locker', {
     x: (inner.minX + inner.maxX) / 2, z: inner.minZ + 0.26, w: 1.8, d: 0.48, h: 1.85, rotY: 0
   });
-  layout.add(floor, room, 'counter', {
-    x: inner.maxX - 1.5, z: inner.maxZ - 0.4, w: 1.6, d: 0.6, h: 0.9, rotY: Math.PI
-  });
-  layout.add(floor, room, 'plant', { x: inner.maxX - 0.5, z: inner.minZ + 0.6, w: 0.8, d: 0.8, h: 1.4 });
+  placeFree('counter', [
+    { x: inner.maxX - 1.5, z: inner.maxZ - 0.4, w: 1.6, d: 0.6, h: 0.9, rotY: Math.PI },
+    { x: inner.maxX - 1.5, z: inner.minZ + 1.9, w: 1.6, d: 0.6, h: 0.9, rotY: 0 }
+  ]);
+  placeFree('plant', [
+    { x: inner.maxX - 0.5, z: inner.minZ + 0.6, w: 0.8, d: 0.8, h: 1.4 },
+    { x: inner.maxX - 0.5, z: inner.minZ + 1.6, w: 0.8, d: 0.8, h: 1.4 }
+  ]);
   layout.add(floor, room, 'noticeboard', {
     x: inner.maxX - 0.04, z: inner.minZ + 2.6, w: 1.2, d: 0.05, h: 0.85, rotY: -Math.PI / 2, solid: false, mount: true
   });
   // ALAN 09: askılık ve duvar saati personel odasını müdür odasından ayırır.
-  layout.add(floor, room, 'coatRack', {
-    x: inner.maxX - 0.45, z: inner.maxZ - 0.5, w: 0.44, d: 0.44, h: 1.75
-  });
+  placeFree('coatRack', [
+    { x: inner.maxX - 0.45, z: inner.maxZ - 0.5, w: 0.44, d: 0.44, h: 1.75 },
+    { x: inner.maxX - 0.45, z: inner.minZ + 0.45, w: 0.44, d: 0.44, h: 1.75 }
+  ]);
   layout.add(floor, room, 'wallClock', {
     x: inner.maxX - 0.04, z: inner.minZ + 1.0, w: 0.34, d: 0.06, h: 0.34,
     rotY: -Math.PI / 2, solid: false, mount: true
