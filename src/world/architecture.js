@@ -80,6 +80,13 @@ function wallPiece(dir, line, a, b, y0, y1, thickness, mat, colliders, tag) {
 
 function addWindowFrame(parts, colliders, win, wallThickness, elevation) {
   const { wallDir, line, start, end, sill, height } = win;
+  // Çerçeve + cam, CC0 pencere modeliyle değiştirilebilir (r16). Parçalar
+  // `assetSwap` ile işaretlenir; denizlik (sill) her durumda prosedürel kalır.
+  const tagFrame = (part) => {
+    part.entityId = `window:${win.id}`;
+    part.assetSwap = 'window';
+    return part;
+  };
   const header = sill + height;
   const width = end - start;
   const center = (start + end) / 2;
@@ -89,9 +96,9 @@ function addWindowFrame(parts, colliders, win, wallThickness, elevation) {
 
   const mk = (alongCenter, alongSize, yCenter, ySize, depth, mat = 'trim') => {
     if (wallDir === 'x') {
-      parts.push(box(mat, [alongCenter, yCenter, line], [alongSize, ySize, depth]));
+      parts.push(tagFrame(box(mat, [alongCenter, yCenter, line], [alongSize, ySize, depth])));
     } else {
-      parts.push(box(mat, [line, yCenter, alongCenter], [depth, ySize, alongSize]));
+      parts.push(tagFrame(box(mat, [line, yCenter, alongCenter], [depth, ySize, alongSize])));
     }
   };
 
@@ -118,9 +125,9 @@ function addWindowFrame(parts, colliders, win, wallThickness, elevation) {
   // Cam
   const glassThickness = 0.018;
   if (wallDir === 'x') {
-    parts.push(box('windowGlass', [center, yMid, line], [width - fw, height - fw, glassThickness], { shadow: 'none', solid: false }));
+    parts.push(tagFrame(box('windowGlass', [center, yMid, line], [width - fw, height - fw, glassThickness], { shadow: 'none', solid: false })));
   } else {
-    parts.push(box('windowGlass', [line, yMid, center], [glassThickness, height - fw, width - fw], { shadow: 'none', solid: false }));
+    parts.push(tagFrame(box('windowGlass', [line, yMid, center], [glassThickness, height - fw, width - fw], { shadow: 'none', solid: false })));
   }
 
   // İç denizlik (duvarın iç yüzüne doğru)

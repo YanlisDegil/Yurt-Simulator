@@ -18,6 +18,16 @@ import { QUALITY_PROFILES } from '../../src/config.js';
 import { createNpcSystem } from '../../src/game/npc-system.js';
 import { HEAD_MORPH_NAMES } from '../../src/world/npc-geometry.js';
 import { gaitFoot, IK_LIMITS } from '../../src/world/ik.js';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const fetchFromDisk = async (url) => {
+  const file = path.join(ROOT, 'public/models', url.replace('./models/', ''));
+  const data = readFileSync(file);
+  return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+};
 
 // `three` çıplak import'u tarayıcıda import map ile çözülür; Node'da kanca gerekir.
 register(new URL('../support/three-hooks.mjs', import.meta.url), {
@@ -28,6 +38,8 @@ const THREE = await import('../../vendor/three/three.module.js');
 const { createMaterials } = await import('../../src/render/materials.js');
 const { buildScene } = await import('../../src/render/scene.js');
 const { createNpcVisuals } = await import('../../src/render/npc-render.js');
+const { createAssetLibrary, planAssetSwaps } = await import('../../src/render/assets.js');
+const { createDoors } = await import('../../src/interaction/doors.js');
 
 function fakeContext2d() {
   const gradient = { addColorStop() {} };
@@ -252,4 +264,105 @@ test('NPC IK: kemik hiyerarşisi, ayak yere basması, diz öne kırılması, oyu
 
   visuals.dispose();
   materials.dispose();
+});
+
+test('CC0 varlık değişimi: pencereler/aynalar/lavabolar modelle çizilir, yedek yol bozulmaz', async () => {
+  const assets = createAssetLibrary({ fetchImpl: fetchFromDisk });
+  await assets.load();
+  assert.deepEqual(assets.stats().errors, []);
+
+  const materials = createMaterials({ textureSize: 64, anisotropy: 1 });
+  const plainMaterials = createMaterials({ textureSize: 64, anisotropy: 1 });
+  const scene = new THREE.Scene();
+  const plainScene = new THREE.Scene();
+
+  const plain = buildScene(world, { materials: plainMaterials, quality: profile, scene: plainScene });
+  const swapped = buildScene(world, { materials, quality: profile, scene, assets });
+
+  // 1) Sayaçlar: tüm pencereler + ayna/lavabo yerleşimleri modelle çiziliyor.
+  assert.equal(swapped.assets.windows, world.plan.windows.length);
+  assert.ok(swapped.assets.furniture > 15, `mobilya ${swapped.assets.furniture}`);
+  assert.ok(swapped.assets.meshes > 0 && swapped.assets.triangles > 5000);
+
+  const names = [];
+  scene.traverse((node) => {
+    if (node.isInstancedMesh) names.push(node.name);
+  });
+  assert.ok(names.some((name) => name.startsWith('asset:window:')), 'pencere modeli yok');
+  assert.ok(names.some((name) => name.startsWith('asset:mirror:')), 'ayna modeli yok');
+  assert.ok(names.some((name) => name.startsWith('asset:sink:')), 'lavabo modeli yok');
+
+  // 2) Değiştirilen öğelerin prosedürel kutuları sahneden düşmüş olmalı.
+  const countInstances = (apiScene) => {
+    let total = 0;
+    apiScene.traverse((node) => {
+      if (node.isInstancedMesh && node.name.startsWith('parts:')) total += node.count;
+    });
+    return total;
+  };
+  const plainCount = countInstances(plainScene);
+  const swappedCount = countInstances(scene);
+  const swaps = planAssetSwaps(world);
+  const removed = world.parts.filter(
+    (part) => part.assetSwap === 'window' || (part.entityId && swaps.skippedEntityIds.has(part.entityId))
+  ).length;
+  assert.ok(removed > 0, 'değiştirilecek prosedürel parça yok');
+  assert.equal(plainCount - swappedCount, removed, 'prosedürel parçalar tam düşmedi');
+
+  // 3) Yedek yol: varlık yoksa sahne prosedürel kalır (boş kalmaz).
+  const failed = createAssetLibrary({ fetchImpl: async () => { throw new Error('ağ yok'); } });
+  await failed.load();
+  const fallbackScene = new THREE.Scene();
+  const fallbackMaterials = createMaterials({ textureSize: 64, anisotropy: 1 });
+  const fallback = buildScene(world, { materials: fallbackMaterials, quality: profile, scene: fallbackScene, assets: failed });
+  assert.equal(fallback.assets.windows, 0);
+  assert.equal(countInstances(fallbackScene), plainCount, 'yedek yolda sahne eksik kuruldu');
+
+  // 4) Sahne dispose'u kütüphane geometrisini öldürmemeli (yeniden kurulum).
+  swapped.dispose();
+  const rebuilt = assets.buildBatch('window', [{ position: [0, 0, 0], rotY: 0, scale: [1, 1, 1] }]);
+  assert.ok(rebuilt.length > 0, 'dispose sonrası varlık geometrisi kullanılamıyor');
+  for (const mesh of rebuilt) {
+    assert.ok(mesh.geometry.attributes.position.count > 0, 'geometri boşaldı');
+    mesh.dispose();
+  }
+
+  plain.dispose();
+  fallback.dispose();
+  assets.dispose();
+  materials.dispose();
+  plainMaterials.dispose();
+  fallbackMaterials.dispose();
+});
+
+test('CC0 kapı modeli: kanat menteşede döner, modeller yüklenemezse kutuya döner', async () => {
+  const assets = createAssetLibrary({ fetchImpl: fetchFromDisk });
+  await assets.load();
+
+  const withAssets = createDoors({ plan, scene: new THREE.Scene(), materials: createMaterials({ textureSize: 64, anisotropy: 1 }), physics: { setDynamicBox() {} }, assets });
+  const door = withAssets.doors.find((entry) => entry.type !== 'passage' && entry.leaves.length === 1);
+  assert.ok(door, 'tek kanatlı kapı bulunamadı');
+  assert.ok(door.leaves[0].assetMeshes.length > 0, 'kanat modeli takılmamış');
+  // Kanat geometrisi menteşeden başlar: en yakın tepe x≈0 (pivot merkezli).
+  const geometry = door.leaves[0].assetMeshes[0].geometry;
+  geometry.computeBoundingBox();
+  assert.ok(Math.abs(geometry.boundingBox.min.x) < 0.05, `menteşe ${geometry.boundingBox.min.x}`);
+
+  // Açılma: pivot döner, kanat modeli pivotun çocuğudur.
+  withAssets.setOpen(door.id, 0.5);
+  assert.ok(Math.abs(door.leaves[0].pivot.rotation.y) > 0.4, 'pivot dönmedi');
+  assert.equal(door.leaves[0].assetMeshes[0].parent, door.leaves[0].pivot);
+
+  const doubleDoor = withAssets.doors.find((entry) => entry.leaves.length === 2);
+  assert.ok(doubleDoor, 'çift kanatlı kapı bulunamadı');
+  assert.equal(doubleDoor.leaves[0].assetMeshes.length > 0, true);
+  assert.equal(doubleDoor.leaves[1].assetMeshes.length > 0, true);
+
+  const procedural = createDoors({ plan, scene: new THREE.Scene(), materials: createMaterials({ textureSize: 64, anisotropy: 1 }), physics: { setDynamicBox() {} }, assets: null });
+  const proceduralDoor = procedural.doors.find((entry) => entry.type !== 'passage' && entry.leaves.length === 1);
+  assert.equal(proceduralDoor.leaves[0].assetMeshes, null, 'model yokken prosedürel kanat kullanılmalı');
+
+  withAssets.dispose();
+  procedural.dispose();
+  assets.dispose();
 });

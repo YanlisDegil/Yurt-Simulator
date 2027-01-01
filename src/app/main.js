@@ -33,6 +33,7 @@ import { createLocator } from '../world/locate.js';
 import { createPhysicsWorld } from '../physics/collision.js';
 import { createMaterials } from '../render/materials.js';
 import { buildScene } from '../render/scene.js';
+import { createAssetLibrary } from '../render/assets.js';
 import { createRenderer, createEnvironment, disposeEnvironment } from '../render/createRenderer.js';
 import { createLifecycle, LIFECYCLE_STATES } from '../render/lifecycle.js';
 import { createQualityController } from '../game/quality-controller.js';
@@ -223,6 +224,19 @@ function fail(error) {
 
 // ------------------------------------------------------------------- açılış
 
+/** CC0 varlık kütüphanesi (r16): bir kez yüklenir, sahne yeniden kurulsa da paylaşılır. */
+let assets = null;
+
+async function ensureAssets() {
+  if (assets) return assets;
+  const library = createAssetLibrary({
+    onError: (id, error) => console.warn(`[varlık] ${id} yüklenemedi: ${error?.message || error}`)
+  });
+  await library.load();
+  assets = library;
+  return assets;
+}
+
 async function boot() {
   try {
     showLoading('GPU hazırlanıyor…');
@@ -247,6 +261,9 @@ async function boot() {
       config: { PLAYER, SPAWN, quality: { headBob: profileOf(quality.profileId).headBob } },
       camera
     });
+
+    setLoading('Varlıklar yükleniyor…');
+    await ensureAssets();
 
     setLoading('Sahne kuruluyor…');
     const visuals = buildVisuals(profileOf(quality.profileId));
@@ -319,8 +336,8 @@ function buildVisuals(profile) {
   let nextSceneApi = null;
   let nextDoors = null;
   try {
-    nextSceneApi = buildScene(world, { materials: nextMaterials, quality: profile, scene });
-    nextDoors = createDoors({ plan, scene, materials: nextMaterials, physics });
+    nextSceneApi = buildScene(world, { materials: nextMaterials, quality: profile, scene, assets });
+    nextDoors = createDoors({ plan, scene, materials: nextMaterials, physics, assets });
     return { materials: nextMaterials, sceneApi: nextSceneApi, doors: nextDoors };
   } catch (error) {
     try {

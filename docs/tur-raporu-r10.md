@@ -244,3 +244,62 @@ olmasın), bakış hedefe kilitlensin.
 6. **Tarayıcı/GPU doğrulaması yok:** bu ortamda GPU yok. Duruş, gerçek rig'in dünya
    matrislerinden yazılımsal rasterizer ile üretildi; oyun içi görünüm (gölge, normal
    map, ton eşlemesi, 60 fps akıcılık) **DOĞRULANMAMIŞ**.
+
+---
+
+# r16 turu — asset swap: CC0 modeller sahneye girdi (yerleşim değişmeden)
+
+Kullanıcı isteği: *“asset swap yap.”* — soruldu, seçilen kapsam: **“Hepsi, ama
+yerleşimleri değiştirmeden”** + yükleme başarısız olursa **prosedürel geometri yedek**.
+
+## Ne yapıldı
+
+| # | Konu | Ayrıntı | Kanıt |
+|---|------|---------|-------|
+| 1 | **Varlık kütüphanesi** | `src/render/assets.js`: manifest (7 model, ölçüler dosyadan ölçüldü), `GLTFLoader` ile indirme/çözme, materyal normalizasyonu, ölçü/çapa kuralları, instancing, hata yakalama | `tests/unit/assets.test.mjs` (9 test) |
+| 2 | **Yerleşim değişmiyor** | `planAssetSwaps(world)` saf fonksiyonu hangi pencere/mobilyanın değişeceğini ve dönüşümünü üretir; prosedürel parçalar sahneden düşer, **yeni mobilya eklenmez** | test: `swaps.furniture` kimlikleri yerleşimde var, `bed` asla değişmez |
+| 3 | **Kapılar** | `Door_1` / `Door_Double` kanatları: geometri **menteşe merkezli** (+X serbest kenar, taban y=0) pişirilir; kapı mantığı/çarpışması değişmez, sadece görsel mesh değişir. 2.5/3 cm `reveal` bırakılır (kasaya girmesin) | entegrasyon testi: pivot döner, kanat pivotun çocuğu, menteşe x≈0 |
+| 4 | **Pencereler** | `Window_Large1`: 36 açıklığı **tam** doldurur (x/y ayrı ölçek), iç denizlik prosedürel kalır; çerçeve parçaları `assetSwap` etiketiyle işaretlenip atlanır | sahne testi: `assets.windows === plan.windows.length` |
+| 5 | **Ayna + lavabo** | `Bathroom_Mirror1` (10) ve `Bathroom_Sink` (11): ayna montaj kotu `mountLiftFor` ile aynı yerden gelir (ilk denemede unutuldu, aynalar zemine düşmüştü); lavabo ayak izine oturur | görsel: `docs/onizleme/varlik-r16-degisim.png` panel 3 |
+| 6 | **Yedek yol** | Dosya yok/ağ hatası/bozuk GLB → `available=false`, sahne prosedürel kalır, oyun boş kalmaz; `onError` yalnız uyarı yazar | test: sahte `fetch` hatası → sahne birebir prosedürel |
+| 7 | **Paylaşımlı geometri** | Sahne `dispose()` varlık geometrisini **öldürmez** (kütüphane sahibi); kalite profili değişiminde yeniden kurulum bozulmaz | test: `dispose()` sonrası `buildBatch` hâlâ geçerli geometri döndürür |
+| 8 | **GPU'suz denetim** | `tools/preview/render-scene.mjs`: gerçek sahneyi (instancing + GLB + kapı açıları) yazılımsal rasterize eder | `docs/onizleme/varlik-r16-degisim.png` |
+
+## Ölçüler (yerleşim → model)
+
+| Varlık | Adet | Ölçek kuralı | Sonuç |
+|---|---|---|---|
+| `Door_1` | 17 kanat | x = kanat genişliği, y = kapı yüksekliği, z = 5 cm levha | açıklığı tam doldurur, tutamaçlar ±4 cm |
+| `Door_Double` | 18 kanat | aynı; iki düğüm ayrı menteşeye | buluşma kenarı ortada |
+| `Window_Large1` | 36 | x/y açıklık | 2.2 × 1.7 m açıklık tam dolar |
+| `Bathroom_Mirror1` | 10 | w/h tam | 0.55 × 0.8 m |
+| `Bathroom_Sink` | 11 | x/z ayak izi, y yuva (oran ≤ 1.8×) | 0.62 × 0.44 m, yükseklik 1.05 m |
+| `Couch_Medium1` | 0 | yerleşimde koltuk yok | yüklenir, kullanılmaz |
+| `Bed_Bunk` | 0 | **kullanılmıyor**: oda kuralı | — |
+
+Maliyet: 57 statik yerleşim **6 InstancedMesh** (malzeme başına) + ~70 kapı kanadı
+mesh'i, ~13,7 bin üçgen. İlk açılışta ~170 KB GLB indirilir.
+
+## Doğrulama
+- `npm test` → **324/324** (+11 test: 9 `tests/unit/assets.test.mjs`, 2 entegrasyon)
+- `npm run verify` → statik kontroller **0 başarısız**
+- `npm run build` → `CACHE_TAG = yurt-2026-12-31-r16`
+- Görsel: `docs/onizleme/varlik-r16-degisim.png` (pencere · çift kapı · lavabo+ayna · açık kanat)
+
+## Hâlâ açık (dürüst)
+1. **Ranza modeli kullanılmıyor:** pakette tek kişilik yatak yok; oda kuralı
+   (“4 tek kişilik yatak”) bozulmasın diye `Bed_Bunk` yüklenip kullanılmadan
+   bırakıldı. Koltuk için de yerleşimde öğe yok.
+2. **Ölçek zorlaması:** modeller mevcut yerleşim ölçülerine sığdırılıyor — lavaboda
+   en-boy oranı ~1.4×, kapıda dikeyde ~%13 bozuluyor. Doğru çözüm yerleşimleri
+   modele göre yeniden üretmek; bu turda “yerleşim değişmesin” kuralı gereği yapılmadı.
+3. **Materyal:** taban renkleri korunuyor, yalnız metallic/roughness normalize
+   ediliyor; cam kütüphanenin kendi şeffaf malzemesi (projenin `windowGlass`
+   dokusu/ton eşlemesi kullanılmıyor).
+4. **Tarayıcı/GPU doğrulaması yok:** görüntüler GPU'suz rasterizer ile üretildi;
+   gerçek three.js görünümü (gölge, env map yansıması — ayna metalness 1.0 olduğu
+   için ortam haritasına bağlı, ton eşlemesi) **DOĞRULANMAMIŞ**. Ortam haritası
+   yüklenemezse ayna siyah görünür.
+5. **İndirme anı:** ilk açılışta ~170 KB GLB indirilir; Service Worker önbelleği
+   ve ilerleme göstergesi ayrı iş (yükleme sırasında “Varlıklar yükleniyor…”
+   metni var, yüzde yok).

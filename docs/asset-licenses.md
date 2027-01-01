@@ -35,11 +35,25 @@
 | `Door_Double.glb` | 3.483 × 4.188 × 0.430 | ≈ 0.525 |
 | `Window_Large1.glb` | 1.832 × 1.698 × 0.141 | ≈ 0.65 |
 
-**Durum:** Bu sürümde GLB'ler sahneye yüklenmiyor (bkz. YS-04-07, TD-04). Dosyalar
-lisanslarıyla birlikte korunur; yükleme hattı yeniden bağlandığında yukarıdaki ölçekler
-kullanılmalıdır. Tüm modellerde tek bir FBX2glTF şablonu malzemesi vardır
-(metallic 0.4, roughness 0.415) ve **doku yoktur** — bu nedenle malzemeler isim eşlemesiyle
-yeniden atanmalıdır.
+**Durum (r16):** GLB'ler artık **sahneye yükleniyor** (`src/render/assets.js`).
+Yukarıdaki ölçek tablosu yerine, mevcut yerleşim ölçülerine oturan eksen-başına
+ölçek kuralı kullanılıyor (ayrıntı: `docs/asset-pipeline.md` §6d):
+
+| Varlık | Kullanım | Ölçek kuralı | Adet |
+|---|---|---|---|
+| `Door_1.glb` | tek kanatlı kapı kanadı | x = kanat genişliği, y = kapı yüksekliği, z = 5 cm levha | 17 |
+| `Door_Double.glb` | çift kanatlı kapı | iki düğüm ayrı menteşeye pişer | 18 kanat |
+| `Window_Large1.glb` | pencere | x/y açıklığı tam doldurur | 36 |
+| `Bathroom_Mirror1.glb` | ayna | genişlik/yükseklik tam oturur | 10 |
+| `Bathroom_Sink.glb` | lavabo | x/z ayak izine, y yuvaya (oran ≤ 1.8×) | 11 |
+| `Couch_Medium1.glb` | koltuk | yerleşimde koltuk yok → kullanılmıyor | 0 |
+| `Bed_Bunk.glb` | ranza | **kullanılmıyor**: oda kuralı "4 tek kişilik yatak" | 0 |
+
+Tüm modellerde tek bir FBX2glTF şablonu malzemesi vardır (metallic 0.4,
+roughness 0.415) ve **doku yoktur**; kütüphane bu değerleri isim eşlemesiyle
+normalize eder (`normalizeMaterial`), taban renkleri korunur. Cam, kütüphanenin
+şeffaf cam malzemesine bağlanır. Lisans yükümlülüğü yok (CC0), künye yine de
+`public/models/ASSET-LICENSE.txt` + bu belgede tutulur.
 
 ## Prosedürel dokular
 

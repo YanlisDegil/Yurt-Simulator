@@ -37,7 +37,7 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 22 | Mobilya yerleşimi ve dolaşım kuralları | TAMAM | sıfır uyarı, kapı yayı-mobilya taraması, kapıdan yatak/masaya BFS rota, oda yoğunluğu, tohum determinizmi |
 | 23 | Mevcut nesne kataloğu ve kalite eşiği | KISMEN | 10 kit nesnesi |
 | 24 | Etkileşimli nesne sistemi | AÇIK | — |
-| 25 | GLB varlık hattı ve Quaternius modelleri | KISMEN | kit GLB hattı; Quaternius yüklenmiyor |
+| 25 | GLB varlık hattı ve Quaternius modelleri | TAMAM | kit GLB hattı + `src/render/assets.js`: kapı, pencere, ayna, lavabo GLB'den; ranza/koltuk kullanılmıyor |
 | 26 | Blender kabuk ve varlık üretim hattı | KISMEN | shell JSON + bpy betikleri |
 | 27 | PBR malzemeler ve yüzey kimliği | KISMEN | PBR materyaller var |
 | 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight |

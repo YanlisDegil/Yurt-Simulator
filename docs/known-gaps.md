@@ -37,7 +37,7 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
 - **Sahip / sonraki adım:** Veri gelince `building.js` hücre ölçüleri + `config.js` sabitleri.
 - **Kapatma testi:** `plan.test.mjs` alan/kot testleri güncel değerlerle; `provisional` kaldırılır.
 
-## TD-04 — GLB varlık hattı bağlı değil (Tur C'de KISMEN kapandı)
+## TD-04 — GLB varlık hattı bağlı değil (Tur C'de KISMEN, r16'da KAPANDI)
 
 - **Etki:** Dekor katmanı (P3); `src/render/`, `public/models/`
 - **Risk:** Model çeşitliliği prosedürel mobilyayla sınırlı; dosyalar atıl duruyor (YS-04-07).
@@ -45,10 +45,16 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
   `table`, `bookshelf`, `bin`, `plant`, `bench`, `waterDispenser`) artık GLB olarak
   üretiliyor, doğrulanıyor ve sahnede instancing ile çiziliyor
   (`docs/asset-pipeline.md`, `tests/unit/kit-glb.test.mjs`). 253 yerleşim kit hattında.
-- **Kalan:** Quaternius CC0 modelleri (`Door_1`, `Window_Large1`, `Bed_Bunk`…) hâlâ
-  yüklenmiyor; kapı/pencere geometrisi primitif. Bu, kit hattına taşınacak (Tur D+).
-- **Neden şimdi kapatılamıyor:** Quaternius modellerinin ölçek eşlemesi tarayıcıda
-  doğrulanamıyor; ölçü tablosu hazır ama görsel doğrulama yok.
+- **Durum (r16):** CC0 modelleri çalışma zamanında yükleniyor
+  (`src/render/assets.js`: manifest + `GLTFLoader` + materyal normalizasyonu +
+  yerleşim çerçevesine pişirme + instancing). Kapı, pencere, ayna ve lavabo
+  yerleşimleri artık GLB'den çiziliyor; dosya yoksa prosedürel yedek devrede.
+  Ayrıntı: `docs/asset-pipeline.md` §6d.
+- **Kalan (dürüst):** `Bed_Bunk` oda kuralı (tek kişilik yataklar) yüzünden
+  kullanılmıyor; `Couch_Medium1` için yerleşimde koltuk yok. Ölçekler mevcut
+  yerleşim ölçülerine **sığdırılıyor**, bu yüzden lavaboda en-boy oranı ~1.4×
+  bozuluyor. Tarayıcı/GPU doğrulaması yok: görseller GPU'suz rasterizer ile
+  üretildi (`tools/preview/render-scene.mjs`, `docs/onizleme/varlik-r16-degisim.png`).
 - **Geçici çözüm:** Kit hattı + prosedürel mobilya (P1) tam kapsamlı; lisans korunuyor.
 - **Gereken veri:** Hangi modelin hangi mobilyayı değiştireceği kararı + tarayıcı doğrulaması.
 - **Sahip / sonraki adım:** `src/render/assets.js` (manifest + refcount + lazy load) ve

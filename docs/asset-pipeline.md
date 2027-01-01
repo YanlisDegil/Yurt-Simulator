@@ -36,6 +36,8 @@ küre abajur, eğimli sırt, yaprak gibi şekiller ifade edilemiyordu. Kit hatt�
 | `tools/assets/export-shell.mjs` | Mimari kabuğu Blender için `shell-parts.json` olarak yazar |
 | `tools/blender/build_shell.py` | Kabuğu bpy ile kurar, `yurt-shell.glb` dışa aktarır |
 | `tools/blender/validate_shell.py` | Kabuk GLB üçgen/malzeme/kot bütçesi |
+| `src/render/assets.js` | **r16:** CC0 GLB kütüphanesi — manifest, yükleme, materyal normalizasyonu, ölçü/çapa, instancing |
+| `tools/preview/render-scene.mjs` | Sahneyi GPU'suz rasterize eder (varlık değişiminin görsel denetimi) |
 
 ## 3. İlk 10 nesne
 
@@ -127,11 +129,56 @@ Kafa ve gövde **çalışma zamanındaki aynı üreticiden** gelir; `validate-np
 yüklemez (geometri doğrudan üretilir); GLB'ler Blender/skinning ve dağıtım içindir.
 Ayrıntı: [`docs/npc-system.md`](npc-system.md).
 
+## 6d. CC0 dış varlık hattı (r16)
+
+`public/models/*.glb` (Quaternius Ultimate House Interior, CC0) artık **çalışma
+zamanında yükleniyor**. Hat:
+
+```
+boot() ─ await ensureAssets() ─► createAssetLibrary().load()
+                                     │  fetch → GLTFLoader.parse
+                                     │  materyal normalizasyonu
+                                     │  geometri yerleşim çerçevesine pişer
+                                     ▼
+buildScene(world, {assets}) ─ planAssetSwaps() ─► InstancedMesh (pencere/ayna/lavabo)
+createDoors({assets})      ─ assets.leaf()     ─► kapı kanadı mesh'leri (dinamik)
+```
+
+**Yerleşim değişmez.** Modeller mevcut açıklık/ayak izine ölçeklenir; hangi öğenin
+değişeceği `planAssetSwaps()` içinde (saf fonksiyon, test edilir) belirlenir ve o
+öğenin prosedürel parçaları sahneden düşer. Yeni mobilya eklenmez.
+
+| Varlık | Kullanım | Ölçü kuralı | Adet |
+|---|---|---|---|
+| `Door_1` | tek kanatlı kapı | x = kanat genişliği, y = kapı yüksekliği, z = 5 cm levha | 17 |
+| `Door_Double` | çift kanatlı kapı | aynı; iki düğüm ayrı ayrı menteşeye pişer | 9 kapı / 18 kanat |
+| `Window_Large1` | pencere | x/y açıklığı tam doldurur | 36 |
+| `Bathroom_Mirror1` | ayna | genişlik/yükseklik tam oturur, montaj kotu korunur | 10 |
+| `Bathroom_Sink` | lavabo | x/z ayak izine, y yuvaya (oran ≤ 1.8×) | 11 |
+| `Couch_Medium1` | koltuk | kullanımda yerleşim yok (0 adet) | — |
+| `Bed_Bunk` | **kullanılmıyor** | pakette tek kişilik yatak yok; oda kuralı bozulmasın | — |
+
+**Materyal:** FBX dönüştürücüsünün şablonu (metallic 0.4 / roughness 0.415) normalize
+edilir: ahşap/boya → metalness 0.04 / roughness 0.62; `Gold`/`Metal` → 0.9 / 0.3;
+`Mirror` → 1.0 / 0.04; `Glass` → kütüphanenin şeffaf camı. Taban renkleri korunur.
+
+**Yedek yol:** dosya yok / ağ hatası / bozuk GLB → varlık `available=false` olur,
+`buildScene` prosedürel geometriyi çizmeye devam eder; oyun boş kalmaz
+(`tests/unit/assets.test.mjs`, `tests/integration/scene.test.mjs`).
+
+**Maliyet:** 57 statik yerleşim yalnız **6 InstancedMesh** (malzeme başına) + ~70
+kapı kanadı mesh'i; toplam ~13,7 bin üçgen (bütçe: 40 bin).
+
 ## 7. Sınırlar
 
 - Kit 10 türle sınırlı; `shelfUnit`, `crate`, `locker`, `counter`, `toilet`, `sink`
   gibi türler hâlâ primitif hatta.
-- Quaternius CC0 GLB'leri (`public/models/*.glb`) hâlâ sahneye yüklenmiyor
-  (bkz. `docs/known-gaps.md` TD-04); kit hattı bu boşluğun ilk gerçek ürünü.
+- Quaternius CC0 GLB'leri r16'da bağlandı (TD-04 kapandı); **ranza** modeli oda
+  kuralı gereği kullanılmıyor, **koltuk** için yerleşim yok.
+- Varlık ölçekleri ellerle seçilmiş oranlarla bozuluyor (lavaboda en-boy 1.4×);
+  ideal çözüm yerleşim ölçülerini modele göre yeniden üretmek — bu turda
+  "yerleşim değişmesin" kuralı gereği yapılmadı.
+- GLB'ler çalışma anında indirilir (ilk açılışta ~170 KB); Service Worker önbelleği
+  ayrı bir iş.
 - NPC'lerde iskelet/skinning yok; GLB'ler morph target taşır ama kemik/klip içermez.
 - Cihazda FPS ölçülmedi; üçgen sayıları koddan hesaplanır, ölçüm değildir.
