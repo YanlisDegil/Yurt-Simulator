@@ -22,8 +22,8 @@ import { parseGlb, NPC_DIR } from './build-npc.mjs';
 export const NPC_BUDGETS = Object.freeze({
   minMorphTargets: 20,
   maxMorphTargets: 30,
-  maxTriangles: 8000,
-  maxBytes: 400 * 1024,
+  maxTriangles: 9000,
+  maxBytes: 600 * 1024,
   maxDelta: 0.05
 });
 

@@ -30,6 +30,7 @@ export const NPC_DEFINITIONS = Object.freeze([
       apron: 'paper'
     },
     face: { brow: 1.1, smile: 0.35, eye: 1.0 },
+    hairStyle: 'cap',
     floorId: 'ground',
     homeRoomId: 'g-dining',
     speed: 1.15,
@@ -59,6 +60,7 @@ export const NPC_DEFINITIONS = Object.freeze([
       apron: 'uniformAlt'
     },
     face: { brow: 0.85, smile: 0.15, eye: 1.05 },
+    hairStyle: 'buzz',
     floorId: 'level-1',
     homeRoomId: 'l1-study',
     speed: 1.0,
@@ -88,6 +90,7 @@ export const NPC_DEFINITIONS = Object.freeze([
       apron: 'shirt'
     },
     face: { brow: 1.0, smile: 0.5, eye: 1.0 },
+    hairStyle: 'ponytail',
     floorId: 'level-1',
     homeRoomId: 'l1-room-101',
     speed: 1.25,

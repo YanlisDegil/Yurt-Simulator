@@ -19,8 +19,8 @@ test('NPC GLB dosyaları depoda ve bütçe doğrulamasından geçiyor', () => {
   const report = validateNpcs();
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
-  assert.ok(report.totalBytes < 2 * 1024 * 1024, `toplam ${report.totalBytes} bayt`);
-  assert.ok(report.totalTriangles < 24000);
+  assert.ok(report.totalBytes < 3 * 1024 * 1024, `toplam ${report.totalBytes} bayt`);
+  assert.ok(report.totalTriangles < 30000, `toplam ${report.totalTriangles} üçgen`);
 });
 
 test('her NPC: 24 blendshape, isimler çalışma zamanıyla aynı, ağırlıklar sıfır', () => {

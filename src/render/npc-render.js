@@ -2,11 +2,13 @@
  * NPC ÇİZİMİ — gövde segmentleri + morph target'lı kafa.
  *
  * Tasarım kararları:
- *   • Her NPC ~4.000 üçgen: 600 kafa (24 blendshape) + gövde segmentleri.
+ *   • Her NPC ~5.000 üçgen: 1.092 kafa (24 blendshape) + anatomik gövde
+ *     (elipsoid göğüs/kalça, konik uzuvlar, eller, ayakkabı, saç stilleri).
  *   • Kafa morph'ları `mesh.morphTargetInfluences` ile sürülür; konuşurken çene
  *     açılır, gülümseme/kaş/göz kısma ifadesi durum vektöründen gelir.
  *   • Göz kapağı ayrı mesh (hızlı kırpma animasyonu), göz akı + iris ayrı küre.
  *   • Yürüyüş: kalça/omuz salınımı + gövde sallanması; dururken nefes.
+ *   • Zemin teması için yumuşak gölge diski; gövde malzemesi `npcBody` (sheen).
  *
  * Three.js gerektirir; saf mantık `src/game/npc-system.js` içinde.
  */
@@ -14,6 +16,7 @@
 import * as THREE from 'three';
 import { buildKitGeometry } from '../world/kit-geometry.js';
 import { buildHeadGeometry, buildBodySegments, expressionWeights, HEAD_MORPH_NAMES } from '../world/npc-geometry.js';
+import { rgbOf } from './palette.js';
 
 const _matrix = new THREE.Matrix4();
 const _quat = new THREE.Quaternion();
@@ -59,10 +62,35 @@ function headGeometryFor(head) {
   return geometry;
 }
 
+/**
+ * Temas gölgesi: ayakların altında yumuşak koyu disk. Gerçek gölge kapalı
+ * kalite ayarında da karakteri zemine "oturtur" (DataTexture, canvas gerekmez).
+ */
+function contactShadowTexture() {
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = (x + 0.5) / size * 2 - 1;
+      const dy = (y + 0.5) / size * 2 - 1;
+      const d = Math.min(1, Math.sqrt(dx * dx + dy * dy));
+      const a = Math.max(0, 1 - d) ** 2;
+      const i = (y * size + x) * 4;
+      data[i] = 0;
+      data[i + 1] = 0;
+      data[i + 2] = 0;
+      data[i + 3] = Math.round(a * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** Segment geometrileri ölçüye göre önbelleğe alınır (aynı boy NPC'ler paylaşır). */
 function createSegmentCache(materials) {
   const cache = new Map();
-  const material = materials.get('kitSolid');
+  const material = materials.get('npcBody') || materials.get('kitSolid');
   return {
     get(parts, key) {
       if (cache.has(key)) return cache.get(key);
@@ -85,16 +113,39 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
   const segments = createSegmentCache(materials);
   const humans = [];
   const disposables = [];
+  const shadowTexture = contactShadowTexture();
+  const shadowGeometry = new THREE.PlaneGeometry(0.78, 0.78);
+  const shadowMaterial = new THREE.MeshBasicMaterial({
+    map: shadowTexture,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    color: 0x000000
+  });
+  disposables.push(shadowGeometry);
   let totalTris = 0;
 
   for (const definition of system.definitions) {
     const root = new THREE.Group();
     root.name = `npc:${definition.id}`;
 
+    const contact = new THREE.Mesh(shadowGeometry, shadowMaterial);
+    contact.rotation.x = -Math.PI / 2;
+    contact.position.y = 0.012;
+    contact.renderOrder = 1;
+    root.add(contact);
+
+    // Kafa önce üretilir: saç/kep ölçüleri kafanın gerçek boyutlarından gelir.
+    const head = buildHeadGeometry({
+      skin: definition.colors.skin,
+      hair: definition.colors.hair
+    });
     const bodySegments = buildBodySegments({
       height: definition.height,
       girth: definition.girth,
-      colors: definition.colors
+      colors: definition.colors,
+      hairStyle: definition.hairStyle || 'short',
+      headSize: head.dimensions
     });
 
     const joints = new Map();
@@ -108,12 +159,8 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       joints.set(segment.name, joint);
 
       if (segment.name === 'head') {
-        const head = buildHeadGeometry({
-          skin: definition.colors.skin,
-          hair: definition.colors.hair
-        });
         const geometry = headGeometryFor(head);
-        headMesh = new THREE.Mesh(geometry, materials.get('kitSolid'));
+        headMesh = new THREE.Mesh(geometry, materials.get('npcBody') || materials.get('kitSolid'));
         headMesh.name = `head:${definition.id}`;
         headMesh.position.set(0, head.dimensions.height * 0.5, 0);
         headMesh.castShadow = Boolean(quality.shadows);
@@ -123,8 +170,9 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
         totalTris += head.triCount;
 
         // Gözler: ak + iris + göz kapağı
-        const eyeRadius = head.dimensions.width * 0.115;
-        const eyeZ = head.dimensions.depth * 0.42;
+        const eyeRadius = head.dimensions.width * 0.11;
+        eyes.radius = eyeRadius;
+        const eyeZ = head.dimensions.depth * 0.45;
         const eyeX = head.dimensions.width * 0.19;
         const eyeY = head.dimensions.height * 0.56;
         for (const side of [-1, 1]) {
@@ -140,10 +188,15 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
           joint.add(iris);
           disposables.push(irisGeo);
 
-          const lidGeo = new THREE.BoxGeometry(eyeRadius * 2.3, eyeRadius * 1.1, eyeRadius * 0.9);
-          const lidMat = materials.get('kitSolid');
+          // Göz kapağı: yuvarlatılmış kapak (kutu değil) — kırpma sırasında
+          // göz küresini örter, açıkken üst kapak kıvrımı gibi durur.
+          const lidGeo = new THREE.SphereGeometry(eyeRadius * 1.14, 12, 8);
+          lidGeo.scale(1, 0.5, 1);
+          const lidMat = materials.get('npcBody') || materials.get('kitSolid');
           const lid = new THREE.Mesh(lidGeo, lidMat);
-          const lidColor = new THREE.Color(0xd7a074);
+          // Kapak rengi NPC'nin kendi ten renginden gelir (sabit ten rengi yok).
+          const skinRgb = rgbOf(definition.colors?.skin || 'skin');
+          const lidColor = new THREE.Color(skinRgb[0], skinRgb[1], skinRgb[2]).multiplyScalar(0.94);
           const colors = new Float32Array(lidGeo.attributes.position.count * 3);
           for (let i = 0; i < colors.length; i += 3) {
             colors[i] = lidColor.r;
@@ -151,8 +204,8 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
             colors[i + 2] = lidColor.b;
           }
           lidGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-          lid.position.set(side * eyeX, eyeY + eyeRadius * 0.95, eyeZ);
-          lid.rotation.x = -0.35;
+          lid.position.set(side * eyeX, eyeY + eyeRadius * 0.66, eyeZ + eyeRadius * 0.12);
+          lid.rotation.x = -0.28;
           lid.userData.baseY = lid.position.y;
           joint.add(lid);
           disposables.push(lidGeo);
@@ -166,7 +219,7 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       if (!segment.parts.length) continue;
       const key = `${definition.id}:${segment.name}`;
       const built = segments.get(segment.parts, key);
-      const mesh = new THREE.Mesh(built.geometry, materials.get('kitSolid'));
+      const mesh = new THREE.Mesh(built.geometry, materials.get('npcBody') || materials.get('kitSolid'));
       mesh.castShadow = Boolean(quality.shadows);
       mesh.receiveShadow = false;
       joint.add(mesh);
@@ -176,6 +229,7 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
     humans.push({
       definition,
       root,
+      contact,
       joints,
       headMesh,
       eyes,
@@ -274,8 +328,26 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       if (hairJoint) {
         hairJoint.rotation.copy(headJoint ? headJoint.rotation : new THREE.Euler());
       }
-      // Gövde zıplaması
-      root.position.y += walking ? Math.abs(Math.sin(human.walkPhase)) * 0.012 : 0;
+      // Yere basma: en gergin bacağın bileği duruş yüksekliğinde kalacak şekilde
+      // kök dikeyde kaydırılır (iki bacaklı basit IK). Bacak bükülünce ayak
+      // havada süzülmez, gövde insan gibi hafifçe alçalır.
+      if (thighL && thighR && shinL && shinR && footL && footR) {
+        const drop = (thigh, shin, foot) => {
+          const a = thigh.rotation.x;
+          const b = shin.rotation.x;
+          const upper = thigh.position.y - shin.position.y;
+          const lower = shin.position.y - foot.position.y;
+          return upper * Math.cos(a) + lower * Math.cos(a + b) - (upper + lower);
+        };
+        const offset = Math.max(drop(thighL, shinL, footL), drop(thighR, shinR, footR));
+        if (offset < 0) {
+          root.position.y += offset;
+          // Temas gölgesi zeminde kalır (kök alçalsa da yere yapışık).
+          human.contact.position.y = 0.012 - offset;
+        } else {
+          human.contact.position.y = 0.012;
+        }
+      }
 
       // Konuşma + ifade
       const isTalking = talkId === human.definition.id;
@@ -297,8 +369,7 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       const blinkAmount = human.blinkTimer > 0 ? 0 : Math.max(0, 1 - Math.abs(human.blinkTimer + 0.075) / 0.075);
       for (const lid of human.eyes.lids) {
         // Kırpma: kapak aşağı iner ve dikey olarak büyür (göz kapanır).
-        lid.position.y = lid.userData.baseY - blinkAmount * 0.014;
-        lid.scale.y = 1 + blinkAmount * 1.1;
+        lid.position.y = lid.userData.baseY - blinkAmount * (human.eyes.radius || 0.014) * 1.9;
       }
 
       applyExpression(human, human.walkPhase, human.talking, distance);
@@ -312,6 +383,8 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
     humans.length = 0;
     for (const geometry of disposables) geometry.dispose();
     disposables.length = 0;
+    shadowTexture.dispose();
+    shadowMaterial.dispose();
     segments.dispose();
   }
 

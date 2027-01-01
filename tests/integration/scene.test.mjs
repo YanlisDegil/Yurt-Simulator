@@ -156,7 +156,7 @@ test("NPC görselleri: 3 karakter, morph target'lı kafa, yürüyüş animasyonu
 
   assert.equal(visuals.stats.npcs, 3);
   assert.equal(visuals.stats.morphTargets, HEAD_MORPH_NAMES.length);
-  assert.ok(visuals.stats.triangles > 1000 && visuals.stats.triangles < 24000, `üçgen ${visuals.stats.triangles}`);
+  assert.ok(visuals.stats.triangles > 1000 && visuals.stats.triangles < 36000, `üçgen ${visuals.stats.triangles}`);
 
   const heads = [];
   visuals.group.traverse((object) => {

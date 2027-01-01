@@ -137,3 +137,22 @@ test('kit kitaplığı deterministik (aynı ölçü → aynı geometri)', () => 
   const wide = buildKitGeometry(KIT_BUILDERS.bookshelf({ type: 'bookshelf', w: w + 0.4, d, h }).parts);
   assert.ok(wide.triCount > first.triCount, 'geniş kitaplıkta daha çok kitap olmalı');
 });
+
+test('kit: elipsoid primitifi — hacim, üçgen bütçesi, ölçek duyarlılığı', () => {
+  const unit = buildKitGeometry([{ shape: 'ellipsoid', mat: 'solid', c: [0, 1, 0], r: [0.2, 0.3, 0.1] }]);
+  assert.ok(unit.triCount > 0, 'elipsoid boş');
+  assert.ok(unit.triCount <= 200, `elipsoid ${unit.triCount} üçgen (bütçe 200)`);
+  // Yarıçaplar eksenlere doğru uzanır: kutu sınırları r ile örtüşür.
+  const [minX, minY, minZ] = unit.bbox.min;
+  const [maxX, maxY, maxZ] = unit.bbox.max;
+  assert.ok(Math.abs(minX + 0.2) < 0.02 && Math.abs(maxX - 0.2) < 0.02, `x ${minX}..${maxX}`);
+  assert.ok(Math.abs(minY - 0.7) < 0.02 && Math.abs(maxY - 1.3) < 0.02, `y ${minY}..${maxY}`);
+  assert.ok(Math.abs(minZ + 0.1) < 0.02 && Math.abs(maxZ - 0.1) < 0.02, `z ${minZ}..${maxZ}`);
+  // Küreden farklı: basık eksende tepe noktaları ölçeklenir (kutu değil, yumuşak hacim)
+  const sphere = buildKitGeometry([{ shape: 'sphere', mat: 'solid', c: [0, 1, 0], r: 0.2 }]);
+  assert.ok(Math.abs(unit.bbox.max[1] - sphere.bbox.max[1]) > 0.05, 'elipsoid küreyle aynı');
+  // Deterministik
+  const again = buildKitGeometry([{ shape: 'ellipsoid', mat: 'solid', c: [0, 1, 0], r: [0.2, 0.3, 0.1] }]);
+  assert.deepEqual(again.groups[0].positions.slice(0, 24), unit.groups[0].positions.slice(0, 24));
+  assert.equal(again.triCount, unit.triCount);
+});

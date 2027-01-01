@@ -67,8 +67,10 @@ durağı kullanılır, bu yüzden tablo eksik olsa da sistem çökmez.
 
 `src/world/npc-geometry.js` (saf, `three` bağımlılığı yok):
 
-- Enlem/boylam ızgarası (LAT 16 × LON 20) → **600 üçgen / 357 vertex**, `HEAD_BUDGET
-  { maxTriangles: 1200, morphTargets: 24 }` içinde.
+- Enlem/boylam ızgarası (LAT 22 × LON 26) → **1.092 üçgen**, `HEAD_BUDGET
+  { maxTriangles: 1200, morphTargets: 24 }` içinde. Göz çukuru hafif içe çöker,
+  kaş ince bant olarak vertex rengiyle işlenir; göz akı/iris/kapak ayrı mesh'tir
+  (kapak yuvarlatılmış, kırpma animasyonu `position.y` + ölçek ile).
 - 24 ARKit benzeri hedef: `jawOpen`, `mouthSmile`, `mouthFrown`, `mouthPucker`,
   `mouthLeft`, `mouthRight`, `browInnerUp`, `browDown`, `eyeBlinkL/R`, `eyeSquint`,
   `eyeWide`, `noseSneer`, `cheekPuff`, `cheekSquint`, `lipPress`, `tongueOut` vb.
@@ -76,9 +78,17 @@ durağı kullanılır, bu yüzden tablo eksik olsa da sistem çökmez.
   (bütçe 5 cm); ağız/kaş hedefleri ensedeki vertex'lere dokunmaz (bölgesel test).
 - `expressionWeights({talking, time, smile, brow, blink})` → 0…1 ağırlıklar; konuşurken
   çene zamanla değişir, göz kırpma periyodik, gülümseme/kafa eğimi konuşma metnine bağlı.
-- `buildBodySegments({height, girth, colors})` → 14 segment (pelvis, gövde, kafa, saç,
-  2×kol/ön kol/bacak/baldır/ayak); parçalar `kit-geometry.js` üzerinden üretilir, yani
-  görsel ve GLB **aynı** üreticiden gelir.
+- `buildBodySegments({height, girth, colors, hairStyle, headSize})` → 14 segment
+  (pelvis, gövde, kafa, saç, 2×kol/ön kol/bacak/baldır/ayak); parçalar
+  `kit-geometry.js` üzerinden üretilir, yani görsel ve GLB **aynı** üreticiden gelir.
+- **Anatomik oranlar** (boyun kesri): kalça `0.52H`, omuz `0.815H`, çene `0.836H`,
+  diz `0.285H`, ayak bileği `0.055H`. Uzuvlar konik silindir (r→rTop), eklemler küre,
+  gövde/kalça/baldır/ayakkabı **elipsoid** (`shape:'ellipsoid'`, `seg` ile yumuşatılır).
+  Eller (avuç + başparmak + parmak bloğu) ve ayakkabı (taban + gövde + burun + topuk)
+  ayrı parçalardır; ayakkabı tabanı **y=0**'a basar.
+- `hairStyle`: `short | buzz | ponytail | bun | cap`. Ölçüler kafa geometrisinden
+  (`headSize`) gelir, göz hattının (`0.56·Hh`) üstünde başlar → yüzü kapatmaz.
+- Gövde bütçesi: **6.796 üçgen** (test sınırı 9.000).
 
 ## 5. GLB hattı (NPC)
 
@@ -89,13 +99,13 @@ npm run assets:validate   # hepsini yeniden üretip diskle karşılaştırır + 
 
 | Dosya | Kafa | Gövde | Hedef | Boyut |
 |---|---|---|---|---|
-| `public/models/npc/sefa.glb` | 600 üçgen | 852 üçgen | 24 | ~170 KB |
-| `public/models/npc/semih.glb` | 600 | 852 | 24 | ~170 KB |
-| `public/models/npc/kemal.glb` | 600 | 852 | 24 | ~170 KB |
+| `public/models/npc/sefa.glb` | 1.092 üçgen | 6.796 üçgen | 24 | ~461 KB |
+| `public/models/npc/semih.glb` | 1.092 | 6.796 | 24 | ~461 KB |
+| `public/models/npc/kemal.glb` | 1.092 | 6.796 | 24 | ~461 KB |
 
 Doğrulayıcı (`tools/assets/validate-npc.mjs`) şunları denetler: GLB başlığı/uzunluğu,
 20–30 blendshape, `weights` uzunluğu = hedef sayısı, her hedef accessor'ı POSITION ile
-aynı vertex sayısında, delta ≤ 5 cm, üçgen ≤ 8 000, dosya ≤ 400 KB, harici URI/gömülü
+aynı vertex sayısında, delta ≤ 5 cm, üçgen ≤ 9 000, dosya ≤ 600 KB, harici URI/gömülü
 görsel yok, hedef isimleri çalışma zamanı listesiyle **birebir aynı**, toplam boy
 tanıma %15 içinde. Hedef isimleri `mesh.extras.targetNames` ve
 `node.weights` üzerinden taşınır; Blender'a aktarımda blendshape'ler `Shape Keys`

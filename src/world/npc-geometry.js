@@ -41,8 +41,10 @@ export const HEAD_MORPH_NAMES = Object.freeze([
   'tongueOut'
 ]);
 
-const LAT = 16;
-const LON = 20;
+// Yüz çözünürlüğü: 22 × 26 → 1.092 üçgen (bütçe 1.200). Dudak/kaş/göz
+// çukuru vertex rengiyle işlendiği için çözünürlük doğrudan ifade kalitesi.
+const LAT = 22;
+const LON = 26;
 
 function clamp(value, min, max) {
   return value < min ? min : value > max ? max : value;
@@ -56,12 +58,14 @@ function regionWeights(u, v, w) {
   const lipCorner =
     fall(Math.abs(Math.abs(u) - 0.42), 0.15) * fall(Math.abs(v + 0.5), 0.2) * clamp(w * 1.6, 0, 1);
   const jaw = fall(Math.abs(v + 0.85), 0.45) * clamp((w + 0.2) * 1.2, 0, 1);
+  // Kaş: gözün üstünde ince yatay bant (u ekseninde 0.32, v 0.32)
   const brow =
-    fall(Math.abs(u + (u > 0 ? -0.32 : 0.32)), 0.28) *
-    fall(Math.abs(v - 0.42), 0.18) *
+    fall(Math.abs(Math.abs(u) - 0.34), 0.16) *
+    fall(Math.abs(v - 0.34), 0.075) *
     clamp(w * 2.2, 0, 1);
+  // Göz çukuru: irisin çevresinde YUMUŞAK gölge (geniş siyah maske değil)
   const eye =
-    fall(Math.abs(Math.abs(u) - 0.42), 0.23) * fall(Math.abs(v - 0.18), 0.16) * clamp(w * 2, 0, 1);
+    fall(Math.abs(Math.abs(u) - 0.38), 0.14) * fall(Math.abs(v - 0.1), 0.11) * clamp(w * 2, 0, 1);
   const cheek =
     fall(Math.abs(Math.abs(u) - 0.5), 0.3) * fall(Math.abs(v + 0.18), 0.3) * clamp(w * 1.4, 0, 1);
   const nose = fall(Math.abs(u), 0.16) * fall(Math.abs(v + 0.12), 0.18) * clamp(w * 2.4, 0, 1);
@@ -120,6 +124,9 @@ export function buildHeadGeometry({ width = 0.19, height = 0.25, depth = 0.21, s
       const v = y / ry;
       const w = z / rz;
       const region = regionWeights(u, v, w);
+      // Göz çukuru: yüzey hafif içe çöker → göz küresi yuvaya oturur,
+      // kaş/göz çevresi gölgesi doğal okunur (düz yumurta yüz olmaz).
+      if (z > 0) z -= region.eye * 0.007;
 
       // Renk: dudak, kaş, göz çukuru, burun deliği
       let color = skinRgb;
@@ -127,12 +134,13 @@ export function buildHeadGeometry({ width = 0.19, height = 0.25, depth = 0.21, s
       if (region.mouth > 0.35) {
         color = lipRgb;
         mix = clamp((region.mouth - 0.35) * 2.4, 0, 1);
-      } else if (region.brow > 0.45) {
+      } else if (region.brow > 0.4) {
         color = hairRgb;
-        mix = clamp((region.brow - 0.45) * 2.6, 0, 1);
-      } else if (region.eye > 0.5) {
-        color = hairRgb;
-        mix = clamp((region.eye - 0.5) * 2.2, 0, 1) * 0.85;
+        mix = clamp((region.brow - 0.4) * 2.4, 0, 1) * 0.7;
+      } else if (region.eye > 0.35) {
+        // Göz çukuru gölgesi: ten renginin koyusu, tam siyah değil
+        color = shadowRgb;
+        mix = clamp((region.eye - 0.35) * 1.4, 0, 1) * 0.42;
       } else if (region.cheek > 0.55) {
         color = shadowRgb;
         mix = 0.25;
@@ -290,119 +298,279 @@ export function buildMorphTargets(positions, rx, ry, rz) {
 }
 
 /**
- * Vücut segmentleri (iskelet yerine eklem hiyerarşisi):
- * her segment kendi pivotuna göre döner; kit parça biçimini kullanır.
+ * GÖVDE — insan anatomisi (Tur D+, kullanıcı: "NPC'ler insana benzesin").
+ *
+ * Önceki sürüm kutular ve tek yarıçaplı silindirlerden oluşuyordu; gövde
+ * "robot" gibi duruyordu. Bu sürüm gerçek oranlarla kurulur:
+ *   • baş yüksekliği H/8, omuz hattı 0.81H, kalça 0.52H, diz 0.28H,
+ *   • göğüs/kalça/baldır **elipsoid** hacimler (organik silüet),
+ *   • uzuvlar **konik** (omuz→dirsek, kalça→diz incelir), eklemler küre,
+ *   • boyun, eller (avuç + başparmak + parmaklar), ayakkabı (taban + burun),
+ *   • giysi detayları: yaka, düğmeler, kemer, kol ağzı, önlük, etek ucu.
+ *
+ * Bütçe: gövde < 6.000 üçgen (test: npc-face).
  */
-export function buildBodySegments({ height = 1.78, girth = 1, colors = {} } = {}) {
+export function buildBodySegments({
+  height = 1.78,
+  girth = 1,
+  colors = {},
+  hairStyle = 'short',
+  headSize = { width: 0.19, height: 0.25, depth: 0.21 }
+} = {}) {
+  const g = girth;
+  const skin = colors.skin || 'skin';
   const shirt = colors.shirt || 'uniform';
   const trousers = colors.trousers || 'black';
-  const skin = colors.skin || 'skin';
   const shoes = colors.shoes || 'shoes';
   const hair = colors.hair || 'hair';
+  const apron = colors.apron || shirt;
+  const style = HAIR_STYLES.includes(hairStyle) ? hairStyle : 'short';
 
-  const hipY = height * 0.52;
-  const shoulderY = height * 0.82;
-  const neckY = height * 0.86;
-  const headH = height * 0.13;
-  const legLen = hipY;
-  const armLen = height * 0.16;
+  // --- İskelet ölçüleri (insan oranları) ---
+  const hipY = height * 0.52; // kalça eklemi
+  const shoulderY = height * 0.815; // omuz hattı
+  const headPivotY = height * 0.836; // boyun üstü (çene hizası)
+  const headH = height * 0.128;
+  const hat = headSize;
+  const chestY = height * 0.7;
+  const waistY = height * 0.6;
+  const kneeY = height * 0.285;
+  const ankleY = height * 0.055;
+  const shoulderX = 0.152 * g; // omuz eklemi (deltoid merkezi)
+  const hipX = 0.085 * g; // bacak ekseni
+  const upperArm = shoulderY - height * 0.63; // omuz → dirsek
+  const foreArm = height * 0.63 - height * 0.48; // dirsek → bilek
+  const thighLen = hipY - kneeY;
+  const shinLen = kneeY - ankleY;
 
-  return [
+  const part = (shape, mat, c, extra = {}) => ({ shape, mat, c, ...extra });
+  // Organik hacimlerde daha yüksek bölüntü (mobilya varsayılanı 6×12 / 5×8).
+  const smooth = (p) =>
+    p.shape === 'ellipsoid' ? { ...p, seg: [8, 14] } : p.shape === 'sphere' ? { ...p, seg: [8, 12] } : p;
+
+  const segments = [
     {
       name: 'pelvis',
       pivot: [0, hipY, 0],
       parts: [
-        { shape: 'box', mat: trousers, c: [0, -0.03, 0], s: [0.3 * girth, 0.16, 0.2 * girth] }
+        // Kalça hacmi: elipsoid + iki kalça yumrusu
+        part('ellipsoid', trousers, [0, -0.02, 0], { r: [0.142 * g, 0.1, 0.092 * g] }),
+        part('sphere', trousers, [-0.068 * g, -0.052, 0], { r: 0.055 }),
+        part('sphere', trousers, [0.068 * g, -0.052, 0], { r: 0.055 }),
+        // Kemer
+        part('cyl', 'black', [0, 0.055, 0], { r: 0.138 * g, rTop: 0.136 * g, h: 0.03 }),
+        part('box', 'metal', [0, 0.055, 0.095 * g], { s: [0.04, 0.03, 0.012] })
       ]
     },
     {
       name: 'torso',
       pivot: [0, hipY, 0],
       parts: [
-        // Gövde: bele doğru daralan tek gövde + omuz çizgisi (kutu siluetini kırar).
-        { shape: 'box', mat: shirt, c: [0, 0.13, 0], s: [0.31 * girth, 0.32, 0.2 * girth] },
-        { shape: 'box', mat: shirt, c: [0, shoulderY - hipY - 0.02, 0], s: [0.4 * girth, 0.09, 0.22 * girth] },
-        { shape: 'cyl', mat: skin, c: [0, shoulderY - hipY + 0.04, 0], r: 0.05, h: 0.07 },
-        { shape: 'box', mat: colors.apron || shirt, c: [0, 0.04, 0.1 * girth], s: [0.2 * girth, 0.2, 0.012] }
+        // Bel (dar) → göğüs kafesi (geniş): iki elipsoid üst üste binerek
+        // Omurga eğrisi hissi verir.
+        part('ellipsoid', shirt, [0, waistY - hipY - 0.01, 0], { r: [0.116 * g, 0.1, 0.082 * g] }),
+        part('ellipsoid', shirt, [0, (waistY + chestY) * 0.5 - hipY + 0.02, 0], { r: [0.136 * g, 0.115, 0.09 * g] }),
+        part('ellipsoid', shirt, [0, chestY - hipY + 0.05, 0], { r: [0.152 * g, 0.14, 0.096 * g] }),
+        // Omuz başları (deltoid)
+        part('ellipsoid', shirt, [-shoulderX, shoulderY - hipY - 0.022, 0], { r: [0.052, 0.058, 0.058] }),
+        part('ellipsoid', shirt, [shoulderX, shoulderY - hipY - 0.022, 0], { r: [0.052, 0.058, 0.058] }),
+        // Trapez: boyun → omuz geçişini dolduran yassı kas kütlesi (omuz
+        // başları gövdeden kopuk görünmesin)
+        part('ellipsoid', shirt, [0, shoulderY - hipY - 0.04, -0.004], { r: [0.134 * g, 0.062, 0.08 * g] }),
+        // Köprücük kemiği hattı + gömlek yakası
+        part('cyl', shirt, [0, shoulderY - hipY + 0.032, 0], { r: 0.052, rTop: 0.047, h: 0.05 }),
+        part('box', shirt, [0, shoulderY - hipY + 0.018, 0.05 * g], { s: [0.088, 0.032, 0.018] }),
+        // Boyun (ten rengi)
+        part('cyl', skin, [0, shoulderY - hipY + 0.062, -0.004], { r: 0.048, rTop: 0.042, h: 0.09 }),
+        // Gömlek eteği ve düğmeler
+        part('box', shirt, [0, 0.032, 0], { s: [0.25 * g, 0.058, 0.17 * g] }),
+        part('box', 'trim', [0, chestY - hipY + 0.02, 0.099 * g], { s: [0.012, 0.012, 0.008] }),
+        part('box', 'trim', [0, waistY - hipY + 0.02, 0.09 * g], { s: [0.012, 0.012, 0.008] }),
+        // Önlük (kantinci/personel): göğüs önlüğü + etek + askılar
+        part('box', apron, [0, chestY - hipY - 0.02, 0.106 * g], { s: [0.14 * g, 0.26, 0.01] }),
+        part('box', apron, [0, 0.01, 0.098 * g], { s: [0.185 * g, 0.26, 0.01] }),
+        part('box', apron, [-0.058 * g, chestY - hipY + 0.115, 0.108 * g], { s: [0.022, 0.15, 0.008] }),
+        part('box', apron, [0.058 * g, chestY - hipY + 0.115, 0.108 * g], { s: [0.022, 0.15, 0.008] })
       ]
     },
     {
       name: 'head',
-      pivot: [0, shoulderY + 0.075, 0],
+      pivot: [0, headPivotY, 0],
       height: headH,
       parts: [] // kafa ayrı geometri (morph target'lı)
     },
     {
       name: 'hair',
-      pivot: [0, shoulderY + 0.075, 0],
-      parts: [
-        { shape: 'sphere', mat: hair, c: [0, headH * 0.42, -0.01], r: headH * 0.58, squash: 0.92 },
-        { shape: 'box', mat: hair, c: [0, headH * 0.2, -0.1], s: [headH * 0.9, headH * 0.5, headH * 0.3] }
-      ]
+      pivot: [0, headPivotY, 0],
+      parts: hairParts(style, hat, hair, skin)
     },
     {
       name: 'armLeft',
-      pivot: [-0.215 * girth, shoulderY - 0.02, 0],
+      pivot: [-shoulderX, shoulderY, 0],
       parts: [
-        { shape: 'cyl', mat: shirt, c: [0, -armLen * 0.5, 0], r: 0.048, h: armLen },
-        { shape: 'sphere', mat: shirt, c: [0, 0, 0], r: 0.055, squash: 0.9 }
+        part('cyl', shirt, [0, -upperArm * 0.5, 0], { r: 0.045, rTop: 0.037, h: upperArm }),
+        // Kol ağzı
+        part('cyl', shirt, [0, -upperArm + 0.018, 0], { r: 0.038, rTop: 0.037, h: 0.026 })
       ]
     },
     {
       name: 'forearmLeft',
-      pivot: [-0.215 * girth, shoulderY - 0.02 - armLen, 0],
+      pivot: [-shoulderX, shoulderY - upperArm, 0],
       parts: [
-        { shape: 'cyl', mat: skin, c: [0, -armLen * 0.45, 0], r: 0.042, h: armLen * 0.9 },
-        { shape: 'box', mat: skin, c: [0, -armLen * 0.95, 0], s: [0.075, 0.1, 0.055] }
+        part('sphere', skin, [0, 0, 0], { r: 0.036 }),
+        part('cyl', skin, [0, -foreArm * 0.5, 0], { r: 0.037, rTop: 0.028, h: foreArm }),
+        ...handParts(skin, -foreArm)
       ]
     },
     {
       name: 'armRight',
-      pivot: [0.215 * girth, shoulderY - 0.02, 0],
+      pivot: [shoulderX, shoulderY, 0],
       parts: [
-        { shape: 'cyl', mat: shirt, c: [0, -armLen * 0.5, 0], r: 0.048, h: armLen },
-        { shape: 'sphere', mat: shirt, c: [0, 0, 0], r: 0.055, squash: 0.9 }
+        part('cyl', shirt, [0, -upperArm * 0.5, 0], { r: 0.045, rTop: 0.037, h: upperArm }),
+        // Kol ağzı
+        part('cyl', shirt, [0, -upperArm + 0.018, 0], { r: 0.038, rTop: 0.037, h: 0.026 })
       ]
     },
     {
       name: 'forearmRight',
-      pivot: [0.215 * girth, shoulderY - 0.02 - armLen, 0],
+      pivot: [shoulderX, shoulderY - upperArm, 0],
       parts: [
-        { shape: 'cyl', mat: skin, c: [0, -armLen * 0.45, 0], r: 0.042, h: armLen * 0.9 },
-        { shape: 'box', mat: skin, c: [0, -armLen * 0.95, 0], s: [0.075, 0.1, 0.055] }
+        part('sphere', skin, [0, 0, 0], { r: 0.036 }),
+        part('cyl', skin, [0, -foreArm * 0.5, 0], { r: 0.037, rTop: 0.028, h: foreArm }),
+        ...handParts(skin, -foreArm)
       ]
     },
     {
       name: 'thighLeft',
-      pivot: [-0.085 * girth, hipY, 0],
-      parts: [{ shape: 'cyl', mat: trousers, c: [0, -legLen * 0.25, 0], r: 0.075, h: legLen * 0.5 }]
+      pivot: [-hipX, hipY, 0],
+      parts: [
+        part('sphere', trousers, [0, -0.008, 0], { r: 0.074 }),
+        part('cyl', trousers, [0, -thighLen * 0.5, 0], { r: 0.075, rTop: 0.055, h: thighLen })
+      ]
     },
     {
       name: 'shinLeft',
-      pivot: [-0.085 * girth, hipY - legLen * 0.5, 0],
-      parts: [{ shape: 'cyl', mat: trousers, c: [0, -legLen * 0.24, 0], r: 0.062, h: legLen * 0.48 }]
+      pivot: [-hipX, kneeY, 0],
+      parts: [
+        part('sphere', trousers, [0, 0, 0], { r: 0.052 }),
+        part('cyl', trousers, [0, -shinLen * 0.5, 0], { r: 0.054, rTop: 0.036, h: shinLen }),
+        // Baldır hacmi
+        part('ellipsoid', trousers, [0, -shinLen * 0.3, -0.012], { r: [0.046, 0.075, 0.042] })
+      ]
     },
     {
       name: 'footLeft',
-      pivot: [-0.085 * girth, 0.07, 0],
-      parts: [{ shape: 'box', mat: shoes, c: [0, -0.03, 0.045], s: [0.1, 0.07, 0.24] }]
+      pivot: [-hipX, ankleY, 0],
+      parts: shoeParts(shoes, ankleY)
     },
     {
       name: 'thighRight',
-      pivot: [0.085 * girth, hipY, 0],
-      parts: [{ shape: 'cyl', mat: trousers, c: [0, -legLen * 0.25, 0], r: 0.075, h: legLen * 0.5 }]
+      pivot: [hipX, hipY, 0],
+      parts: [
+        part('sphere', trousers, [0, -0.008, 0], { r: 0.074 }),
+        part('cyl', trousers, [0, -thighLen * 0.5, 0], { r: 0.075, rTop: 0.055, h: thighLen })
+      ]
     },
     {
       name: 'shinRight',
-      pivot: [0.085 * girth, hipY - legLen * 0.5, 0],
-      parts: [{ shape: 'cyl', mat: trousers, c: [0, -legLen * 0.24, 0], r: 0.062, h: legLen * 0.48 }]
+      pivot: [hipX, kneeY, 0],
+      parts: [
+        part('sphere', trousers, [0, 0, 0], { r: 0.052 }),
+        part('cyl', trousers, [0, -shinLen * 0.5, 0], { r: 0.054, rTop: 0.036, h: shinLen }),
+        part('ellipsoid', trousers, [0, -shinLen * 0.3, -0.012], { r: [0.046, 0.075, 0.042] })
+      ]
     },
     {
       name: 'footRight',
-      pivot: [0.085 * girth, 0.07, 0],
-      parts: [{ shape: 'box', mat: shoes, c: [0, -0.03, 0.045], s: [0.1, 0.07, 0.24] }]
+      pivot: [hipX, ankleY, 0],
+      parts: shoeParts(shoes, ankleY)
     }
   ];
+
+  // Yumuşak hacimler: elipsoid/küre parçaları daha yüksek bölüntüyle üretilir.
+  return segments.map((segment) => ({ ...segment, parts: segment.parts.map(smooth) }));
+}
+
+/** El: avuç + başparmak + dört parmak bloğu (bileğin altında). */
+function handParts(skin, y) {
+  return [
+    { shape: 'ellipsoid', mat: skin, c: [0, y - 0.028, 0.004], r: [0.028, 0.04, 0.022] },
+    // Başparmak
+    { shape: 'cyl', mat: skin, c: [0.024, y - 0.032, 0.016], r: 0.01, rTop: 0.008, h: 0.048, rot: [0.3, 0, -0.5] },
+    // Parmaklar (tek blok + iki yiv)
+    { shape: 'box', mat: skin, c: [0, y - 0.066, 0.006], s: [0.05, 0.044, 0.026] },
+    { shape: 'box', mat: skin, c: [0, y - 0.082, 0.011], s: [0.044, 0.016, 0.022] }
+  ];
+}
+
+/** Ayakkabı: taban + üst + burun + topuk. Taban YERE BASAR (y = 0). */
+function shoeParts(shoes, ankleY = 0.1) {
+  const ground = -ankleY; // ayak pivotundan yere olan mesafe
+  return [
+    // Taban (yere tam basar)
+    { shape: 'box', mat: 'black', c: [0, ground + 0.012, 0.035], s: [0.1, 0.024, 0.255] },
+    // Üst gövde (elipsoid burun ve topukla birleşir)
+    { shape: 'ellipsoid', mat: shoes, c: [0, ground + 0.052, 0.03], r: [0.049, 0.05, 0.115] },
+    // Burun (yuvarlak)
+    { shape: 'sphere', mat: shoes, c: [0, ground + 0.035, 0.128], r: 0.042, squash: 0.75 },
+    // Topuk
+    { shape: 'box', mat: 'black', c: [0, ground + 0.03, -0.062], s: [0.092, 0.032, 0.062] },
+    // Bağcık detayı
+    { shape: 'box', mat: 'paper', c: [0, ground + 0.095, 0.022], s: [0.042, 0.008, 0.075] }
+  ];
+}
+
+/**
+ * Saç / kafa örtüsü. Ölçüler KAFA geometrisinden gelir.
+ *
+ * Kafa uzayı: y = 0 çene, y = height tepe; +z yüz tarafı; göz hattı ≈ 0.56·height.
+ * Tüm saç/kep parçaları göz hattının ÜSTÜNDE başlar; böylece yüz (göz, kaş,
+ * burun, ağız) hiçbir stilde kapanmaz.
+ */
+function hairParts(style, headSize, hair, skin) {
+  const W = headSize.width;
+  const Hh = headSize.height;
+  const D = headSize.depth;
+  // Kafatasını saran temel saç kabuğu (tepeden enseye)
+  const cap = { shape: 'ellipsoid', mat: hair, c: [0, Hh * 0.83, -D * 0.04], r: [W * 0.505, Hh * 0.21, D * 0.5] };
+  const back = { shape: 'ellipsoid', mat: hair, c: [0, Hh * 0.52, -D * 0.36], r: [W * 0.46, Hh * 0.28, D * 0.2] };
+  // Şakak saçı: yalnız kulak hizasında, yüzün yanında ince şerit
+  const sides = [
+    { shape: 'ellipsoid', mat: hair, c: [-W * 0.46, Hh * 0.6, -D * 0.2], r: [W * 0.06, Hh * 0.13, D * 0.14] },
+    { shape: 'ellipsoid', mat: hair, c: [W * 0.46, Hh * 0.6, -D * 0.2], r: [W * 0.06, Hh * 0.13, D * 0.14] }
+  ];
+  switch (style) {
+    case 'buzz':
+      // Kısa kesim: kafaya yapışık ince tabaka, şakaklar kazınmış
+      return [
+        { shape: 'ellipsoid', mat: hair, c: [0, Hh * 0.8, -D * 0.05], r: [W * 0.495, Hh * 0.2, D * 0.49] },
+        { shape: 'ellipsoid', mat: hair, c: [0, Hh * 0.6, -D * 0.36], r: [W * 0.42, Hh * 0.2, D * 0.16] }
+      ];
+    case 'ponytail': {
+      return [
+        cap,
+        back,
+        ...sides,
+        // At kuyruğu: ense arkasından aşağı sarkan konik örgü + bağ
+        { shape: 'cyl', mat: hair, c: [0, Hh * 0.34, -D * 0.52], r: 0.026, rTop: 0.014, h: Hh * 0.4, rot: [0.34, 0, 0] },
+        { shape: 'sphere', mat: skin, c: [0, Hh * 0.52, -D * 0.5], r: 0.02 }
+      ];
+    }
+    case 'bun':
+      return [cap, back, ...sides, { shape: 'sphere', mat: hair, c: [0, Hh * 0.78, -D * 0.44], r: W * 0.2 }];
+    case 'cap':
+      // Kantinci kepi: kasket + şerit + siperlik (hepsi göz hattının üstünde)
+      return [
+        cap,
+        { shape: 'ellipsoid', mat: 'paper', c: [0, Hh * 0.86, -D * 0.04], r: [W * 0.53, Hh * 0.18, D * 0.53] },
+        { shape: 'cyl', mat: 'paper', c: [0, Hh * 0.75, -D * 0.02], r: W * 0.52, rTop: W * 0.52, h: Hh * 0.08 },
+        { shape: 'box', mat: 'paper', c: [0, Hh * 0.72, D * 0.44], s: [W * 0.66, Hh * 0.03, D * 0.32] },
+        ...sides
+      ];
+    case 'short':
+    default:
+      return [cap, back, ...sides];
+  }
 }
 
 /** İfade hedef ağırlıkları: duruma göre 24 kanalın bir alt kümesi. */
@@ -422,3 +590,5 @@ export function expressionWeights({ talking = false, smile = 0, brow = 0, blink 
 
 export const HEAD_BUDGET = Object.freeze({ maxTriangles: 1200, morphTargets: HEAD_MORPH_NAMES.length });
 export const NPC_COLORS = Object.freeze(['skin', 'lips', 'hair', 'uniform', 'shirt', 'shoes']);
+/** Desteklenen saç/kafa stilleri. Bilinmeyen stil 'short'a düşer. */
+export const HAIR_STYLES = Object.freeze(['short', 'buzz', 'ponytail', 'bun', 'cap']);

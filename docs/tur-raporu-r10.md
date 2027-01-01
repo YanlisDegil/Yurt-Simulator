@@ -69,3 +69,42 @@ SPAWN (−1.90, 5.66) → koridor (0, 5.66) → merdiven başı (0, −8.60)
 1. **NPC bekleme animasyonu**: idle salınım + göz kırpma var; ağırlık aktarmalı gerçek idle klip (ör. Mixamo/CC0) eklenmedi.
 2. **Çamaşır odası**: kurutma askıları ve makineler tamam; ütü masası/kirli-sepet ayrımı yok.
 3. **Pages**: yayın yalnız `main`/`rebuild/**` dalında tetikleniyor; PR #13 birleşince site r11'e güncellenir.
+
+---
+
+# r12 turu — NPC'ler insan gibi, grafik kalitesi
+
+Kullanıcı geri bildirimi: **“NPC'leri insana benzet bu ne böyle, muhteşem bir grafikleri olsun.”**
+Bu turda NPC gövdesi kutu/silindir iskeletten **anatomik, yumuşak hacimli** bir modele çevrildi;
+sahne tarafında temas gölgesi, yere basan yürüyüş ve daha iyi malzeme eklendi.
+
+| # | Konu | Ne yapıldı | Kanıt |
+|---|------|-----------|-------|
+| 5 | **Anatomik oranlar** | Gövde yeniden yazıldı: kalça `0.52H`, omuz `0.815H`, çene `0.836H`, diz `0.285H`, ayak bileği `0.055H`. Önceki sürümde uzuvlar tek kutu/silindirdi; artık her uzuv **koni** (r→rTop daralan), eklemler **küre**, gövde/kalça/baldır **elipsoid**. | `tests/unit/npc-face.test.mjs` → `gövde: insan oranları, yere basan ayaklar, yumuşak hacimler`; gövde **6.796 üçgen** (bütçe 9.000) |
+| 5 | **Yeni `ellipsoid` primitifi** | `kit-geometry.js`'e `addEllipsoid` eklendi (`{shape:'ellipsoid', r:[rx,ry,rz], seg?}`); normal `1/r²` ile ölçeklenir. Varsayılan 6×12 (144 üçgen), NPC'de `seg:[8,14]` ile yumuşatılır. | `tests/unit/kit.test.mjs` → `elipsoid primitifi — hacim, üçgen bütçesi, ölçek duyarlılığı` |
+| 5 | **Gövde ayrıntısı** | Göğüs+karın+bel üç katman (snowman görünümü kırıldı), trapez + deltoid omuz geçişi, köprücük hattı, gömlek yakası/düğmeleri, **önlük** (göğüs + etek + askı), **el** (avuç + başparmak + parmak bloğu), **ayakkabı** (taban + gövde + yuvarlak burun + topuk + bağcık), **boyun**. | `handParts`/`shoeParts`; ayakkabı tabanı **y=0**'a tam basıyor (test) |
+| 5 | **Saç / kafa stilleri** | `hairStyle`: `short`, `buzz`, `ponytail`, `bun`, `cap` (kantinci kepi: kasket + şerit + siperlik). Saç ölçüleri **kafa geometrisinden** gelir; göz hattının (`0.56·Hh`) üstünde başlar → yüz hiçbir stilde kapanmaz. NPC'ler: Sefa `cap`, Semih `buzz`, Kemal `ponytail`. | `HAIR_STYLES`; test `NPC tanımları: geçerli saç stili ve ten rengi taşır` + stillerin üçgen sayıları farklı |
+| 5 | **Yüz** | Kafa çözünürlüğü 16×20 → **22×26** (1.092 üçgen, bütçe 1.200); göz çukuru hafif içe çöker, kaş ince bant olarak vertex rengiyle işlenir (önceki geniş siyah maske kaldırıldı), gözler yuvalarına oturur (`depth·0.45`), göz kapağı kutu yerine **yuvarlatılmış kapak**. | 24 blendshape korunuyor; `npc-face` testleri yeşil |
+| — | **Malzeme** | Yeni `npcBody` materyali: `MeshPhysicalMaterial`, `roughness 0.62`, `sheen 0.35` (deri/kumaş yumuşaklığı), `flatShading:false`. Gövde+kafa+kapak aynı materyali paylaşır. | `tests/integration/scene.test.mjs` NPC görselleri testi |
+| — | **Temas gölgesi** | Her NPC'nin altına yumuşak **gölge diski** (DataTexture, canvas gerekmez); gölge gerçek gölge kapalıyken de karakteri zemine oturtur. | `src/render/npc-render.js` `contactShadowTexture` |
+| — | **Yere basan yürüyüş** | Bacak büküldükçe ayak havada süzülüyordu; iki bacaklı basit IK ile kök dikeyde kaydırılıyor (en gergin bacağın bileği duruş yüksekliğinde kalır), gölge zeminde sabit. | `update()` içindeki `drop()` hesabı |
+| — | **Ten rengi** | Göz kapağı sabit `0xd7a074` yerine NPC'nin `colors.skin` değerinden (`rgbOf`) türetiliyor; ten tonları artık karaktere özel. | `npc-render.js` göz bloğu |
+
+## Doğrulama (r12)
+- `npm test` → **291/291** (+3 test: elipsoid primitifi, anatomi/yere basma, NPC tanım stilleri)
+- `npm run verify` → **194 statik kontrol, 0 başarısız**
+- `npm run assets:build` → 3 NPC GLB (**kafa 1.092 + gövde 6.796 üçgen**, 24 hedef, 461 KB/NPC) + 12 kit GLB
+- `npm run build` → `dist/`, `CACHE_TAG = yurt-2026-12-31-r12`
+- `/tmp/npc.mjs` 16 saatlik simülasyon → **takılma yok**; `/tmp/walk4.mjs` 5 güzergâh → **hepsi geçti**
+- Görsel doğrulama tarayıcısız yapıldı: `/tmp/render-npc.mjs` (yazılımsal rasterizer, PNG) ile 3 NPC önden/yandan ve büst/yüz yakın planında kontrol edildi
+- Önizlemeler: `docs/onizleme/npc-r12-{sefa,semih,kemal}-onizleme.png` — **bunlar tarayıcı ekran görüntüsü değil**, aynı geometriden yazılımsal rasterize edilmiş önizlemelerdir (flat shading; gerçek WebGL çıktısı daha yumuşak). `docs/evidence.md` standardına göre gerçek görünüm hâlâ `DOĞRULANMAMIŞ`.
+
+## Hâlâ açık (dürüst)
+1. **Kumaş kırışıklığı / doku yok**: tüm renkler vertex rengi; gömlek-pantolon kırışıklığı, kumaş dokusu veya normal map eklenmedi (dokulu sürüm için UV + doku üretimi gerekir).
+2. **Yüz ifadesi derinliği**: 24 blendshape ve göz kırpma var; ancak dil/diş, gerçek göz bebeği parlaması ve kırışıklık morph'ları yok. Yakın planda yüz hâlâ “stilize” duruyor.
+3. **Saç telleri**: saç tek parça elipsoid kütle; tel/küme geometrisi veya saç kartı (alpha card) kullanılmadı.
+4. **El parmakları**: parmaklar tek blok + yiv; tek tek parmak eklemi yok (el sallama animasyonu bu yüzden yok).
+5. **Yürüyüş IK'si**: yalnız dikey basma düzeltmesi var; ayak yerinde kaymıyor ama gerçek adım IK'si (foot planting) ve koşma/hız adaptasyonu yok.
+6. **GLB boyutu** 369 KB → **461 KB**/NPC çıktı (bütçe 600 KB). Sebep: gövde 3.832 → 6.796 üçgen. Oyun çalışma zamanı GLB'yi yüklemiyor (prosedürel üretim), dosyalar doğrulama/ihracat içindir.
+7. **Tarayıcı doğrulaması yok**: bu ortamda tarayıcı çalışmadığı için gerçek WebGL çıktısı (gölge yumuşaklığı, materyal sheen, tone mapping) gözle onaylanmadı; yalnızca yazılımsal önizleme ve birim testleri var.
+8. **Pages**: yayın yalnız `main`/`rebuild/**` dalında tetikleniyor; PR birleştirilince site r12'ye güncellenir.

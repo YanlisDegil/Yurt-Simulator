@@ -254,7 +254,7 @@ check('GLB varlıkları yerinde', glbs.length >= 5, `${glbs.length} dosya`);
 const npcDir = join(root, 'public/models/npc');
 const npcFiles = existsSync(npcDir) ? readdirSync(npcDir).filter((f) => f.endsWith('.glb')) : [];
 check('NPC GLB üç karakter', npcFiles.length === 3, `${npcFiles.length} dosya`);
-check('NPC GLB boyutu makul', npcFiles.every((file) => statSync(join(npcDir, file)).size < 400 * 1024));
+check('NPC GLB boyutu makul', npcFiles.every((file) => statSync(join(npcDir, file)).size < 600 * 1024));
 
 // ---- Sonuç ----
 console.log(`\nStatik kontrol: ${pass} geçti, ${failures.length} başarısız`);

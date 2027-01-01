@@ -272,6 +272,19 @@ export function createMaterials({ textureSize = 512, anisotropy = 4 } = {}) {
     // malzeme grubunu temsil eder. Rengi vertex'ten alır (color = beyaz).
     kitSolid: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.72, metalness: 0.02 }),
     kitMetal: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.3, metalness: 0.82 }),
+    // NPC gövdesi: cilt + kumaş tek geometride vertex rengiyle ayrışır. sheen
+    // hafif deri/kumaş yumuşaklığı verir; düşük yansıma plastik görünümü kırar.
+    npcBody: new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.62,
+      metalness: 0,
+      sheen: 0.35,
+      sheenRoughness: 0.75,
+      sheenColor: new THREE.Color(0xffe7d2),
+      clearcoat: 0.0,
+      flatShading: false
+    }),
     kitGlass: new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       vertexColors: true,

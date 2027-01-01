@@ -102,7 +102,7 @@ test('gövde: segment hiyerarşisi ve ölçüler', () => {
     assert.ok(geometry.triCount > 0, `${segment.name}: boş geometri`);
     tris += geometry.triCount;
   }
-  assert.ok(tris < 6000, `gövde ${tris} üçgen (bütçe 6000)`);
+  assert.ok(tris < 9000, `gövde ${tris} üçgen (bütçe 9000)`);
   assert.ok(tris > 200, 'gövde çok basit');
   // Pivot yükseklikleri boy ile orantılı
   const torso = segments.find((segment) => segment.name === 'torso');
@@ -126,4 +126,75 @@ test('ifade ağırlıkları: konuşma ve gülümseme 0..1 aralığında', () => 
   const samples = new Set();
   for (let t = 0; t < 1; t += 0.05) samples.add(expressionWeights({ talking: true, time: t }).jawOpen.toFixed(4));
   assert.ok(samples.size > 5, 'çene animasyonu sabit');
+});
+
+test('gövde: insan oranları, yere basan ayaklar, yumuşak hacimler', async () => {
+  const { HAIR_STYLES } = await import('../../src/world/npc-geometry.js');
+  const H = 1.78;
+  const segments = buildBodySegments({ height: H, girth: 1, colors: {}, hairStyle: 'short' });
+  const byName = new Map(segments.map((segment) => [segment.name, segment]));
+
+  // İskelet oranları (metre cinsinden boy ile ölçekli)
+  const near = (value, expected, tolerance = 0.01) => Math.abs(value - expected) <= tolerance;
+  assert.ok(near(byName.get('pelvis').pivot[1], H * 0.52), 'kalça pivotu');
+  assert.ok(near(byName.get('shinLeft').pivot[1], H * 0.285), 'diz pivotu');
+  assert.ok(near(byName.get('footLeft').pivot[1], H * 0.055), 'ayak bileği pivotu');
+  assert.ok(near(byName.get('head').pivot[1], H * 0.836), 'boyun üstü pivotu (çene hizası)');
+
+  // Dünya uzayında dikey aralık: taban y = 0, tepe ≈ boy
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const segment of segments) {
+    if (!segment.parts.length) continue;
+    const { bbox } = buildKitGeometry(segment.parts);
+    minY = Math.min(minY, bbox.min[1] + segment.pivot[1]);
+    maxY = Math.max(maxY, bbox.max[1] + segment.pivot[1]);
+  }
+  assert.ok(Math.abs(minY) < 0.006, `ayaklar yerde değil: ${minY.toFixed(3)}`);
+  assert.ok(maxY > H * 0.93 && maxY < H * 1.03, `tepe ${maxY.toFixed(3)} (boy ${H})`);
+
+  // Yumuşak hacim: gövdede elipsoid/küre/koni ağırlıklı, kutu tek başına baskın değil
+  const shapes = new Map();
+  for (const segment of segments) {
+    for (const part of segment.parts) shapes.set(part.shape, (shapes.get(part.shape) || 0) + 1);
+  }
+  assert.ok((shapes.get('ellipsoid') || 0) >= 4, 'elipsoid hacim yok');
+  assert.ok((shapes.get('cyl') || 0) >= 4, 'konik uzuv yok');
+  assert.ok((shapes.get('sphere') || 0) >= 3, 'küre eklem yok');
+  const boxes = shapes.get('box') || 0;
+  const total = [...shapes.values()].reduce((sum, n) => sum + n, 0);
+  assert.ok(boxes / total < 0.45, `kutu oranı ${(boxes / total).toFixed(2)} (kutu görünümü)`);
+
+  // Saç stilleri ayrışır, bilinmeyen stil 'short'a düşer
+  const hairTris = new Map();
+  for (const style of HAIR_STYLES) {
+    const hair = buildBodySegments({ height: H, hairStyle: style }).find((segment) => segment.name === 'hair');
+    assert.ok(hair.parts.length > 0, `${style}: saç yok`);
+    hairTris.set(style, buildKitGeometry(hair.parts).triCount);
+  }
+  assert.equal(hairTris.size, new Set(HAIR_STYLES).size);
+  assert.ok(new Set(hairTris.values()).size >= 3, `stilller aynı: ${[...hairTris.values()].join(',')}`);
+  const fallback = buildBodySegments({ height: H, hairStyle: 'bilinmeyen' }).find((segment) => segment.name === 'hair');
+  const shortHair = buildBodySegments({ height: H, hairStyle: 'short' }).find((segment) => segment.name === 'hair');
+  assert.deepEqual(fallback.parts, shortHair.parts);
+
+  // Deterministlik
+  const again = buildBodySegments({ height: H, girth: 1, colors: {}, hairStyle: 'short' });
+  assert.deepEqual(again.map((segment) => segment.pivot), segments.map((segment) => segment.pivot));
+});
+
+test('NPC tanımları: geçerli saç stili ve ten rengi taşır', async () => {
+  const { HAIR_STYLES, NPC_COLORS } = await import('../../src/world/npc-geometry.js');
+  const { NPC_DEFINITIONS } = await import('../../src/world/npc-spec.js');
+  const styles = new Set();
+  for (const definition of NPC_DEFINITIONS) {
+    assert.ok(HAIR_STYLES.includes(definition.hairStyle), `${definition.id}: ${definition.hairStyle}`);
+    styles.add(definition.hairStyle);
+    assert.ok(definition.colors && typeof definition.colors.skin === 'string', `${definition.id}: ten rengi yok`);
+    assert.ok(definition.height > 1.5 && definition.height < 2.0);
+    for (const key of Object.keys(definition.colors)) {
+      assert.ok(NPC_COLORS.includes(key) || ['apron', 'trousers'].includes(key), `${definition.id}: bilinmeyen renk ${key}`);
+    }
+  }
+  assert.ok(styles.size >= 2, 'tüm NPC stilleri aynı');
 });
