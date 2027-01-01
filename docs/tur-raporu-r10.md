@@ -349,3 +349,59 @@ aydınlatma ve yansıma kaynağı değişti.
    bu yalnız PMREM üzerinden; ekran uzayı yansıma (SSR) yok.
 4. **Eski yedek:** `RoomEnvironment` hâlâ vendor'da ve yedek yolda kullanılıyor
    (bilinçli: varlık yüklenemezse oyun boş kalmasın).
+
+# r18 turu — gerçek PBR malzeme haritaları (normal + ORM)
+
+Kullanıcı isteği: *“pbr materials.”* — yerleşim/ölçü/rotasyon **değişmedi**; yalnız
+yüzeylerin malzeme tanımı değişti.
+
+## Tespit (tur öncesi durum)
+
+r17'ye kadar "PBR" adı vardı ama yüzeylerde yalnız **albedo (canvas) + tek paylaşılan
+`bumpMap`** vardı: pürüzlülük/metaliklik tek sayıydı, normal haritası yoktu, renklerin
+bir kısmı katalog dışındaydı (`CATALOG_EXEMPT`: `wall`, `facade`, `ceiling`, `trim`…).
+Yani "katalog tek doğruluk kaynağı" ilkesi de kâğıt üzerindeydi.
+
+## Ne yapıldı
+
+| # | Konu | Ayrıntı | Kanıt |
+|---|------|---------|-------|
+| 1 | **Harita üreticisi** | `src/render/surface-textures.js`: 10 yüzey (`plaster, stucco, tile, wood, oak, fabric, grass, linoleum, aggregate, brushedMetal`); periyodik gürültü kafesi → dikişsiz; Sobel → normal haritası; 3×3 bulanıklık farkı → AO | `tests/unit/surface-textures.test.mjs` (10 test) |
+| 2 | **ORM paketlemesi** | Tek doku üç kanalı besler: `aoMap` .r, `roughnessMap` .g, `metalnessMap` .b (three r188 glTF kuralı) → 3 doku yerine **1** | üç yuva aynı `ormMap`'e bağlı (kod izi testi) |
+| 3 | **Çarpan semantiği** | Haritalar 1 civarı **çarpan** üretir; taban pürüzlülük/metaliklik katalogda kalır → katalog tek kaynak olmaya devam eder | fayans: derz 1,25× / yüz 0,7× pürüzlülük |
+| 4 | **Renkler kataloğa** | `PBR_CATALOG` 36 malzemeye çıktı (renk/pürüzlülük/metaliklik); istisna yalnız vertex renkli kit malzemeleri (4) | `materials.test.mjs`: istisna listesi birebir |
+| 5 | **`bumpMap` kaldırıldı** | Paylaşılan `grain` dokusu yerine yüzey başına gerçek normal haritası; çift perturbasyon ve fazladan örnekleme yok | kod izi testi: `bumpMap:` yok |
+| 6 | **HDRI ile yansıma** | `envMapIntensity` profilsiz tek yerde: ayna 1,4 · metal 1,25 · fayans 1,0 · duvar 0,8 · kumaş 0,7 | `SURFACE_ASSIGNMENT` + doğrulayıcı |
+| 7 | **Bellek** | `surface|repeat` önbelleği (aynı yüzeyi paylaşan malzemeler tek doku) + yarım çözünürlük (orta profilde 128²) | `performance.md` §1a2: orta profil ≈ 2 MB |
+| 8 | **GPU'suz kanıt** | `tools/preview/render-materials.mjs`: 21 malzeme küresi **oyunun HDRI'siyle** aydınlatılır (küp izdüşümü + 4× süper örnekleme); `--maps` ham harita sayfası | `docs/onizleme/pbr-r18-malzemeler.png`, `pbr-r18-haritalar.png` |
+
+## Ölçülen değerler
+
+| Ölçüm | Değer |
+|---|---|
+| Yüzey sayısı / üretilen doku | 10 / 20 (normal + ORM), albedo hariç |
+| Harita belleği (orta profil) | 2 × 10 × 128² × 4 B ≈ 1,3 MB (+mip ≈ 2 MB) |
+| Normal haritası doğruluğu | tüm piksellerde ‖n‖ = 1 ± 0,02, nz > 0 |
+| Dikiş | kenar sıçraması ≤ 1,5 × iç komşu farkı (10 yüzey) |
+| AO | oyuk ortalaması < tepe ortalaması (aggregate) |
+
+## Doğrulama
+- `npm test` → **353/353** (+14: 10 `surface-textures`, 4 `materials`)
+- `npm run verify` → statik kontroller **0 başarısız**
+- `npm run build` → `CACHE_TAG = yurt-2026-12-31-r18`
+- Görsel: `docs/onizleme/pbr-r18-malzemeler.png` (21 küre, sıra: wall, wallAccent,
+  wallAccentWarm, wallDark, ceiling / facade, trim, wood, woodDark, stairTread /
+  stairRiser, concrete, stone, terrazzo, tile / vinyl, fabric, fabricBlue, grass,
+  asphalt / metal), `docs/onizleme/pbr-r18-haritalar.png` (üst normal, alt ORM)
+
+## Hâlâ açık (dürüst)
+1. **Tarayıcı/GPU doğrulaması yok:** haritalar sayısal testlerle ve CPU önizlemesiyle
+   doğrulandı; gerçek `MeshStandardMaterial` + ACES + gölge altında gözle görülmedi.
+   `normalScale`/`envMapIntensity` değerleri cihazda ince ayar isteyebilir (TD-11 eki).
+2. **Albedo hâlâ canvas:** renk dokuları (ahşap damarı, agrega benekleri) r17'deki
+   canvas ressamlarından geliyor; normal/ORM ile birebir hizalı değil (aynı yüzey
+   ailesinden türetildiler ama aynı yükseklik alanından değil).
+3. **Prosedürel, tarama değil:** doku ölçeği fiziksel (m) değil, `repeat` sayısıyla
+   sanat yönetimi kararı; fotoğrafla ölçülmedi.
+4. **Kit/NPC geometrisi:** kit GLB'leri UV taşımadığı için normal/ORM almıyor
+   (yalnız `envMapIntensity`); vertex rengiyle boyanıyor.

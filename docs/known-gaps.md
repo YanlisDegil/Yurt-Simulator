@@ -152,6 +152,12 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
 - **Sahip / sonraki adım:** `docs/testing.md` M-14/M-15'in işaretlenmesi; gerekirse
   `sun.shadow.bias` profil başına ayarlanabilir hâle getirilir.
 - **Kapatma testi:** M-14/M-15 kaydı + PERF-003 baseline.
+- **r18 eki (PBR haritaları):** normal/ORM haritaları sayısal olarak doğrulandı
+  (birim normal, +Z, AO oyuk/tepe ilişkisi, dikişsizlik, determinizm) ve GPU'suz
+  önizlemede çizildi (`docs/onizleme/pbr-r18-malzemeler.png`), ancak gerçek
+  `MeshStandardMaterial` + ACES + gölge altında **gözle** doğrulanmadı. Yansıma
+  şiddeti (`envMapIntensity`) ve kabartma şiddeti (`normalScale`) cihazda ince ayar
+  isteyebilir.
 
 ## TD-12 — HDRI ortam haritası tarayıcıda doğrulanmadı, günün saatine bağlı değil
 

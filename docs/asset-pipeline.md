@@ -42,6 +42,8 @@ küre abajur, eğimli sırt, yaprak gibi şekiller ifade edilemiyordu. Kit hatt�
 | `tools/assets/hdri-from-exr.mjs` | **r17:** EXR → Radiance `.hdr` (RGBE + RLE, satır ters çevirme) |
 | `tools/preview/env-map.mjs` | Eşlenik küre örnekleyici (three'nin `equirectUv` + `flipY` kuralı) |
 | `tools/preview/render-env.mjs` | HDRI panoramasını üçgenin gördüğü gibi yazar (varlık/yön kanıtı) |
+| `src/render/surface-textures.js` | **r18:** saf (DOM'suz) normal + ORM harita üreticisi |
+| `tools/preview/render-materials.mjs` | Malzeme küreleri (HDRI ile) + ham harita sayfası (`--maps`) |
 
 ## 3. İlk 10 nesne
 
@@ -239,4 +241,35 @@ prosedürel ortamı (intensity 0.55) kurulur; o da olmazsa sahne yansımasız a�
 `disposeEnvironment()` PMREM hedefini + dokuyu bırakır ve `scene.background` /
 `environmentRotation` / `intensity` alanlarını **kurulum öncesi** değerlerine
 döndürür (profil değişiminde arka plan rengi geri gelir).
+
+## 6f. Prosedürel PBR haritaları (r18)
+
+Yüzeyler artık albedo + **normal** + **ORM** üçlüsüyle çizilir. Haritalar
+`src/render/surface-textures.js` içinde **piksel düzeyinde** üretilir (canvas yok):
+bu sayede Node'da test edilebilir, deterministiktir ve GPU'suz önizleme araçları
+gerçek dokuyu çizebilir.
+
+```
+SURFACES[surface].height(u,v)  ──►  heightField (Float32Array)
+        │                                  │
+        │ Sobel                            │ 3×3 kutu bulanıklık
+        ▼                                  ▼
+   normal haritası (RGBA8)          ORM haritası (RGBA8)
+   r,g = nx,ny · b = nz             r = AO · g = pürüzlülük ÇARPANI · b = metaliklik
+```
+
+| Kural | Gerekçe |
+|---|---|
+| Periyodik gürültü kafesi (`tileNoiseXY`, eksen başına hücre) | Doku dikişsiz olmalı; dikiş duvar tekrarında çizgi olarak görünür. Anizotropik yüzeyler (ahşap lifi, fırça izi) eksen periyoduyla üretilir |
+| ORM **çarpan** (1 civarı) | `material.roughness`/`metalness` katalogda kalır; harita yalnız yüzey içi değişim ekler → katalog tek doğruluk kaynağı olmaya devam eder |
+| Tek ORM dokusu, üç yuva | `aoMap` .r, `roughnessMap` .g, `metalnessMap` .b (glTF kuralı, three r188) → 3 doku yerine 1 |
+| Yarım çözünürlük | `textureSize/2`; bellek bütçesi `docs/performance.md` §1a2 |
+| `surface|repeat` önbelleği | Aynı yüzeyi paylaşan malzemeler (wall/ceiling/wallAccent) tek dokuyu kullanır |
+| `bumpMap` kaldırıldı | Normal haritası zaten var; ikisi birlikte çift perturbasyon ve fazladan örnekleme demekti |
+
+**Renkler kataloğa taşındı:** r18 öncesinde `wall`, `facade`, `ceiling`, `trim` gibi
+anahtarların renkleri yalnız `materials.js` içinde duruyordu (`CATALOG_EXEMPT`).
+Artık `PBR_CATALOG` 36 malzemenin rengini/pürüzlülüğünü taşır; istisna listesinde
+yalnız **vertex rengiyle** boyanan kit malzemeleri kalır. Böylece "katalog tek
+doğruluk kaynağı" ilkesi gerçekten geçerli (ve önizleme araçları gerçek renkleri çizer).
 

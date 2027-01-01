@@ -39,7 +39,7 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 24 | Etkileşimli nesne sistemi | AÇIK | — |
 | 25 | GLB varlık hattı ve Quaternius modelleri | TAMAM | kit GLB hattı + `src/render/assets.js`: kapı, pencere, ayna, lavabo GLB'den; ranza/koltuk kullanılmıyor |
 | 26 | Blender kabuk ve varlık üretim hattı | KISMEN | shell JSON + bpy betikleri |
-| 27 | PBR malzemeler ve yüzey kimliği | KISMEN | PBR materyaller var |
+| 27 | PBR malzemeler ve yüzey kimliği | TAMAM | 36 malzemelik `PBR_CATALOG` (renk dahil tek kaynak) + yüzey başına normal/ORM haritası (`surface-textures.js`, 10 yüzey) + `envMapIntensity` (r17 HDRI); 10 + 10 test; görsel: `docs/onizleme/pbr-r18-malzemeler.png` |
 | 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight + **r17: CC0 HDRI ortam haritası** (PMREM, güneş hizası 0.7°, yedek: RoomEnvironment); gün 24 saat döngüsüne bağlı ışık geçişi ve tarayıcı doğrulaması yok |
 | 29 | Z-fighting, yüzey ofsetleri ve geometri temizliği | TAMAM | zfight.test.mjs — 0 çakışma |
 | 30 | Instancing, sector culling ve LOD | KISMEN | instancing + sektör; LOD yok |

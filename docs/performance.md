@@ -32,6 +32,22 @@ kattayken diğer üç katın instance'ları frustum dışında kalır ve GPU'ya 
 | PMREM küp doku | 256² × 6 × RGBA16F + mip zinciri ≈ 1,5 MB VRAM | `scene.environment` + `scene.background` aynı doku |
 | Kurulum süresi | PMREM `fromEquirectangular` ≈ birkaç ms (GPU) | Kalite değişiminde yeniden üretilir |
 
+## 1a2. PBR harita bütçesi (r18)
+
+Haritalar `src/render/surface-textures.js` içinde üretilir; **yüzey + tekrar** başına
+bir kez (`materials.js` önbelleği). Aynı yüzeyi paylaşan malzemeler tek doku kullanır:
+10 benzersiz yüzey → **20 doku** (normal + ORM), albedo canvas'ları hariç.
+
+| Profil | `textureSize` | Harita kenarı | Doku sayısı | RGBA8 bellek (+mip) |
+|---|---|---|---|---|
+| Düşük | 128 | 64 | 20 | ≈ 0,5 MB |
+| Orta | 256 | 128 | 20 | ≈ 2,0 MB |
+| Yüksek | 512 | 256 | 20 | ≈ 8,0 MB |
+
+Haritalar RGBA8'dir (kayıpsız, sıkıştırma yok); `generateMipmaps` açık. Üretim süresi
+orta profilde ≈ 40 ms (açılışta bir kez, kalite değişiminde yeniden). Kalite düşürme
+haritaları küçültür, **sayısını** değiştirmez.
+
 ## 1b. Instancing ve culling (Tur B — YS-05-11 / YS-05-12)
 
 `src/render/instancing.js` parçaları `kat|sektör|geometri|malzeme|gölge` anahtarıyla
@@ -66,9 +82,8 @@ Bu sürümde tonlanan instance sayısı: **4.286** (tüm mobilya parçaları).
 kat başına 6–21. Toplam kit üçgeni 138.016 (tüm bina); kat culling'i ile kare
 başına ~35.000.
 
-**Doku kabartması:** paylaşılan tek `grain` gürültü dokusu `bumpMap` olarak ahşap,
-koyu ahşap, fayans, terrazzo, beton ve sıva yüzeylerine bağlandı (bumpScale 0.006–0.02).
-Ek doku belleği: profil başına bir 128²/256²/512² gri harita.
+**Doku kabartması (r18):** paylaşılan `grain` bump dokusu kaldırıldı; yüzey başına
+**normal + ORM** haritası üretiliyor (aşağıdaki bütçe tablosu).
 
 **Gölge dondurma:** `renderer.shadowMap.autoUpdate = false`; gölge haritası yalnızca
 kapı hareket ettiğinde (`doors.update()` > 0 → `requestShadowUpdate()`), sahne/profil

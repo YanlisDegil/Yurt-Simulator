@@ -81,6 +81,28 @@ Yeni palet anahtarları: `stairTread = 0xA4713F`, `stairRiser = 0xC9C1B0`
 | Dolgu ışığı | Yok | Gölgesiz `DirectionalLight(0xC6DCFF, 0.45)` — iç mekân siyah kalmasın |
 | Pozlama | ACES 1.0 | ACES **1.06** |
 
+### r18 — gerçek PBR haritaları
+
+r17'ye kadar "PBR" adı vardı ama yüzeylerde yalnız albedo + tek paylaşılan `bumpMap`
+vardı. r18'de yüzey başına **normal** ve **ORM** (AO/pürüzlülük/metaliklik) haritası
+üretiliyor; aydınlatma r17 HDRI'sinden geliyor.
+
+| Yüzey | Normal haritası ne yapar | ORM ne yapar |
+|---|---|---|
+| `plaster` (duvar/tavan) | mala izleri + gözenek | mat, AO oyuk karartması |
+| `stucco` (cephe) | kum tanesi, kaba sıva | en mat yüzey |
+| `tile` (fayans) | 5×5 derz ızgarası, çukur derz | derz 1,25× pürüzlü / yüz 0,7× parlak |
+| `wood` / `oak` | lif + halka + budak | damar boyunca pürüzlülük değişimi |
+| `fabric` | 32×32 dokuma | tam mat |
+| `aggregate` (beton/terrazzo) | çakıl taneleri | tane tepeleri parlak, matris mat |
+| `linoleum` | benek + hadde damarı | hafif parlak |
+| `grass` | yaprak uçları | tam mat |
+| `brushedMetal` | fırça izleri (anizotropik) | metaliklik 0,92–1,00 |
+
+Kanıt (GPU'suz): `docs/onizleme/pbr-r18-malzemeler.png` (21 malzeme küresi, HDRI ile
+aydınlatılmış), `docs/onizleme/pbr-r18-haritalar.png` (ham normal + ORM haritaları).
+Testler: `tests/unit/surface-textures.test.mjs` (10) + `tests/unit/materials.test.mjs` (10).
+
 ## 4. Yeni mimari detay: süpürgelik
 
 `buildSkirting(plan)` her odanın kenarlarına **9 cm** yüksekliğinde, **1.8 cm**

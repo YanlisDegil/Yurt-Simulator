@@ -105,6 +105,8 @@ const REQUIRED = [
   'vendor/three/addons/loaders/HDRLoader.js',
   'vendor/three/addons/environments/RoomEnvironment.js',
   'src/render/environment.js',
+  'src/render/surface-textures.js',
+  'src/render/material-catalog.js',
   'public/models/hdri/sky.hdr',
   'vendor/three/LICENSE',
   'denetim/index.html',
