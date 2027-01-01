@@ -11,8 +11,8 @@
  * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
  */
 
-export const VERSION = '2026.12.30-r9';
-export const CACHE_TAG = 'yurt-2026-12-30-r9';
+export const VERSION = '2026.12.30-r10';
+export const CACHE_TAG = 'yurt-2026-12-30-r10';
 export const UNIT = 'meter';
 
 export const BUILDING = Object.freeze({
@@ -156,8 +156,10 @@ export const ORIENTATION = Object.freeze({
 export const SPAWN = Object.freeze({
   floorId: 'level-1',
   roomId: 'l1-room-102',
-  position: Object.freeze([-4.7, 3.2, 6.95]),
-  yaw: -Math.PI / 2,
+  // Oda 102 (batı blok, Z 5.675…8.45): kapının hemen içi. Yataklar dış duvar
+  // tarafında olduğu için doğuş noktası boş alanda kalır (oda içi yürüyüş açık).
+  position: Object.freeze([-1.9, 3.2, 5.66]),
+  yaw: Math.PI / 2,
   pitch: 0
 });
 

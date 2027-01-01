@@ -68,8 +68,8 @@ export const NPC_DEFINITIONS = Object.freeze([
       'study-1': { roomId: 'l1-study', x: 4.2, z: -1.6, rotY: Math.PI / 2, label: 'etüt masasında' },
       break: { roomId: 'l1-study', x: 2.2, z: -3.0, rotY: 0, label: 'kapının yanında' },
       'study-2': { roomId: 'l1-study', x: 4.2, z: -1.6, rotY: Math.PI / 2, label: 'etüt masasında' },
-      morning: { roomId: 'level-1-hall', x: 0.4, z: -7.4, rotY: Math.PI, label: 'hole bakan' },
-      'lights-out': { roomId: 'l1-room-106', x: 2.1, z: 6.6, rotY: Math.PI / 2, label: 'odasında' }
+      morning: { roomId: 'l1-stair-head', x: 2.0, z: -8.6, rotY: Math.PI, label: 'merdiven sahanlığında' },
+      'lights-out': { roomId: 'l1-room-106', x: 2.4, z: 8.3, rotY: Math.PI / 2, label: 'odasında' }
     }
   },
   {
@@ -92,13 +92,13 @@ export const NPC_DEFINITIONS = Object.freeze([
     homeRoomId: 'l1-room-101',
     speed: 1.25,
     stations: {
-      _default: { roomId: 'l1-room-101', x: -2.55, z: 4.15, rotY: Math.PI, label: 'odasında' },
+      _default: { roomId: 'l1-room-101', x: -5.4, z: 2.37, rotY: Math.PI, label: 'odasında' },
       free: { roomId: 'level-1-corridor', x: 0, z: 3.2, rotY: Math.PI, label: 'koridorda' },
       'study-1': { roomId: 'l1-study', x: 3.2, z: -0.4, rotY: Math.PI, label: 'etütte' },
-      'study-2': { roomId: 'l1-study', x: 3.2, z: 0.4, rotY: Math.PI, label: 'etütte' },
+      'study-2': { roomId: 'l1-study', x: 1.65, z: -2.6, rotY: Math.PI / 2, label: 'etütte' },
       break: { roomId: 'level-1-corridor', x: 0, z: 1.2, rotY: 0, label: 'koridorda' },
-      evening: { roomId: 'l1-room-101', x: -2.55, z: 4.15, rotY: Math.PI, label: 'odasında' },
-      'lights-out': { roomId: 'l1-room-101', x: -2.55, z: 4.15, rotY: Math.PI, label: 'odasında' }
+      evening: { roomId: 'l1-room-101', x: -5.4, z: 2.37, rotY: Math.PI, label: 'odasında' },
+      'lights-out': { roomId: 'l1-room-101', x: -5.4, z: 2.37, rotY: Math.PI, label: 'odasında' }
     }
   }
 ]);

@@ -69,16 +69,14 @@ test('10 — eski oda kimlikleri göç eder, bilinmeyen kimlik çökmez', () => 
   assert.equal(broken.roomId, 'level-1-corridor');
 });
 
-test('11 — 1. kat sağ (batı) blok sırası: banyo, çamaşır odası, öğretmen, 101–105', () => {
+test('11 — 1. kat sağ (batı) blok sırası: banyo, çamaşır odası, 101–104', () => {
   assert.deepEqual(ordered(level1, 'west'), [
     'l1-wet',
     'l1-tennis',
-    'l1-teacher',
     'l1-room-101',
     'l1-room-102',
     'l1-room-103',
-    'l1-room-104',
-    'l1-room-105'
+    'l1-room-104'
   ]);
   const labels = ['l1-wet', 'l1-tennis', 'l1-teacher', 'l1-room-101', 'l1-room-105'].map(
     (id) => plan.doors.find((d) => d.id === `d-${id}`).label
@@ -91,8 +89,39 @@ test('11 — 1. kat sağ (batı) blok sırası: banyo, çamaşır odası, öğre
   assert.equal(level1.rooms.filter((r) => r.kind === 'wet').length, 1, '1. katta tek ıslak hacim bloğu olmalı');
 });
 
-test('11 — 1. kat sol (doğu) blokta merdiven sahanlığı, etüt salonu, 106 ve 107', () => {
-  assert.deepEqual(ordered(level1, 'east'), ['l1-stair-head', 'l1-study', 'l1-room-106', 'l1-room-107']);
+test('11 — 1. kat sol (doğu) blokta merdiven sahanlığı, etüt salonu, öğretmen, 105–107', () => {
+  assert.deepEqual(ordered(level1, 'east'), [
+    'l1-stair-head',
+    'l1-study',
+    'l1-teacher',
+    'l1-room-105',
+    'l1-room-106',
+    'l1-room-107'
+  ]);
+});
+
+test('11 — bütün öğrenci odaları aynı büyüklükte ve aynı mobilya düzeninde', () => {
+  const studentRooms = plan.floors
+    .flatMap((floor) => floor.rooms)
+    .filter((room) => /^l1-room-10\d$|^l2-room-10\d$/.test(room.id));
+  assert.ok(studentRooms.length >= 7, `öğrenci odası ${studentRooms.length}`);
+  const areas = studentRooms.map((room) => (room.bounds.maxX - room.bounds.minX) * (room.bounds.maxZ - room.bounds.minZ));
+  const min = Math.min(...areas);
+  const max = Math.max(...areas);
+  assert.ok(max - min < 0.1, `oda alanları eşit değil: ${areas.map((a) => a.toFixed(2)).join(', ')}`);
+  // Odalar eski 13.9 m²'lik düzenden büyük olmalı.
+  assert.ok(min > 15, `odalar büyümedi: ${min.toFixed(2)} m²`);
+  for (const room of studentRooms) {
+    const types = itemsOf(room.id).map((item) => item.type);
+    assert.equal(types.filter((t) => t === 'bed').length, 4, `${room.id}: dört yatak yok`);
+    assert.equal(types.filter((t) => t === 'bunk').length, 0, `${room.id}: ranza olmamalı`);
+    assert.equal(types.filter((t) => t === 'wardrobe').length, 2, `${room.id}: iki dolap yok`);
+    assert.equal(types.filter((t) => t === 'desk').length, 1, `${room.id}: tek masa yok`);
+    assert.equal(types.filter((t) => t === 'bin').length, 1, `${room.id}: çöp kutusu yok`);
+    for (const forbidden of ['shelf', 'wallShelf', 'poster', 'rug', 'curtain', 'noticeboard']) {
+      assert.equal(types.filter((t) => t === forbidden).length, 0, `${room.id}: ${forbidden} olmamalı`);
+    }
+  }
 });
 
 test('11 — merdivenden çıkınca ara yatay hol yok, doğrudan dikey koridor var', () => {
@@ -138,14 +167,14 @@ test('12 — oda 102 oyuncunun odası ve doğuş içinde', () => {
   assert.ok(z > room.bounds.minZ && z < room.bounds.maxZ);
   const at = locator.locate(x, y, z);
   assert.equal(at.room.id, 'l1-room-102');
-  // Kamera kapıya (doğuya) bakar.
-  assert.equal(SPAWN.yaw, -Math.PI / 2);
+  // Kamera odanın içine (batıya) bakar: yataklar ve dolaplar görünür.
+  assert.equal(SPAWN.yaw, Math.PI / 2);
 });
 
 test('12 — oda 102 kişisel eşyalarla döşeli', () => {
   const items = itemsOf('l1-room-102');
   const types = new Set(items.map((i) => i.type));
-  for (const required of ['bunk', 'pillow', 'blanket', 'wardrobe', 'desk', 'chair', 'backpack', 'books', 'notebook', 'charger', 'curtain']) {
+  for (const required of ['bed', 'pillow', 'blanket', 'wardrobe', 'desk', 'books', 'notebook', 'charger']) {
     assert.ok(types.has(required), `102'de ${required} yok`);
   }
   for (const item of items.filter((i) => i.type === 'pillow' || i.type === 'blanket')) {

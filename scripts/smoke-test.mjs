@@ -137,7 +137,24 @@ check('montaj kit hattını kullanıyor', /hasKitModel/.test(read('src/world/ass
 check('kit GLB hattı paket betiklerine bağlı', /assets:build/.test(read('package.json')) && /assets:validate/.test(read('package.json')));
 check('prosedürel örnekleme bağlı (renk/ölçek sapması)', /setColorAt/.test(read('src/render/scene.js')) && /tintFor/.test(read('src/render/scene.js')) && /hash01/.test(read('src/render/variation.js')));
 check('duvar eşyaları montaj yüksekliğiyle asılıyor', /MOUNT_LIFT/.test(read('src/world/furniture.js')) && /mountLiftFor/.test(read('src/world/assemble.js')));
-check('Tur B mobilyaları yerleşimde kullanılıyor', ['deskLamp', 'poster', 'wallShelf', 'slippers', 'backpack', 'wallClock', 'waterDispenser', 'studyTable'].every((t) => read('src/world/furniture-layout.js').includes(`'${t}'`)));
+check(
+  'Tur B mobilyaları yerleşimde kullanılıyor',
+  ['deskLamp', 'wallClock', 'waterDispenser', 'studyTable'].every((t) =>
+    read('src/world/furniture-layout.js').includes(`'${t}'`)
+  )
+);
+// KULLANICI KURALI (görev 4/13): öğrenci odalarında pano/raf/kilim/perde/dekor
+// bulunmaz. Bu yasak kod düzeyinde de doğrulanır.
+check(
+  'öğrenci odası döşemesinde dekor yok',
+  (() => {
+    const source = read('src/world/furniture-layout.js');
+    const start = source.indexOf('function layoutStudentRoom');
+    const end = source.indexOf('function layoutPlayerRoom');
+    const body = source.slice(start, end);
+    return !['poster', 'wallShelf', 'shelf', 'rug', 'curtain', 'slippers'].some((t) => body.includes(`'${t}'`));
+  })()
+);
 check('yemekhane ev tipi masa üretiyor', /fabric/.test(read('src/world/furniture.js')) && /örtü|tablecloth|masa örtüsü/i.test(read('src/world/furniture.js')));
 check('duvar aksan renkleri kayıtlı', /wallAccent/.test(read('src/render/material-keys.js')) && /wallAccent/.test(read('src/render/materials.js')));
 check('manifest bağlı ve yatay yönlü', /rel="manifest"/.test(html) && /"orientation"\s*:\s*"landscape"/.test(read('public/manifest.webmanifest')));

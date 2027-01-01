@@ -443,16 +443,25 @@ function studentRoomFloor(config) {
 const L1_ROOM_START = 2.9;
 // Islak hacim bloğu artık merdivenin hemen sağında ayrı bir hücredir
 // (`l1-wet`), bu yüzden oda bandı doğrudan -5.8'den başlar.
+// KULLANICI KURALI (görev listesi 4): bütün öğrenci odaları AYNI büyüklükte ve
+// AYNI mobilya düzeninde, mevcut hâllerinden daha büyük. 7 oda 2.775 m'lik eşit
+// derinliklere bölünür (2.775 × 6.25 ≈ 17.3 m²; eskisi 13.9 m² idi).
+const L1_ROOM_DEPTH = 10 / 3; // 3.333 m → 20.8 m² oda (eskisi 13.9 m²)
+const L1_EAST_ROOM_END = Z_SOUTH;
+const L1_EAST_ROOM_START = Z_SOUTH - 3 * L1_ROOM_DEPTH; // 4.0
+const L1_TEACHER_START = 1.3;
+const L1_WEST_ROOM_START = Z_SOUTH - 4 * L1_ROOM_DEPTH; // 0.668 — 101–104 batıda
+
 const LEVEL1_LEFT_BANDS = [
-  [Z_HALL_SOUTH, 0.2], // ÇAMAŞIR ODASI (eski tenis + ayrı banyo birleşti, 6 m)
-  [0.2, L1_ROOM_START], // öğretmen odası (2.7 m)
-  ...splitRange(L1_ROOM_START, Z_SOUTH, 5) // 101, 102, 103, 104, 105 (2.22 m)
+  [Z_HALL_SOUTH, L1_WEST_ROOM_START], // ÇAMAŞIR ODASI (eski tenis + ayrı banyo birleşti)
+  ...splitRange(L1_WEST_ROOM_START, Z_SOUTH, 4) // 101, 102, 103, 104
 ];
 
 // Etüt salonu ayrı hücre olarak tanımlanır (merdiven sahanlığının güneyinde).
+// Öğretmen odası doğu bloğa alındı: böylece iki bloktaki odalar da eşit derinlikte.
 const LEVEL1_RIGHT_BANDS = [
-  [4.0, 9.0], // 106
-  [9.0, Z_SOUTH] // 107
+  [L1_TEACHER_START, L1_EAST_ROOM_START], // öğretmen odası (2.7 m)
+  ...splitRange(L1_EAST_ROOM_START, Z_SOUTH, 3) // 105, 106, 107
 ];
 
 const LEVEL1 = studentRoomFloor({
@@ -473,6 +482,12 @@ const LEVEL1 = studentRoomFloor({
       doorWidth: 1.5,
       doorLabel: 'ÇAMAŞIR'
     },
+    { id: 'l1-room-101', name: 'Oda 101', label: '101', detail: 'Öğrenci odası', doorLabel: '101' },
+    { id: 'l1-room-102', name: 'Oda 102', label: '102', detail: 'Oyuncunun odası', doorLabel: '102' },
+    { id: 'l1-room-103', name: 'Oda 103', label: '103', detail: 'Öğrenci odası', doorLabel: '103' },
+    { id: 'l1-room-104', name: 'Oda 104', label: '104', detail: 'Öğrenci odası', doorLabel: '104' }
+  ],
+  rightRooms: [
     {
       id: 'l1-teacher',
       name: 'Öğretmen Odası',
@@ -480,16 +495,11 @@ const LEVEL1 = studentRoomFloor({
       detail: 'Nöbetçi öğretmen odası',
       doorLabel: 'ÖĞRETMEN'
     },
-    { id: 'l1-room-101', name: 'Oda 101', label: '101', detail: 'Öğrenci odası', doorLabel: '101' },
-    { id: 'l1-room-102', name: 'Oda 102', label: '102', detail: 'Oyuncunun odası', doorLabel: '102' },
-    { id: 'l1-room-103', name: 'Oda 103', label: '103', detail: 'Öğrenci odası', doorLabel: '103' },
-    { id: 'l1-room-104', name: 'Oda 104', label: '104', detail: 'Öğrenci odası', doorLabel: '104' },
-    { id: 'l1-room-105', name: 'Oda 105', label: '105', detail: 'Öğrenci odası', doorLabel: '105' }
-  ],
-  rightRooms: [
+    { id: 'l1-room-105', name: 'Oda 105', label: '105', detail: 'Öğrenci odası', doorLabel: '105' },
     { id: 'l1-room-106', name: 'Oda 106', label: '106', detail: 'Öğrenci odası', doorLabel: '106' },
     { id: 'l1-room-107', name: 'Oda 107', label: '107', detail: 'Öğrenci odası', doorLabel: '107' }
   ],
+  sealed: [],
   // Merdiven çıkışı: doğrudan koridora (ara hol yok). Sağda ıslak hacim bloğu,
   // solda etüt salonu; sahanlık yalnızca merdivenin önündeki 1.3 m'lik alandır.
   extraRooms: [
@@ -511,7 +521,7 @@ const LEVEL1 = studentRoomFloor({
       kind: 'hall',
       detail: 'Duvar kenarlarında tek kişilik çalışma masaları',
       x: [HALF_CORRIDOR, X_EAST],
-      z: [-7.9, 4.0],
+      z: [-7.9, L1_TEACHER_START],
       doorType: 'double',
       doorWidth: 1.6,
       doorLabel: 'ETÜT',
@@ -545,6 +555,15 @@ const LEVEL1 = studentRoomFloor({
       b: 'level-1-stair-main',
       at: 0.5,
       width: 2.2
+    },
+    // Merdivenin üst ucu doğrudan koridora açılır (kullanıcı kuralı): ayrı
+    // merdiven kapısı yok, ara hol yok.
+    {
+      id: 'p-level-1-corridor-stair',
+      a: 'level-1-corridor',
+      b: 'level-1-stair-main',
+      at: 0.5,
+      width: 1.05
     }
   ],
   numberBase: 101,
@@ -567,11 +586,12 @@ const LEVEL1 = studentRoomFloor({
 // tarifindeki sıradan türetilmiş GEÇİCİ ölçülerdir; gerçek kat daha küçükse
 // döşeme güneyde kesilecek (iskelet değişikliği).
 
-const L2_CORRIDOR_END = 6.2;
+const L2_ROOM_DEPTH = 10 / 3; // 1. katla aynı oda derinliği (tek tip oda)
+const L2_CORRIDOR_END = 2.2 + L2_ROOM_DEPTH; // 5.533
 
 const LEVEL2_LEFT_BANDS = [
-  [Z_HALL_SOUTH, 2.2], // etüt salonu (4.4 → 8 m; banyo bloğu merdivenin yanına taşındı)
-  [2.2, L2_CORRIDOR_END] // oda (4.0 m) — numara bekliyor
+  [Z_HALL_SOUTH, 2.2], // etüt salonu (8 m; banyo bloğu merdivenin yanına taşındı)
+  [2.2, L2_CORRIDOR_END] // oda (2.775 m) — numara bekliyor
 ];
 
 const LEVEL2 = studentRoomFloor({
@@ -657,6 +677,13 @@ const LEVEL2 = studentRoomFloor({
       b: 'level-2-stair-main',
       at: 0.5,
       width: 2.2
+    },
+    {
+      id: 'p-level-2-corridor-stair',
+      a: 'level-2-corridor',
+      b: 'level-2-stair-main',
+      at: 0.5,
+      width: 1.05
     }
   ],
   numberBase: 201,

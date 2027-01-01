@@ -37,7 +37,8 @@ function intersects(a, b, eps = 0.01) {
 
 test('22 — dünya montajı sıfır yerleşim uyarısıyla tamamlanır', () => {
   assert.deepEqual(layout.warnings, [], layout.warnings.map((w) => w.message || w).join('; '));
-  assert.ok(layout.items.length > 400, `eşya sayısı ${layout.items.length}`);
+  // Öğrenci odaları sadeleşti (dekor kaldırıldı); eşya sayısı düştü.
+  assert.ok(layout.items.length > 340, `eşya sayısı ${layout.items.length}`);
 });
 
 test('22 — oda kapıları 0°–100° arasında mobilyaya takılmaz', () => {

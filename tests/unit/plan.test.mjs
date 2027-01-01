@@ -35,7 +35,8 @@ test('oda kimlikleri dilden bağımsız, adları Türkçe', () => {
 test('kat alanı kapsaması: odalar çakışmaz, alan toplamı kat alanını aşmaz', () => {
   for (const floor of plan.floors) {
     const area = floor.rooms.reduce((sum, room) => sum + room.rects.reduce((s, r) => s + (r.maxX - r.minX) * (r.maxZ - r.minZ), 0), 0);
-    assert.ok(area > 250, `${floor.id} alan ${area}`);
+    // 2. kat küçük bir kattır (kısa koridor + mühürlü güney).
+    assert.ok(area > 200, `${floor.id} alan ${area}`);
     for (let i = 0; i < floor.rooms.length; i += 1) {
       for (let j = i + 1; j < floor.rooms.length; j += 1) {
         for (const a of floor.rooms[i].rects) {
