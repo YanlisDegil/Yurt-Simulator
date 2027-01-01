@@ -50,23 +50,25 @@ function makeWalker(start = { x: 0, y: 0, z: 11.4 }) {
 
 test('doğuş noktası oyuncunun odasında (102) ve zeminde', () => {
   const at = locator.locate(SPAWN.position[0], SPAWN.position[1], SPAWN.position[2]);
-  assert.equal(SPAWN.floorId, 'level-2');
-  assert.equal(at.floorId, 'level-2');
-  assert.equal(at.room.id, 'l2-room-102');
+  // Gerçek binada 102 numaralı oda 1. kattadır; doğuş oradadır.
+  assert.equal(SPAWN.floorId, 'level-1');
+  assert.equal(at.floorId, 'level-1');
+  assert.equal(at.room.id, 'l1-room-102');
   assert.ok(physics.floorAt(SPAWN.position[0], SPAWN.position[2], SPAWN.position[1], 0.4), 'zemin yok');
 });
 
 test('odadan koridora ve merdivene yürüyüş', () => {
   const walker = makeWalker({ x: SPAWN.position[0], y: SPAWN.position[1], z: SPAWN.position[2] });
-  const room = plan.floorsById['level-2'].rooms.find((r) => r.id === 'l2-room-102');
-  const door = plan.doors.find((d) => d.id === 'd-l2-room-102');
+  const room = plan.floorsById['level-1'].rooms.find((r) => r.id === 'l1-room-102');
+  const door = plan.doors.find((d) => d.id === 'd-l1-room-102');
   const doorZ = door.center.z;
-  assert.ok(walker.moveTo(2.6, doorZ), 'oda içinde kapıya yürünemedi');
-  assert.ok(walker.moveTo(1.35, doorZ), 'kapı eşiğine ulaşılamadı');
+  // 102 batı bloktadır: kapı oda içinden doğuya (koridora) açılır.
+  assert.ok(walker.moveTo(door.center.x - 0.9, doorZ), 'oda içinde kapıya yürünemedi');
+  assert.ok(walker.moveTo(door.center.x, doorZ), 'kapı eşiğine ulaşılamadı');
   assert.ok(walker.moveTo(0.0, doorZ), 'koridora çıkılamadı');
   assert.ok(room.bounds.minZ < doorZ && room.bounds.maxZ > doorZ);
   assert.ok(walker.moveTo(0.0, -7.6), 'merdiven holüne ulaşılamadı');
-  assert.ok(Math.abs(walker.state.y - 6.4) < 0.12, `y=${walker.state.y}`);
+  assert.ok(Math.abs(walker.state.y - 3.2) < 0.12, `y=${walker.state.y}`);
   assert.ok(walker.stats.maxRise <= PLAYER.stepHeight + 1e-6);
 });
 

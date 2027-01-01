@@ -14,8 +14,8 @@ değiştirir ve oyuncuyla Türkçe diyalog kurabilir. Karakterler prosedürel ol
 | Kimlik | Ad | Rol | Boy | Ana durak |
 |---|---|---|---|---|
 | `sefa` | Sefa | Kantinci (tek tüccar) | 1.78 m | Yemekhane (`g-dining`) |
-| `semih` | Semih | Etüt Başkanı (yoklama) | 1.82 m | 2. kat etüt salonu (`l2-study`) |
-| `kemal` | Kemal | Öğrenci | 1.74 m | 2. kat 201 numaralı oda |
+| `semih` | Semih | Etüt Başkanı (yoklama) | 1.82 m | 1. kat etüt salonu (`l1-study`) |
+| `kemal` | Kemal | Öğrenci | 1.74 m | 1. kat 101 numaralı oda (`l1-room-101`) |
 
 Tanımlar `src/world/npc-spec.js` içindedir: `NPC_DEFINITIONS`, `NPC_IDS`, `npcById`,
 `stationFor`. Her karakterin **program durakları** faz kimliğine göre tanımlıdır

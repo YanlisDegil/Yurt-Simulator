@@ -426,23 +426,94 @@ function studentRoomFloor(config) {
   };
 }
 
-const LEVEL1_LEFT = splitRange(Z_HALL_SOUTH, Z_SOUTH, 5);
-const LEVEL1_RIGHT = splitRange(Z_HALL_SOUTH, Z_SOUTH, 5);
+// ---------------------------------------------------------------------------
+// 1. KAT — kullanıcı tarifi (gerçek yurt)
+// ---------------------------------------------------------------------------
+//
+// Merdivenden çıkınca bakış yönü zemin katın tersidir (güneye bakılır); bu yüzden
+// "sağ taraf" BATI, "sol taraf" DOĞU olur.
+//
+// Sağ (batı), merdivenden güneye doğru:
+//   ortak banyo/tuvalet bloğu → tenis odası → öğretmen odası → 101 → 102 → 103 →
+//   104 → 105
+// Sol (doğu):
+//   etüt salonu (öğretmen odasının karşısında) → 106 → 107   (108 YOK)
+//
+// Islak hacim bloğu, zemin kattaki tuvaletle aynı dikey hat üzerinde ve merdivene
+// yakın uçtadır (kullanıcı kuralı: tuvaletler katlar boyunca aynı dikey hat).
+
+// Batı (sağ) bandı: ıslak hacim bloğu merdivene en yakın uçtadır ve zemin kat
+// tuvaletiyle aynı dikey hattı paylaşır. Öğrenci odaları eşit genişliktedir.
+const L1_ROOM_START = 2.9;
+const LEVEL1_LEFT_BANDS = [
+  [Z_HALL_SOUTH, -2.2], // ortak banyo + tuvalet bloğu (3.6 m)
+  [-2.2, 0.2], // tenis odası (2.4 m)
+  [0.2, L1_ROOM_START], // öğretmen odası (2.7 m)
+  ...splitRange(L1_ROOM_START, Z_SOUTH, 5) // 101, 102, 103, 104, 105 (2.22 m)
+];
+
+const LEVEL1_RIGHT_BANDS = [
+  [Z_HALL_SOUTH, 4.0], // etüt salonu (geniş; öğretmen odasının karşısında)
+  [4.0, 9.0], // 106
+  [9.0, Z_SOUTH] // 107
+];
 
 const LEVEL1 = studentRoomFloor({
   id: 'level-1',
   label: FLOOR_CONTRACT['level-1'].label,
   shortLabel: FLOOR_CONTRACT['level-1'].shortLabel,
   elevation: FLOOR_CONTRACT['level-1'].elevation,
-  description: 'Öğrenci odaları ve kat holü',
-  leftBands: LEVEL1_LEFT,
-  rightBands: LEVEL1_RIGHT,
-  // ALAN 10: 101/102 kullanıcı bilgisine göre 2. katta. 1. kattaki oda numaraları
-  // doğrulanmadığı için geçici harf etiketleri kullanılır (Oda A … Oda J).
-  leftRooms: ['a', 'b', 'c', 'd', 'e'],
-  rightRooms: ['f', 'g', 'h', 'i', 'j'],
-  numberBase: null,
-  roomCount: 10
+  description: 'Ortak banyo, tenis ve öğretmen odası, etüt salonu ve 101–107 odaları',
+  leftBands: LEVEL1_LEFT_BANDS,
+  rightBands: LEVEL1_RIGHT_BANDS,
+  leftRooms: [
+    {
+      id: 'l1-wet',
+      name: 'Ortak Banyo ve Tuvaletler',
+      label: 'BANYO',
+      kind: 'wet',
+      detail: 'Girişte çamaşır makinesi; sağda 3 banyo + 3 tuvalet, solda 3 lavabo',
+      doorLabel: 'BANYO',
+      doorWidth: 1.1
+    },
+    {
+      id: 'l1-tennis',
+      name: 'Tenis Odası',
+      label: 'TENİS',
+      detail: 'Masa tenisi — merdivenden sonra sağdaki ilk oda',
+      doorType: 'double',
+      doorWidth: 1.5,
+      doorLabel: 'TENİS'
+    },
+    {
+      id: 'l1-teacher',
+      name: 'Öğretmen Odası',
+      label: 'ÖĞRETMEN',
+      detail: 'Nöbetçi öğretmen odası',
+      doorLabel: 'ÖĞRETMEN'
+    },
+    { id: 'l1-room-101', name: 'Oda 101', label: '101', detail: 'Öğrenci odası', doorLabel: '101' },
+    { id: 'l1-room-102', name: 'Oda 102', label: '102', detail: 'Oyuncunun odası', doorLabel: '102' },
+    { id: 'l1-room-103', name: 'Oda 103', label: '103', detail: 'Öğrenci odası', doorLabel: '103' },
+    { id: 'l1-room-104', name: 'Oda 104', label: '104', detail: 'Öğrenci odası', doorLabel: '104' },
+    { id: 'l1-room-105', name: 'Oda 105', label: '105', detail: 'Öğrenci odası', doorLabel: '105' }
+  ],
+  rightRooms: [
+    {
+      id: 'l1-study',
+      name: 'Etüt Salonu',
+      label: 'ETÜT',
+      kind: 'hall',
+      detail: 'Duvar kenarlarında tek kişilik çalışma masaları',
+      doorType: 'double',
+      doorWidth: 1.6,
+      doorLabel: 'ETÜT'
+    },
+    { id: 'l1-room-106', name: 'Oda 106', label: '106', detail: 'Öğrenci odası', doorLabel: '106' },
+    { id: 'l1-room-107', name: 'Oda 107', label: '107', detail: 'Öğrenci odası', doorLabel: '107' }
+  ],
+  numberBase: 101,
+  roomCount: 7
 });
 
 // ---------------------------------------------------------------------------
@@ -552,19 +623,23 @@ const LEVEL2 = studentRoomFloor({
       provisional: true,
       doorLabel: 'ÖĞRETMEN'
     },
+    // 101/102 artık 1. katta (kullanıcı tarifi). Bu iki oda 2. kat yeniden
+    // düzenlenene kadar NUMARASIZ geçici odalardır; numara uydurulmaz.
     {
       id: 'l2-room-101',
-      name: 'Oda 101',
-      label: '101',
-      detail: 'Öğrenci odası',
-      doorLabel: '101'
+      name: 'Öğrenci Odası',
+      label: null,
+      detail: 'Numara bekliyor — 2. kat yerleşimi yeniden düzenlenecek',
+      provisional: true,
+      doorLabel: ''
     },
     {
       id: 'l2-room-102',
-      name: 'Oda 102',
-      label: '102',
-      detail: 'Oyuncunun odası',
-      doorLabel: '102'
+      name: 'Öğrenci Odası',
+      label: null,
+      detail: 'Numara bekliyor — 2. kat yerleşimi yeniden düzenlenecek',
+      provisional: true,
+      doorLabel: ''
     }
   ],
   numberBase: 101,

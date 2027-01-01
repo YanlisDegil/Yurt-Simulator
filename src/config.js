@@ -154,10 +154,10 @@ export const ORIENTATION = Object.freeze({
 // ALAN 12: oyuncu 2. kattaki kendi odasında (102) başlar. Kamera duvara, yatağa
 // veya dolaba bakmaz: oda ortasına yakın, kuzeye (kapıya) bakar.
 export const SPAWN = Object.freeze({
-  floorId: 'level-2',
-  roomId: 'l2-room-102',
-  position: Object.freeze([4.3, 6.4, 11.6]),
-  yaw: 0,
+  floorId: 'level-1',
+  roomId: 'l1-room-102',
+  position: Object.freeze([-4.7, 3.2, 6.95]),
+  yaw: -Math.PI / 2,
   pitch: 0
 });
 

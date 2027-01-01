@@ -555,6 +555,24 @@ const BUILDERS = {
     };
   },
 
+  /**
+   * Çamaşır makinesi: önden yüklemeli, beyaz gövde + yuvarlak kapak + üst panel.
+   * Ortak banyo bloklarının girişinde (kullanıcı tarifi) kullanılır.
+   */
+  washingMachine(item) {
+    const { w = 0.6, h = 0.85 } = item;
+    return {
+      parts: [
+        b('trim', [0, h / 2, 0], [w, h, w - 0.05]),
+        b('metal', [0, h + 0.012, 0], [w * 0.94, 0.024, w * 0.9]),
+        cyl('glass', [0, h * 0.45, (w - 0.05) / 2 + 0.005], w * 0.28, 0.02, { rot: { x: Math.PI / 2 } }),
+        cyl('metal', [0, h * 0.45, (w - 0.05) / 2 + 0.002], w * 0.32, 0.012, { rot: { x: Math.PI / 2 } }),
+        b('black', [w * 0.28, h - 0.09, (w - 0.05) / 2 + 0.004], [w * 0.3, 0.1, 0.008]),
+        b('black', [-w * 0.28, h * 0.55, (w - 0.05) / 2 + 0.004], [w * 0.16, 0.16, 0.008])
+      ]
+    };
+  },
+
   mopSink(item) {
     return {
       parts: [
@@ -728,7 +746,8 @@ const BUILDERS = {
     }
     parts.push(b('paper', [0, h + 0.015, -d / 2 + 0.28], [w - 0.22, 0.05, 0.34]));
     parts.push(b('fabric', [0, h + 0.005, d * 0.14], [w - 0.1, 0.06, d * 0.56]));
-    parts.push(b('woodDark', [0, h * 0.55, -d / 2 + 0.02], [w, h * 0.9, 0.05]));
+    // Başlık yatağın üst yüzeyinin 2.5 cm altında biter: eş düzlemli yüz yok.
+    parts.push(b('woodDark', [0, h * 0.55 - 0.025, -d / 2 + 0.02], [w, h * 0.9, 0.05]));
     return { parts };
   },
 

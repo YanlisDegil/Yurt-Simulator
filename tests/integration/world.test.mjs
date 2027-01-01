@@ -104,10 +104,11 @@ test('Tur B: duvara asılan eşyalar zeminde durmaz (montaj yüksekliği)', () =
 test('Tur B: oda döşemesi zengin (lamba, terlik, çanta, çalışma masası)', () => {
   const counts = {};
   for (const item of world.layout.items) counts[item.type] = (counts[item.type] || 0) + 1;
-  assert.ok(counts.deskLamp >= 30, `masa lambası ${counts.deskLamp}`);
-  assert.ok(counts.slippers >= 15, `terlik ${counts.slippers}`);
-  assert.ok(counts.backpack >= 15, `sırt çantası ${counts.backpack}`);
-  assert.ok(counts.wallShelf >= 15, `duvar rafı ${counts.wallShelf}`);
+  // Oda başına iki lamba: 9 öğrenci odası (1. kat 101-105, 2. kat 101-102 + 12. sınıf)
+  assert.ok(counts.deskLamp >= 18, `masa lambası ${counts.deskLamp}`);
+  assert.ok(counts.slippers >= 9, `terlik ${counts.slippers}`);
+  assert.ok(counts.backpack >= 9, `sırt çantası ${counts.backpack}`);
+  assert.ok(counts.wallShelf >= 9, `duvar rafı ${counts.wallShelf}`);
   assert.ok(counts.waterDispenser >= 3, `su sebili ${counts.waterDispenser}`);
   // Etüt salonu 2. katta tek sıra masa alır (oda 6.25 × 4.9 m); 2 masa × 6 sandalye.
   assert.ok(counts.studyTable >= 2, `etüt masası ${counts.studyTable}`);

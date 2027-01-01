@@ -1,9 +1,9 @@
 /**
  * ODA KİMLİĞİ GÖÇÜ (ALAN 10)
  *
- * 1. kattaki odalar 101–110 numaralarıyla anılıyordu. Kullanıcı 101 ve 102'yi
- * 2. katta (sağ blok) tarif ettiği için 1. kat odaları geçici harf etiketlerine
- * (`Oda A … Oda J`) taşındı; 2. kat ise yeni düzenine geçti.
+ * 1. kat odaları önce 101–110 numaralarıyla, sonra (numaralar doğrulanmadığı
+ * sırada) `level-1-room-a … -j` harf kimlikleriyle anıldı. Gerçek yurt planı
+ * netleştiğinde 1. kat odaları 101–107 olarak sabitlendi (108 yok).
  *
  * Eski kayıtlar `roomId` alanında eski kimlikleri taşır. Bu tablo olmadan oyuncu
  * kaydı "bilinmeyen oda"ya düşer. Eşleme deterministiktir ve **tek yönlüdür**;
@@ -11,17 +11,29 @@
  */
 
 export const LEGACY_ROOM_MAP = Object.freeze({
-  // 1. kat: numara → harf (kullanıcı numaraları doğrulamadı)
-  'level-1-room-101': 'level-1-room-a',
-  'level-1-room-102': 'level-1-room-b',
-  'level-1-room-103': 'level-1-room-c',
-  'level-1-room-104': 'level-1-room-d',
-  'level-1-room-105': 'level-1-room-e',
-  'level-1-room-106': 'level-1-room-f',
-  'level-1-room-107': 'level-1-room-g',
-  'level-1-room-108': 'level-1-room-h',
-  'level-1-room-109': 'level-1-room-i',
-  'level-1-room-110': 'level-1-room-j',
+  // 1. kat: eski numaralar → gerçek numaralar
+  'level-1-room-101': 'l1-room-101',
+  'level-1-room-102': 'l1-room-102',
+  'level-1-room-103': 'l1-room-103',
+  'level-1-room-104': 'l1-room-104',
+  'level-1-room-105': 'l1-room-105',
+  'level-1-room-106': 'l1-room-106',
+  'level-1-room-107': 'l1-room-107',
+  // 108–110 numaralı odalar gerçek planda yok; yerlerini etüt salonu aldı.
+  'level-1-room-108': 'l1-study',
+  'level-1-room-109': 'l1-study',
+  'level-1-room-110': 'l1-study',
+  // 1. kat: geçici harf kimlikleri (önceki sürüm kayıtları)
+  'level-1-room-a': 'l1-room-101',
+  'level-1-room-b': 'l1-room-102',
+  'level-1-room-c': 'l1-room-103',
+  'level-1-room-d': 'l1-room-104',
+  'level-1-room-e': 'l1-room-105',
+  'level-1-room-f': 'l1-room-106',
+  'level-1-room-g': 'l1-room-107',
+  'level-1-room-h': 'l1-study',
+  'level-1-room-i': 'l1-study',
+  'level-1-room-j': 'l1-study',
   // 2. kat: eski 201–206 ve ortak alanlar yeni düzene
   'level-2-room-201': 'l2-room-101',
   'level-2-room-202': 'l2-g12-1',

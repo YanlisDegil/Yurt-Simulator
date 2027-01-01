@@ -12,7 +12,7 @@ Durum etiketleri: **TAMAM** (kod + test), **KISMEN**, **AÇIK**.
 |---|---|---|
 | Bodrum | −3.2 m | KISMEN — yalnız mimari bağlantı ve temel geometri (kullanıcı: oda uydurma) |
 | Zemin | 0.0 m | TAMAM — giriş, koridor, yemekhane, sol sıra |
-| 1. kat | 3.2 m | AÇIK — tarif bekliyor (aşağıdaki hedef) |
+| 1. kat | 3.2 m | TAMAM — banyo, tenis, öğretmen odası, 101–105, etüt, 106–107 |
 | 2. kat | 6.4 m | AÇIK — tarif bekliyor (aşağıdaki hedef) |
 
 Ortak çerçeve: X −7.4 … +7.4 (bina gövdesi 14.8 m), ana koridor ±1.15 m,
@@ -44,24 +44,59 @@ lavabosu → tuvalet. Koridorun sonundaki kapıdan merdiven alanına geçilir.
 Testler: `tests/unit/ground-program.test.mjs`, `tests/unit/ground-floor.test.mjs`,
 `tests/integration/physics.test.mjs`.
 
-## 1. kat (hedef — AÇIK)
+## 1. kat (TAMAM)
 
 Merdiven çıkışında bakış yönü zemin katın tersidir (güneye bakılır); sağ taraf
 batıdır. Tuvalet/banyo bloğu, alt katlardaki ıslak hacimle **aynı dikey hat**
 üzerinde ve koridorun merdivene yakın ucundadır.
 
-| Konum | Mekân | Sıra |
-|---|---|---|
-| Sağ (batı), kuzeyden güneye | Ortak banyo + tuvalet bloğu → tenis odası → öğretmen odası → 101 → 102 → 103 → 104 → 105 | 8 bant |
-| Sol (doğu), kuzeyden güneye | Etüt salonu (öğretmen odasının karşısında) → 106 → 107 | 3 bant; **108 yok** |
+| Bant | Z aralığı (m) | Derinlik | Mekân | Kapı |
+|---|---|---|---|---|
+| 1 | −5.8 … −2.2 | 3.6 m | `l1-wet` — ortak banyo + tuvalet bloğu | `d-l1-wet` (BANYO) |
+| 2 | −2.2 … 0.2 | 2.4 m | `l1-tennis` — tenis odası | `d-l1-tennis` (TENİS) |
+| 3 | 0.2 … 2.9 | 2.7 m | `l1-teacher` — nöbetçi öğretmen odası | `d-l1-teacher` (ÖĞRETMEN) |
+| 4 | 2.9 … 5.12 | 2.22 m | `l1-room-101` | `d-l1-room-101` (101) |
+| 5 | 5.12 … 7.34 | 2.22 m | `l1-room-102` (oyuncunun odası, doğuş) | `d-l1-room-102` (102) |
+| 6 | 7.34 … 9.56 | 2.22 m | `l1-room-103` | `d-l1-room-103` (103) |
+| 7 | 9.56 … 11.78 | 2.22 m | `l1-room-104` | `d-l1-room-104` (104) |
+| 8 | 11.78 … 14.0 | 2.22 m | `l1-room-105` | `d-l1-room-105` (105) |
 
-- Oda numaraları 101–107; yeni oda eklenmez, numara değiştirilmez.
-- Etüt salonu geniş; duvar kenarlarında tek kişilik çalışma masaları düzenli aralıkla.
-- Ortak banyo: girişte çamaşır makinesi, sağa dönülür; sağda 3 banyo, yanında 3
-  tuvalet, solda 3 el yıkama alanı — bölümler birbirinden ayrı.
-- Koridor uzunluğu bu programı taşıyamıyor (8 bant × ~2.6 m + geniş tenis ≈ 23 m);
-  bina gövdesinin güneye uzatılması veya bant derinliklerinin küçültülmesi
-  gerekecek — uygulamada karar verilecek ve belgelenecek.
+| Bant | Z aralığı (m) | Mekân |
+|---|---|---|
+| 1 | −5.8 … 4.0 | `l1-study` — etüt salonu (öğretmen odasının karşısında) |
+| 2 | 4.0 … 9.0 | `l1-room-106` |
+| 3 | 9.0 … 14.0 | `l1-room-107` |
+
+- Oda numaraları 101–107; yeni oda eklenmez, numara değiştirilmez. **Sol tarafta
+  108 yoktur** (etüt salonu o alanı kaplar).
+- Etüt salonu: duvar kenarlarında tek kişilik çalışma masaları (0.95 × 0.6 m),
+  1.5 m aralıkla; koridor duvarında kapı önü boş bırakılır. 15 masa + sandalye.
+- Ortak banyo (tarif): girişin hemen yanında çamaşır makinesi → kuzey duvarında
+  3 duş kabini → güney duvarında 3 tuvalet kabini → koridordan uzak duvarda 3 el
+  yıkama alanı (ayna ile), paspas musluğu ve kağıt havlu. Bölümler ayrıktır.
+- Dar oda çözümü: 2.22 m derinlikte iki ranza yan yana sığmadığı için oda düzeni
+  pencere duvarına **enine** tek ranza + kuzey duvarında iki masa + güneyde
+  kesintisiz yürüme şeridi olarak kurulur (`layoutStudentRoom` `narrow` dalı).
+
+### Bant derinliği kararı (kayıtlı)
+
+Koridor uzunluğu 19.8 m; 8 bant × ~2.6 m + geniş tenis ≈ 23 m tutuyordu. Bina
+gövdesini güneye uzatmak (zemin kat yemekhanesi ve sol sıra yeniden ölçeklenir,
+site/parsel ve performans testleri etkilenir) yerine **bant derinliklerini
+küçültme** yolu seçildi:
+
+| Mekân | İlk hedef | Uygulanan | Gerekçe |
+|---|---|---|---|
+| Islak hacim | ≈4.4 m | 3.6 m | 3 duş (kuzey) + 3 kabin (güney) + 3 lavabo (yan duvar) sığıyor |
+| Tenis | ≈2.8 m | 2.4 m | Masa enine (1.52 m) + 0.44 m yan pay |
+| Öğretmen odası | ≈3.0 m | 2.7 m | Yatak + 0.66 m yürüme şeridi + masa sığıyor (testli) |
+| Öğrenci odası | ≈3.2 m | 2.22 m | Dar oda düzeni (yukarıdaki madde) |
+
+Bu karar kullanıcı tarifindeki **sırayı ve sağ-sol yerleşimini** korur; mekân
+genişlikleri gerçek binadan dardır ve `provisional` işaretlenmemiştir.
+
+Testler: `tests/unit/upper-floor.test.mjs`, `tests/unit/furniture-rules.test.mjs`,
+`tests/unit/player-safety.test.mjs`, `tests/integration/physics.test.mjs`.
 
 ## 2. kat (hedef — AÇIK)
 
@@ -75,10 +110,10 @@ solda bir oda; sonra koridor biter. Kat küçük ve sadedir.
 2. Merdivenler ve kat bağlantıları — **TAMAM** (üç merdiven, fizik testli).
 3. Zemin kat giriş/koridor/yemekhane — **TAMAM**.
 4. Zemin kat odaları — **TAMAM**.
-5. 1. kat odaları + etüt salonu — AÇIK.
+5. 1. kat odaları + etüt salonu — **TAMAM** (bantlar, odalar, etüt, ıslak hacim).
 6. 2. kat — AÇIK.
-7. Ortak banyo/tuvalet blokları — KISMEN (zemin kat lavabo/tuvalet var; üst katlar AÇIK).
+7. Ortak banyo/tuvalet blokları — KISMEN (zemin kat + 1. kat TAMAM; 2. kat AÇIK).
 8. Kapılar ve gerçek duvar boşlukları — KISMEN (boşluklar gerçek; içe açılma yeniden ele alınacak).
-9. Mobilyalar — KISMEN (zemin kat tamam, üst katlar yeni programı bekliyor).
+9. Mobilyalar — KISMEN (zemin kat + 1. kat tamam; 2. kat yeni programı bekliyor).
 10. Çarpışma sisteminin bütün katlarda çalışması — TAMAM (merdiven/duvar/zemin testli).
 11. Oyuncuyla bütün katları dolaşma — KISMEN (fizik yürüyüş testleri var; tarayıcı doğrulaması yapılmadı).

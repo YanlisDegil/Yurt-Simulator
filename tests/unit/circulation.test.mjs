@@ -128,9 +128,10 @@ test('oyuncu doğduğu odadan kat merdivenine ulaşır', () => {
 
 test('duvarlar kalınlık ve oyuncu payıyla kapatır', () => {
   const field = createWalkField(plan, 'level-1');
-  // x = -1.15 koridor duvarı; oda ile koridor arasında kapı olmayan bir z seç.
-  assert.equal(isBlocked(field, -1.15, 1.4), true);
-  assert.equal(isBlocked(field, 0, 1.4), false);
+  // x = -1.15 koridor duvarı; öğretmen (z 1.2) ve 101 (z 3.38) kapıları arasında
+  // kapı boşluğu olmayan bir z seçilir.
+  assert.equal(isBlocked(field, -1.15, 2.6), true);
+  assert.equal(isBlocked(field, 0, 2.6), false);
 });
 
 test('bilinmeyen kat ve bina dışı güvenli sonuç verir', () => {

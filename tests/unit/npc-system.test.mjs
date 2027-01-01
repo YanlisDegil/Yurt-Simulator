@@ -25,13 +25,13 @@ test('NPC tanımları: üç karakter, roller doğru', () => {
 
 test('program durakları saatle değişir (etüt / teneffüs)', () => {
   const semih = npcById('semih');
-  assert.equal(stationFor(semih, 'study-1').roomId, 'l2-study');
-  assert.equal(stationFor(semih, 'break').roomId, 'l2-study');
+  assert.equal(stationFor(semih, 'study-1').roomId, 'l1-study');
+  assert.equal(stationFor(semih, 'break').roomId, 'l1-study');
   assert.notEqual(stationFor(semih, 'study-1').x, stationFor(semih, 'break').x);
-  assert.equal(stationFor(semih, 'bilinmeyen').roomId, 'l2-study', 'bilinmeyen faz varsayılana düşer');
+  assert.equal(stationFor(semih, 'bilinmeyen').roomId, 'l1-study', 'bilinmeyen faz varsayılana düşer');
   const kemal = npcById('kemal');
-  assert.equal(stationFor(kemal, 'study-1').roomId, 'l2-study');
-  assert.equal(stationFor(kemal, 'free').roomId, 'level-2-corridor');
+  assert.equal(stationFor(kemal, 'study-1').roomId, 'l1-study');
+  assert.equal(stationFor(kemal, 'free').roomId, 'level-1-corridor');
 });
 
 test('yol planı koridordan geçer ve kapı noktaları içerir', () => {
@@ -39,16 +39,16 @@ test('yol planı koridordan geçer ve kapı noktaları içerir', () => {
     plan,
     'level-2',
     { roomId: 'level-2-room-201', x: -5.4, z: 0.2 },
-    { roomId: 'l2-study', x: 4.2, z: 10.6 }
+    { roomId: 'l1-study', x: 4.2, z: -1.6 }
   );
   assert.ok(route.length >= 4, `durak sayısı ${route.length}`);
   assert.ok(route.some((point) => point.doorId), 'kapı noktası yok');
   assert.ok(route.some((point) => Math.abs(point.x) < 0.01), 'koridor eksenine girmiyor');
   const last = route[route.length - 1];
   assert.equal(last.x, 4.2);
-  assert.equal(last.z, 10.6);
+  assert.equal(last.z, -1.6);
   // Aynı odada: tek nokta
-  const same = planRoute(plan, 'level-2', { roomId: 'l2-study', x: 1, z: 1 }, { roomId: 'l2-study', x: 3, z: 3 });
+  const same = planRoute(plan, 'level-1', { roomId: 'l1-study', x: 1, z: 1 }, { roomId: 'l1-study', x: 3, z: 3 });
   assert.equal(same.length, 1);
 });
 
@@ -90,7 +90,7 @@ test('sistem: saat 19:00 olunca Semih etüt masasına gider', () => {
   assert.equal(semih.state, 'idle');
   assert.ok(Math.abs(semih.x - studyStation.x) < 0.2);
   assert.ok(Math.abs(semih.z - studyStation.z) < 0.2);
-  assert.equal(semih.y, 6.4, 'etüt salonu 2. katta olmalı');
+  assert.equal(semih.y, 3.2, 'etüt salonu 1. katta olmalı');
 });
 
 test('sistem: konuşma sırasında NPC durur ve oyuncuya döner', () => {

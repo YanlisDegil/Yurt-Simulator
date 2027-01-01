@@ -101,24 +101,33 @@ kapı açıklıklarında kesme; "hiçbir duvar aynı hücrenin iki yanını kapa
 
 ## Üst kat düzeni (ALAN 10–16)
 
-### 1. kat — geçici harf etiketleri
+### 1. kat — gerçek program (TAMAM)
 
-Kullanıcı 101 ve 102'yi **2. katta sağ tarafta** tarif ettiği için 1. kattaki
-101–110 numaraları kaldırıldı. Numaralar doğrulanmadığı için odalar `Oda A … Oda J`
-olarak, `provisional: true` ile gösterilir; kapı etiketleri de `A … J`.
+Gerçek yurt planı netleşti: 1. kat odaları **101–107** arasındadır, sol tarafta
+108 yoktur (o alanı etüt salonu kaplar). Harf etiketleri (`Oda A … Oda J`)
+kaldırıldı. Bant tablosu ve derinlik kararı `docs/building-program.md` içindedir.
 
-Eski kayıtlar `src/data/room-migration.js` ile göç eder (`LEGACY_ROOM_MAP`).
-Bilinmeyen kimlikte oyuncu kat koridoruna düşürülür — oyun kilitlenmez.
+| Blok | Sıra (merdivenden güneye) | Kimlik |
+|---|---|---|
+| Sağ (batı) | Ortak banyo → tenis → öğretmen odası → 101 → 102 → 103 → 104 → 105 | `l1-wet`, `l1-tennis`, `l1-teacher`, `l1-room-101…105` |
+| Sol (doğu) | Etüt salonu → 106 → 107 | `l1-study`, `l1-room-106`, `l1-room-107` |
 
-### 2. kat — kullanıcı sıralaması
+- Oyuncunun odası ve doğuş noktası 1. kata taşındı:
+  `SPAWN = level-1 / l1-room-102 / [−4.7, 3.2, 6.95]`, kapıya (doğuya) bakar.
+- Eski kayıtlar `src/data/room-migration.js` ile göç eder (`LEGACY_ROOM_MAP`,
+  28 eşleme: 101–110 numaraları ve eski harf kimlikleri yeni kimliklere).
+  Bilinmeyen kimlikte oyuncu kat koridoruna düşürülür — oyun kilitlenmez.
+
+### 2. kat — geçici düzen (yeniden düzenlenecek)
 
 | Blok | Sıra (merdiven sahanlığından güneye) | Kimlik |
 |---|---|---|
 | Sağ (doğu) | Tenis Odası → Öğretmen Odası → Oda 101 → Oda 102 | `l2-tennis`, `l2-teacher`, `l2-room-101`, `l2-room-102` |
 | Sol (batı) | Etüt Salonu → 12. Sınıf Odası 1–3 → Kanat Tuvaleti | `l2-study`, `l2-g12-1…3`, `l2-g12-wc` |
 
-- **Oda 102 oyuncunun odasıdır**, sağ bloğun güney ucundadır ve doğuş noktası artık
-  oradadır (`SPAWN = level-2 / l2-room-102 / [4.3, 6.4, 11.6]`, kuzeye bakar).
+- 2. kat bu turda **yeniden düzenlenmedi**; `l2-room-101` ve `l2-room-102` geçici
+  (`provisional: true`) işaretlidir ve numaraları beklemektedir. Oyuncunun odası ve
+  doğuş noktası artık 1. kattaki `l1-room-102`'dir.
 - 12. sınıf alanı `grade-12-wing` alt bölgesidir: haritada "12. Sınıf Bölümü (geçici
   konum)" etiketiyle kesikli çerçeve olarak çizilir; **beşinci kat yoktur**.
 - Öğretmen odası yalnız genel eşya taşır (yatak, komodin, masa, sandalye, gardırop,
