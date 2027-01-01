@@ -25,7 +25,8 @@ const countTypes = (items) => items.reduce((acc, i) => ({ ...acc, [i.type]: (acc
 const doorOf = (id) => plan.doors.find((d) => d.id === id);
 
 test('07 — koridor uzun ve dar, yemekhane doğuda, yönetim batıda', () => {
-  const corridor = ground.rooms.find((r) => r.kind === 'corridor');
+  // Giriş holü de 'corridor' türünde; ölçülen ana koridorun kendisidir.
+  const corridor = ground.rooms.find((r) => r.id === 'g-corridor');
   const width = corridor.bounds.maxX - corridor.bounds.minX;
   const depth = corridor.bounds.maxZ - corridor.bounds.minZ;
   assert.ok(depth / width > 4, `koridor oranı ${(depth / width).toFixed(1)} — uzun-dar olmalı`);

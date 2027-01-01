@@ -29,6 +29,7 @@ Ortam: Node v22.22.3, tarayıcı yok.
 | `tests/unit/npc-system.test.mjs` | NPC durak seçimi, rota, varış, konuşma, yakınlık, kapı kancası |
 | `tests/unit/npc-face.test.mjs` | Kafa üçgen bütçesi, 24 blendshape, bölgesellik, gövde segmentleri |
 | `tests/unit/npc-glb.test.mjs` | NPC GLB yazıcı/doğrulayıcı, isim eşliği, determinizm |
+| `tests/unit/ground-program.test.mjs` | Zemin kat tarifi: basamaklı giriş, çift kapı, yemekhane sağda, sol sıra (müdür→personel→lavabo→tuvalet) |
 | `tests/unit/npc-movement.test.mjs` | NPC durakları mobilya içinde değil, gün boyu katı kutu ihlali yok, gövde segmentli siluet |
 | `tests/unit/stair-collision.test.mjs` | Merdiven tırmanışında katıdan geçmeme, yan duvarların tutması, basamak başına >= 1.7 m baş üstü boşluğu |
 | `tests/unit/npc-dialogue.test.mjs` | Diyalog ağacı kapanması, saate duyarlı metin, tek tüccar |

@@ -179,6 +179,9 @@ export function checkWetFixtures(items) {
     const limit = WET_FIXTURE_LIMITS[item.type];
     if (!limit) continue;
     for (const [axis, value] of [['w', item.w], ['d', item.d || item.w], ['h', item.h || item.w]]) {
+      // Duvara monte armatürlerde (ayna, sabunluk…) derinlik panel kalınlığıdır;
+      // mobilya ayak izi ölçüsü değildir.
+      if (axis === 'd' && item.mount) continue;
       if (value < limit.min || value > limit.max) {
         // Kabin yüksekliği 2 m olabilir; h ekseninde üst sınır esnetilir.
         if (axis === 'h' && value <= 2.3) continue;

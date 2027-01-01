@@ -164,7 +164,8 @@ check('NPC GLB yazıcı + doğrulayıcı var', /parseGlb/.test(read('tools/asset
 // ---- Görsel kalite sözleşmeleri (z-fighting / merdiven / ışık) ----
 const architecture = read('src/world/architecture.js');
 check('yüzey ayırma ofseti tanımlı (z-fighting önlemi)', /SURFACE_EPS/.test(architecture) && /TERRAIN_TOP/.test(architecture));
-check('dış zemin bina kotunun altında', /TERRAIN_TOP = -0\.06/.test(architecture));
+// Giriş basamakları avluya iner: dış zemin, zemin kat kotunun (0) altındadır.
+check('dış zemin bina kotunun altında', /TERRAIN_TOP = -0\.\d+/.test(architecture) && /buildEntry\(plan\)/.test(architecture));
 check('merdiven basamakları ahşap kaplama + rıht kullanıyor', /stairTread/.test(architecture) && /stairRiser/.test(architecture));
 check('merdiven malzemeleri palet + kayıtta', ['stairTread', 'stairRiser'].every((key) => read('src/render/palette.js').includes(key)) && ['stairTread', 'stairRiser'].every((key) => read('src/render/materials.js').includes(key)));
 check('süpürgelik üreticisi var', /function buildSkirting/.test(architecture) && /buildSkirting\(plan\)/.test(architecture));

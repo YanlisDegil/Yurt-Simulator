@@ -25,7 +25,9 @@ const EPS = 1e-6;
  *   • burun profilleri basamak kaplamasının içine gömülür.
  */
 const SURFACE_EPS = 0.021;
-const TERRAIN_TOP = -0.06;
+// Dış zemin, giriş basamaklarının indiği avlu kotundadır (giriş kapısı biraz
+// yüksekte — kullanıcı tarifi). Basamak sayısı/yüksekliği ENTRY verisinden gelir.
+const TERRAIN_TOP = -0.46;
 
 function box(mat, c, s, options = {}) {
   return {
@@ -706,7 +708,7 @@ function buildExterior(plan) {
   const cz = (site.zMin + site.zMax) / 2;
   // Çim üst yüzü bina zemininin 6 cm altında: iç zemin kaplamasıyla aynı düzleme
   // gelirse (eski durum) tüm zemin kat boyunca z-fighting oluşuyordu.
-  parts.push(box('grass', [cx, TERRAIN_TOP - 0.6, cz], [spanZ, 1.2, spanX], { shadow: 'receive' }));
+  parts.push(box('grass', [cx, TERRAIN_TOP - 0.3, cz], [spanX, 0.6, spanZ], { shadow: 'receive' }));
 
   // Giriş önü asfalt/toprak yol — iki katman farklı kotlarda (üst üste binse de
   // aynı düzleme gelmez).
@@ -839,7 +841,9 @@ function buildLighting(plan) {
         continue;
       }
       if (room.kind === 'corridor') {
-        const count = Math.max(3, Math.round(depth / 4.2));
+        // Kısa koridorlarda (giriş holü 1.4 m) üç armatür üst üste biniyordu:
+        // armatür aralığı en az 0.9 m olacak şekilde sınırlanır.
+        const count = Math.max(1, Math.min(Math.round(depth / 4.2), Math.floor(depth / 0.9)));
         for (let i = 0; i < count; i += 1) {
           const z = bounds.minZ + depth * ((i + 0.5) / count);
           addFixture(floor, room, cx, z, warm, 7, 7.5, 'corridor');
@@ -865,6 +869,65 @@ function buildLighting(plan) {
   return { parts, lights };
 }
 
+
+/**
+ * GİRİŞ (ZEMİN KAT): avlu → 2 basamak → sahanlık → dış kapı.
+ *
+ * Kullanıcı tarifi "önce birkaç basamaklı merdivenle yukarı çıkılır, giriş kapısı
+ * biraz yüksektedir" maddesini karşılar. Basamak kotları ve avlu, `site.entry`
+ * verisinden (tek doğruluk kaynağı) üretilir; yürüme yüzeyleri fizik dünyasına
+ * eklenir, böylece oyuncu dışarıya çıkıp geri girebilir.
+ */
+function buildEntry(plan) {
+  const parts = [];
+  const walkables = [];
+  const entry = plan.site?.entry;
+  if (!entry) return { parts, walkables };
+
+  const landing = entry.landing;
+  const lw = landing.maxX - landing.minX;
+  const ld = landing.maxZ - landing.minZ;
+  const lcx = (landing.minX + landing.maxX) / 2;
+  const lcz = (landing.minZ + landing.maxZ) / 2;
+
+  // Sahanlık: dış kapının önündeki basamak platformu (kot: giriş katı = 0).
+  parts.push(box('stone', [lcx, -0.09, lcz], [lw, 0.18, ld], { shadow: 'both' }));
+  parts.push(box('tile', [lcx, -0.005, lcz], [lw - 0.04, 0.02, ld - 0.04], { shadow: 'receive' }));
+  walkables.push({ minX: landing.minX, maxX: landing.maxX, minZ: landing.minZ, maxZ: landing.maxZ, y: 0, tag: 'entry:landing' });
+
+  // Basamaklar: her biri avluya doğru bir rıht alçalır.
+  for (let index = 0; index < entry.steps.length; index += 1) {
+    const step = entry.steps[index];
+    const depth = step.maxZ - step.minZ;
+    const cz = (step.minZ + step.maxZ) / 2;
+    const top = step.y;
+    const below = index === entry.steps.length - 1 ? entry.yard.y : entry.steps[index + 1].y;
+    const height = Math.max(0.05, top - below);
+    parts.push(box('stone', [lcx, top - height / 2, cz], [lw, height, depth], { shadow: 'both' }));
+    walkables.push({ minX: lcx - lw / 2, maxX: lcx + lw / 2, minZ: step.minZ, maxZ: step.maxZ, y: top, tag: `entry:step:${index + 1}` });
+  }
+
+  // Avlu (yürünebilir dış zemin): oyuncu dışarı çıktığında boşluğa düşmez.
+  const yard = entry.yard;
+  const yw = yard.maxX - yard.minX;
+  const yd = yard.maxZ - yard.minZ;
+  walkables.push({
+    minX: yard.minX,
+    maxX: yard.maxX,
+    minZ: yard.minZ,
+    maxZ: yard.maxZ,
+    y: yard.y,
+    tag: 'entry:yard'
+  });
+  parts.push(
+    box('stone', [(yard.minX + yard.maxX) / 2, yard.y - 0.05, (yard.minZ + yard.maxZ) / 2], [yw, 0.1, yd], {
+      shadow: 'receive'
+    })
+  );
+
+  return { parts, walkables };
+}
+
 export function buildArchitecture(plan) {
   const walls = buildWalls(plan);
   const slabs = buildSlabs(plan);
@@ -874,6 +937,7 @@ export function buildArchitecture(plan) {
   const guards = buildGuards(plan);
   const skirting = buildSkirting(plan);
   const lighting = buildLighting(plan);
+  const entry = buildEntry(plan);
 
   return {
     parts: [
@@ -884,10 +948,11 @@ export function buildArchitecture(plan) {
       ...exterior.parts,
       ...guards.parts,
       ...skirting.parts,
-      ...lighting.parts
+      ...lighting.parts,
+      ...entry.parts
     ],
     colliders: [...walls.colliders, ...stairs.colliders, ...roof.colliders, ...guards.colliders],
-    walkables: [...slabs.walkables, ...stairs.walkables],
+    walkables: [...slabs.walkables, ...stairs.walkables, ...entry.walkables],
     lights: [...lighting.lights, ...stairs.lights],
     signs: [...walls.signs, ...buildWayfindingSigns(plan)],
     roof: { y: roof.roofY, skylight: roof.skylight },
@@ -900,9 +965,10 @@ export function buildArchitecture(plan) {
         exterior.parts.length +
         guards.parts.length +
         skirting.parts.length +
-        lighting.parts.length,
+        lighting.parts.length +
+        entry.parts.length,
       colliderCount: walls.colliders.length + stairs.colliders.length + roof.colliders.length + guards.colliders.length,
-      walkableCount: slabs.walkables.length + stairs.walkables.length,
+      walkableCount: slabs.walkables.length + stairs.walkables.length + entry.walkables.length,
       lightCount: lighting.lights.length + stairs.lights.length
     }
   };

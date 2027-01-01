@@ -28,14 +28,37 @@ const Z_HALL_NORTH = -9.2; // holün kuzey duvarı / merdiven boşluklarının g
 const Z_NORTH = -14.0; // kuzey cephe
 const X_NORTH_BLOCK = 5.0; // kuzey blok yarım genişliği
 
+// ZEMİN KAT GİRİŞİ (kullanıcı tarifi): dış basamaklar → sahanlık → dış kapı →
+// yaklaşık 1 m'lik ince giriş holü → ikinci kapı → ana koridor.
+const Z_VESTIBULE = Z_SOUTH + 1.4; // giriş holünün güney (dış) duvarı
+const ENTRY_STEP_RISE = 0.14;
+
+export const ENTRY = Object.freeze({
+  vestibule: Object.freeze({ minX: -HALF_CORRIDOR, maxX: HALF_CORRIDOR, minZ: Z_SOUTH, maxZ: Z_VESTIBULE }),
+  landing: Object.freeze({ minX: -1.75, maxX: 1.75, minZ: Z_VESTIBULE, maxZ: Z_VESTIBULE + 0.9, y: 0 }),
+  steps: Object.freeze([
+    Object.freeze({ minZ: Z_VESTIBULE + 0.9, maxZ: Z_VESTIBULE + 1.2, y: -ENTRY_STEP_RISE }),
+    Object.freeze({ minZ: Z_VESTIBULE + 1.2, maxZ: Z_VESTIBULE + 1.5, y: -ENTRY_STEP_RISE * 2 })
+  ]),
+  yard: Object.freeze({
+    minX: -9,
+    maxX: 9,
+    minZ: Z_VESTIBULE + 1.5,
+    maxZ: Z_VESTIBULE + 6.4,
+    y: -ENTRY_STEP_RISE * 3
+  })
+});
+
 export const SITE = Object.freeze({
   xMin: X_WEST,
   xMax: X_EAST,
   zMin: Z_NORTH,
-  zMax: Z_SOUTH,
+  zMax: Z_VESTIBULE,
+  buildingZMax: Z_SOUTH,
   southBlockZ: Z_HALL_NORTH,
   northBlockHalfWidth: X_NORTH_BLOCK,
-  corridorHalfWidth: HALF_CORRIDOR
+  corridorHalfWidth: HALF_CORRIDOR,
+  entry: ENTRY
 });
 
 export const WELLS = Object.freeze({
@@ -77,11 +100,15 @@ function centerAt(span, at) {
 // GİRİŞ KATI
 // ---------------------------------------------------------------------------
 
+// Kullanıcı tarifi (ZEMİN KAT, koridorun SOLU — girişten merdivene doğru):
+// 1. Müdür odası, 2. Personel odası, 3. Yemekhane lavabosu, 4. Tuvalet.
+// Tuvalet merdivene en yakın (kuzey) uçtadır; üst katların ıslak hacimleriyle
+// aynı dikey hatta oturur.
 const groundLeft = [
-  { id: 'g-lounge', z: [Z_HALL_SOUTH, -0.4], room: 'g-lounge' },
-  { id: 'g-wc', z: [-0.4, 6.2], room: 'g-wc' },
-  { id: 'g-staff', z: [6.2, 10.0], room: 'g-staff' },
-  { id: 'g-director', z: [10.0, Z_SOUTH], room: 'g-director' }
+  { id: 'g-wc', z: [Z_HALL_SOUTH, 2.0], room: 'g-wc' },
+  { id: 'g-wash', z: [2.0, 5.8], room: 'g-wash' },
+  { id: 'g-staff', z: [5.8, 9.6], room: 'g-staff' },
+  { id: 'g-director', z: [9.6, Z_SOUTH], room: 'g-director' }
 ];
 
 const GROUND = {
@@ -92,6 +119,7 @@ const GROUND = {
   height: BUILDING.floorHeight,
   description: 'Giriş koridoru, yemekhane, ıslak hacim ve yönetim alanları',
   cells: [
+    cell('g-vestibule', -HALF_CORRIDOR, Z_SOUTH, HALF_CORRIDOR, Z_VESTIBULE, 'g-vestibule', 'corridor'),
     cell('g-corridor', -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, Z_SOUTH, 'g-corridor', 'corridor'),
     cell('g-dining', HALF_CORRIDOR, Z_HALL_SOUTH, X_EAST, Z_SOUTH, 'g-dining', 'room'),
     cell('g-hall', X_WEST, Z_HALL_NORTH, X_EAST, Z_HALL_SOUTH, 'g-hall', 'hall'),
@@ -100,6 +128,10 @@ const GROUND = {
     cell('g-stair-base', WELLS.basement.x1, WELLS.basement.z1, WELLS.basement.x2, WELLS.basement.z2, 'g-stair-base', 'stair')
   ],
   rooms: [
+    room('g-vestibule', 'ground', 'Giriş Holü', 'g-vestibule', {
+      kind: 'corridor',
+      detail: 'Dış kapı ile ikinci kapı arasındaki ince giriş bölümü'
+    }),
     room('g-corridor', 'ground', 'Giriş Koridoru', 'g-corridor', {
       kind: 'corridor',
       detail: 'Uzun ve dar ana dolaşım aksı'
@@ -111,20 +143,19 @@ const GROUND = {
       kind: 'hall',
       detail: 'Merdivenlere ve katlara geçiş'
     }),
-    room('g-lounge', 'ground', 'Ortak Alan', 'g-lounge', {
-      provisional: true,
-      detail: 'Geçici yerleşim — işlev doğrulanmadı'
+    room('g-wc', 'ground', 'Tuvalet', 'g-wc', {
+      kind: 'wet',
+      detail: 'Koridorun kuzey ucunda, merdivene yakın ıslak hacim'
     }),
-    room('g-wc', 'ground', 'Tuvalet / Lavabo', 'g-wc', {
-      detail: 'Islak hacim'
+    room('g-wash', 'ground', 'Yemekhane Lavabosu', 'g-wash', {
+      kind: 'wet',
+      detail: 'Yemekhane öncesi el yıkama ve bulaşık alanı'
     }),
     room('g-staff', 'ground', 'Personel Odası', 'g-staff', {
-      provisional: true,
-      detail: 'Geçici konum — mimari referans bekliyor'
+      detail: 'Masa, dolap, personel ekipmanı ve takım aletleri'
     }),
     room('g-director', 'ground', 'Müdür Odası', 'g-director', {
-      provisional: true,
-      detail: 'Geçici konum — mimari referans bekliyor'
+      detail: 'Koridorun girişindeki ilk oda'
     }),
     room('g-stair-main', 'ground', 'Ana Merdiven', 'g-stair-main', {
       kind: 'stair',
@@ -139,7 +170,7 @@ const GROUND = {
     {
       id: 'd-entrance',
       type: 'double',
-      cell: 'g-corridor',
+      cell: 'g-vestibule',
       side: 'south',
       at: 0.5,
       width: BUILDING.entranceDoorWidth,
@@ -149,27 +180,38 @@ const GROUND = {
       glass: true
     },
     {
+      id: 'd-vestibule-inner',
+      type: 'double',
+      a: 'g-vestibule',
+      b: 'g-corridor',
+      at: 0.5,
+      width: BUILDING.doubleDoorWidth,
+      height: 2.2,
+      label: 'İKİNCİ KAPI'
+    },
+    {
       id: 'd-dining',
       type: 'double',
       a: 'g-corridor',
       b: 'g-dining',
-      at: 0.57,
+      at: 0.72,
       width: BUILDING.doubleDoorWidth,
       height: 2.2,
       label: 'YEMEKHANE'
     },
-    { id: 'd-lounge', type: 'single', a: 'g-corridor', b: 'g-lounge', at: 0.5, width: 1.1, label: 'ORTAK ALAN', swing: 'a' },
-    { id: 'd-wc', type: 'single', a: 'g-corridor', b: 'g-wc', at: 0.24, width: 0.95, label: 'TUVALET', swing: 'a' },
-    { id: 'd-staff', type: 'single', a: 'g-corridor', b: 'g-staff', at: 0.5, width: 0.95, label: 'PERSONEL', swing: 'a' },
-    { id: 'd-director', type: 'single', a: 'g-corridor', b: 'g-director', at: 0.5, width: 0.95, label: 'MÜDÜR', swing: 'a' },
+    { id: 'd-g-wc', type: 'single', a: 'g-corridor', b: 'g-wc', at: 0.197, width: 0.95, label: 'TUVALET', swing: 'a' },
+    { id: 'd-g-wash', type: 'single', a: 'g-corridor', b: 'g-wash', at: 0.49, width: 0.95, label: 'LAVABO', swing: 'a' },
+    { id: 'd-staff', type: 'single', a: 'g-corridor', b: 'g-staff', at: 0.682, width: 0.95, label: 'PERSONEL', swing: 'a' },
+    { id: 'd-director', type: 'single', a: 'g-corridor', b: 'g-director', at: 0.85, width: 0.95, label: 'MÜDÜR', swing: 'a' },
     {
-      id: 'p-corridor-hall',
-      type: 'passage',
+      id: 'd-corridor-hall',
+      type: 'double',
       a: 'g-corridor',
       b: 'g-hall',
       at: 0.5,
-      width: 2.3,
-      height: 2.55
+      width: 1.8,
+      height: 2.3,
+      label: 'MERDİVEN'
     },
     { id: 'd-stair-main', type: 'single', a: 'g-hall', b: 'g-stair-main', at: 0.5, width: 1.1, label: 'MERDİVEN', swing: 'a' },
     { id: 'd-stair-base', type: 'single', a: 'g-hall', b: 'g-stair-base', at: 0.5, width: 1.1, label: 'BODRUM', swing: 'a' }
@@ -184,7 +226,8 @@ const GROUND = {
     { id: 'w-staff-w', cell: 'g-staff', side: 'west', at: 0.5, width: 1.5, height: 1.45, sill: 0.95 },
     { id: 'w-wc-w1', cell: 'g-wc', side: 'west', at: 0.29, width: 1.0, height: 0.7, sill: 1.75 },
     { id: 'w-wc-w2', cell: 'g-wc', side: 'west', at: 0.74, width: 1.0, height: 0.7, sill: 1.75 },
-    { id: 'w-lounge-w', cell: 'g-lounge', side: 'west', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 },
+    { id: 'w-wash-w', cell: 'g-wash', side: 'west', at: 0.5, width: 1.4, height: 1.5, sill: 0.95 },
+    { id: 'w-vestibule-w', cell: 'g-vestibule', side: 'west', at: 0.5, width: 0.9, height: 1.3, sill: 1.3 },
     { id: 'w-hall-n1', cell: 'g-hall', side: 'north', at: 0.081, width: 1.4, height: 1.5, sill: 0.95 },
     { id: 'w-hall-n2', cell: 'g-hall', side: 'north', at: 0.919, width: 1.4, height: 1.5, sill: 0.95 },
     { id: 'w-stair-main-n', cell: 'g-stair-main', side: 'north', at: 0.5, width: 1.8, height: 1.6, sill: 1.4 },

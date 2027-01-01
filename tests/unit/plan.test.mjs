@@ -7,7 +7,7 @@ const plan = buildPlan();
 
 test('dünya birimi metre olarak belgelenmiş', () => {
   assert.equal(UNIT, 'meter');
-  assert.equal(plan.site.zMax - plan.site.zMin, 28);
+  assert.equal(plan.site.zMax - plan.site.zMin, 29.4);
   assert.equal(plan.site.xMax - plan.site.xMin, 14.8);
 });
 

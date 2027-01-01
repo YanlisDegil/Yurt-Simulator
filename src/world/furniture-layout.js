@@ -613,6 +613,72 @@ function layoutWetRoom(layout, floor, room, variant) {
   });
 }
 
+
+/** Giriş holü: paspas, ayakkabılık, duvar panosu — kimlik: ince giriş bölümü. */
+function layoutVestibule(layout, floor, room) {
+  const { inner } = layout.orient(floor, room);
+  layout.add(floor, room, 'rug', {
+    x: (inner.minX + inner.maxX) / 2,
+    z: inner.minZ + 0.55,
+    w: 1.5,
+    d: 0.8,
+    h: 0.012,
+    lift: 0.012,
+    solid: false,
+    allowOverlap: true
+  });
+  layout.add(floor, room, 'noticeboard', {
+    x: inner.minX + 0.04,
+    z: (inner.minZ + inner.maxZ) / 2,
+    w: 0.9,
+    d: 0.05,
+    h: 0.7,
+    rotY: Math.PI / 2,
+    solid: false,
+    mount: true
+  });
+  layout.add(floor, room, 'extinguisher', {
+    x: inner.maxX - 0.06,
+    z: inner.minZ + 0.35,
+    w: 0.3,
+    d: 0.25,
+    h: 0.8,
+    rotY: -Math.PI / 2,
+    solid: false,
+    mount: true
+  });
+}
+
+/**
+ * YEMEKHANE LAVABOSU (kullanıcı tarifi: koridorun solunda, personel odasından
+ * sonra, tuvaletten önce). El yıkama tezgâhı + ayna + bulaşık/servis rafı.
+ */
+function layoutDishwash(layout, floor, room) {
+  const { inner } = layout.orient(floor, room);
+  const midZ = (inner.minZ + inner.maxZ) / 2;
+
+  // Kapı doğu duvarında (koridor tarafı, orta hizada): o bölge boş bırakılır.
+  // El yıkama tezgâhı batı duvarında, bulaşık/servis bankosu kuzey duvarında.
+  for (const dz of [-0.95, 0, 0.95]) {
+    layout.add(floor, room, 'sink', {
+      x: inner.minX + 0.28, z: midZ + dz, w: 0.62, d: 0.44, h: 1.05, rotY: Math.PI / 2
+    });
+    layout.add(floor, room, 'mirror', {
+      x: inner.minX + 0.02, z: midZ + dz, w: 0.55, d: 0.04, h: 0.8, rotY: Math.PI / 2, solid: false, mount: true
+    });
+  }
+  layout.add(floor, room, 'counter', {
+    x: (inner.minX + inner.maxX) / 2 - 0.4, z: inner.minZ + 0.42, w: 2.2, d: 0.72, h: 0.95
+  });
+  layout.add(floor, room, 'mopSink', {
+    x: inner.maxX - 0.6, z: inner.minZ + 0.6, w: 0.6, d: 0.5, h: 0.75, rotY: -Math.PI / 2
+  });
+  layout.add(floor, room, 'bin', { x: inner.maxX - 1.15, z: inner.maxZ - 0.55, w: 0.34, d: 0.34, h: 0.62 });
+  layout.add(floor, room, 'paperTowel', {
+    x: inner.minX + 0.06, z: midZ - 1.55, w: 0.3, d: 0.2, h: 1.3, rotY: Math.PI / 2, solid: false, mount: true
+  });
+}
+
 function layoutStudy(layout, floor, room) {
   const { inner } = layout.orient(floor, room);
   const width = inner.maxX - inner.minX;
@@ -758,14 +824,40 @@ function layoutCorridor(layout, floor, room) {
   const length = inner.maxZ - inner.minZ;
 
   if (floor.id === 'ground') {
-    for (const z of [-4.6, -2.6]) {
-      layout.add(floor, room, 'locker', {
-        x: inner.maxX - 0.24, z, w: 1.8, d: 0.48, h: 1.85, rotY: -Math.PI / 2
-      });
+    const { zones } = layout.roomContext(floor, room);
+    // Kapı yay alanına mobilya koymak yasak (kullanıcı: "kapılar açılırken
+    // mobilyalara çarpmamalı"). Aday konumlar sırayla denenir.
+    const free = (x, z, w, d) =>
+      !zones.some(
+        (zone) =>
+          x + w / 2 > zone.minX && x - w / 2 < zone.maxX && z + d / 2 > zone.minZ && z - d / 2 < zone.maxZ
+      );
+    const placed = [];
+    const tryAdd = (type, spec) => {
+      if (!free(spec.x, spec.z, spec.w, spec.d)) return false;
+      layout.add(floor, room, type, spec);
+      placed.push(type);
+      return true;
+    };
+
+    // Koridora girince SAĞDA (doğu duvarında) konsol masa: kullanıcı tarifi.
+    // Koridor 2.3 m; masa duvara yaslanır, yürüme genişliği bozulmaz.
+    for (const z of [12.4, 13.0, 11.1]) {
+      if (tryAdd('table', { x: inner.maxX - 0.32, z, w: 0.6, d: 1.1, h: 0.8 })) break;
     }
-    layout.add(floor, room, 'bench', {
-      x: inner.minX + 0.24, z: 3.0, w: 1.2, d: 0.42, h: 0.46, rotY: Math.PI / 2
-    });
+
+    // Dolaplar: doğu duvarı boyunca, kapı yaylarından uzak konumlar.
+    let lockers = 0;
+    for (const z of [-4.6, -2.6, 0.4, 2.4, 6.2]) {
+      if (lockers >= 2) break;
+      if (tryAdd('locker', { x: inner.maxX - 0.24, z, w: 1.8, d: 0.48, h: 1.85, rotY: -Math.PI / 2 })) lockers += 1;
+    }
+
+    // Duvar bankı (batı): kapı yayı olmayan ilk uygun yer.
+    for (const z of [6.6, 10.2, 12.0]) {
+      if (tryAdd('bench', { x: inner.minX + 0.24, z, w: 1.2, d: 0.42, h: 0.46, rotY: Math.PI / 2 })) break;
+    }
+
     layout.add(floor, room, 'noticeboard', {
       x: inner.maxX - 0.04, z: inner.maxZ - 2.3, w: 1.5, d: 0.05, h: 0.9,
       rotY: -Math.PI / 2, solid: false, mount: true
@@ -774,8 +866,9 @@ function layoutCorridor(layout, floor, room) {
       x: inner.minX + 0.06, z: 9.6, w: 0.3, d: 0.25, h: 0.8,
       rotY: Math.PI / 2, solid: false, mount: true
     });
-    layout.add(floor, room, 'plant', { x: inner.minX + 0.42, z: inner.minZ + 0.8, w: 0.55, d: 0.55, h: 1.25 });
-    layout.add(floor, room, 'plant', { x: inner.minX + 0.42, z: 10.4, w: 0.55, d: 0.55, h: 1.2 });
+    for (const z of [inner.minZ + 0.8, 10.4, 5.2]) {
+      if (tryAdd('plant', { x: inner.minX + 0.42, z, w: 0.55, d: 0.55, h: 1.2 })) continue;
+    }
     void cx;
     return;
   }
@@ -856,11 +949,14 @@ export function buildFurnitureLayout(plan) {
         case 'g-staff':
           layoutOffice(layout, floor, room, 'staff');
           break;
-        case 'g-lounge':
-          layoutLounge(layout, floor, room);
+        case 'g-vestibule':
+          layoutVestibule(layout, floor, room);
           break;
         case 'g-wc':
           layoutWetRoom(layout, floor, room, 'wc');
+          break;
+        case 'g-wash':
+          layoutDishwash(layout, floor, room);
           break;
         case 'l2-wet':
           // Merdivenin sağındaki blok: duşlar, kabinler ve lavabolar tek yerde.
