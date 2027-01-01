@@ -131,6 +131,10 @@ ekran görüntüsündeki iki kapı da aynı merdivene bakıyordu.
 | — | **Soldaki kapı = banyo + tuvalet** | Koridor başında, sol duvardaki tek kapı `d-l1-wet` (BANYO) — duşlar + WC kabinleri + lavabolar tek blok, **tek kapı**. Odalar sırasının ilk kapısı artık banyo değil, koridor başının kendi kapısı. | `l1-wet` tek `wet` odası; test: “tek ıslak hacim olmalı” + “banyo kapısı koridor başında” |
 | — | **Diğer banyo** | 1. katta ikinci ıslak hacim **yok** (r11'de ayrı lavabo odası kaldırılmıştı, r13'te çift merdiven kapısı da gitti); ıslak hacim yalnızca koridor başındaki blok. | `level1.rooms.filter(kind==='wet').length === 1` |
 
+Plan görüntüsü: `docs/onizleme/r13-plan-1kat-koridor-basi.png` — koridorun kuzey
+ucunda tek yeşil açıklık (sahanlık holünden merdivene), koridor duvarı kesintisiz;
+sağda `d-l1-stair-head`, solda `d-l1-wet` (BANYO) kapıları.
+
 ## Doğrulama (r13)
 - `npm test` → **292/292** (+1 test: koridor başı kuralı)
 - `npm run verify` → statik kontroller **0 başarısız**
