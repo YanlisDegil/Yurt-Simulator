@@ -107,7 +107,9 @@ test('girişten her kata ve her kapıya kesintisiz yürüyüş var', () => {
 test('koridor boyunca güneye yürüyüş engellenmiyor', () => {
   for (const floorId of ['ground', 'level-1', 'level-2', 'basement']) {
     const field = createWalkField(plan, floorId);
-    const zEnd = floorId === 'basement' ? 7.5 : 13.6;
+    // 2. katta koridor kısa biter (kullanıcı tarifi); diğer katlarda güneye kadar.
+    const corridor = plan.floorsById[floorId].rooms.find((r) => r.kind === 'corridor' && r.id.endsWith('corridor'));
+    const zEnd = floorId === 'basement' ? 7.5 : Math.min(13.6, corridor.bounds.maxZ - 0.7);
     const zStart = -5.4;
     for (let z = zStart; z <= zEnd; z += 0.2) {
       assert.ok(walkableAt(field, 0, z), `${floorId}: koridor (0, ${z.toFixed(1)}) kapalı`);

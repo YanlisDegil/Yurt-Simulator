@@ -13,7 +13,7 @@ Durum etiketleri: **TAMAM** (kod + test), **KISMEN**, **AÇIK**.
 | Bodrum | −3.2 m | KISMEN — yalnız mimari bağlantı ve temel geometri (kullanıcı: oda uydurma) |
 | Zemin | 0.0 m | TAMAM — giriş, koridor, yemekhane, sol sıra |
 | 1. kat | 3.2 m | TAMAM — banyo, tenis, öğretmen odası, 101–105, etüt, 106–107 |
-| 2. kat | 6.4 m | AÇIK — tarif bekliyor (aşağıdaki hedef) |
+| 2. kat | 6.4 m | TAMAM (ölçüler GEÇİCİ) — banyo, etüt, bir oda, 12. sınıf odası |
 
 Ortak çerçeve: X −7.4 … +7.4 (bina gövdesi 14.8 m), ana koridor ±1.15 m,
 koridor Z −5.8 … 14.0, hol Z −9.2 … −5.8, merdiven kuyusu Z −14.0 … −9.2.
@@ -98,11 +98,32 @@ genişlikleri gerçek binadan dardır ve `provisional` işaretlenmemiştir.
 Testler: `tests/unit/upper-floor.test.mjs`, `tests/unit/furniture-rules.test.mjs`,
 `tests/unit/player-safety.test.mjs`, `tests/integration/physics.test.mjs`.
 
-## 2. kat (hedef — AÇIK)
+## 2. kat (TAMAM — ölçüler geçici)
 
-Islak hacim bloğu 1. katla aynı düzende ve aynı dikey hatta, koridorun sağında.
-Tuvalet bloğundan sonra kısa koridor: sağda etüt salonu, ardından sağda bir oda,
-solda bir oda; sonra koridor biter. Kat küçük ve sadedir.
+Islak hacim bloğu 1. katla **aynı dikey hat** üzerinde (batı, koridorun sağı,
+merdivene yakın uç) ve düzeni 1. katla **birebir aynıdır** (`layoutWetBlock`:
+çamaşır makinesi, 3 duş + 3 tuvalet kabini, 3 lavabo + ayna, paspas musluğu).
+
+Tuvalet bloğundan sonra **kısa koridor** başlar; koridor Z 6.2'de biter:
+
+| Blok | Z aralığı | Mekân | Kapı |
+|---|---|---|---|
+| Sağ (batı) | −5.8 … −2.2 | `l2-wet` — ortak banyo + tuvaletler (1. katla aynı) | `d-l2-wet` (BANYO) |
+| Sağ (batı) | −2.2 … 2.2 | `l2-study` — etüt salonu (duvar kenarında tek kişilik masalar) | `d-l2-study` (ETÜT) |
+| Sağ (batı) | 2.2 … 6.2 | `l2-room-101` — bir oda (numara bekliyor, `provisional`) | `d-l2-room-101` |
+| Sol (doğu) | −5.8 … 6.2 | `l2-g12` — 12. sınıf bölümü, soldaki tek oda (`provisional`) | `d-l2-g12` (12-A) |
+| — | 6.2 … 14.0 | Mühürlü alan (`level-2-sealed-1`) — kullanılmayan kat alanı | kapı yok |
+
+- Koridor yalnız Z −5.8 … 6.2 arasında; güneyde kapı yok, duvarla biter
+  ("koridor biter" tarifi).
+- **GEÇİCİ ÖLÇÜ:** katın gerçek derinliği doğrulanmadı. Gerçek bina daha küçükse
+  döşeme güneyde kesilecek (iskelet değişikliği) ve mühürlü alan kaldırılacak.
+  Oda derinlikleri (4.4 / 4.0 / 12.0 m) de bu geçici kabule bağlıdır.
+- Oda kimliği/numarası: 12. sınıf odası `l2-g12` (etiket 12-A), diğer oda
+  numarasız (`l2-room-101`, etiket yok) — numara uydurulmadı.
+
+Testler: `tests/unit/upper-floor.test.mjs`, `tests/unit/floor-contract.test.mjs`,
+`tests/unit/circulation.test.mjs`.
 
 ## Uygulama sırası (kullanıcı talimatı)
 
@@ -111,9 +132,9 @@ solda bir oda; sonra koridor biter. Kat küçük ve sadedir.
 3. Zemin kat giriş/koridor/yemekhane — **TAMAM**.
 4. Zemin kat odaları — **TAMAM**.
 5. 1. kat odaları + etüt salonu — **TAMAM** (bantlar, odalar, etüt, ıslak hacim).
-6. 2. kat — AÇIK.
-7. Ortak banyo/tuvalet blokları — KISMEN (zemin kat + 1. kat TAMAM; 2. kat AÇIK).
+6. 2. kat — **TAMAM** (banyo, etüt, iki oda, kısa koridor; ölçüler geçici).
+7. Ortak banyo/tuvalet blokları — **TAMAM** (1. ve 2. kat aynı düzen ve aynı dikey hat).
 8. Kapılar ve gerçek duvar boşlukları — KISMEN (boşluklar gerçek; içe açılma yeniden ele alınacak).
-9. Mobilyalar — KISMEN (zemin kat + 1. kat tamam; 2. kat yeni programı bekliyor).
+9. Mobilyalar — KISMEN (zemin/1./2. kat tamam; bodrum tarif bekliyor).
 10. Çarpışma sisteminin bütün katlarda çalışması — TAMAM (merdiven/duvar/zemin testli).
 11. Oyuncuyla bütün katları dolaşma — KISMEN (fizik yürüyüş testleri var; tarayıcı doğrulaması yapılmadı).

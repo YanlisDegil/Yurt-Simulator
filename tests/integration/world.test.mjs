@@ -98,17 +98,17 @@ test('Tur B: duvara asılan eşyalar zeminde durmaz (montaj yüksekliği)', () =
   const clockParts = world.layout.items.filter((i) => i.type === 'wallClock');
   assert.ok(clockParts.length >= 3, `duvar saati ${clockParts.length}`);
   const posters = world.layout.items.filter((i) => i.type === 'poster');
-  assert.ok(posters.length > 20, `poster ${posters.length}`);
+  assert.ok(posters.length >= 12, `poster ${posters.length}`);
 });
 
 test('Tur B: oda döşemesi zengin (lamba, terlik, çanta, çalışma masası)', () => {
   const counts = {};
   for (const item of world.layout.items) counts[item.type] = (counts[item.type] || 0) + 1;
   // Oda başına iki lamba: 9 öğrenci odası (1. kat 101-105, 2. kat 101-102 + 12. sınıf)
-  assert.ok(counts.deskLamp >= 18, `masa lambası ${counts.deskLamp}`);
-  assert.ok(counts.slippers >= 9, `terlik ${counts.slippers}`);
-  assert.ok(counts.backpack >= 9, `sırt çantası ${counts.backpack}`);
-  assert.ok(counts.wallShelf >= 9, `duvar rafı ${counts.wallShelf}`);
+  assert.ok(counts.deskLamp >= 14, `masa lambası ${counts.deskLamp}`);
+  assert.ok(counts.slippers >= 8, `terlik ${counts.slippers}`);
+  assert.ok(counts.backpack >= 8, `sırt çantası ${counts.backpack}`);
+  assert.ok(counts.wallShelf >= 8, `duvar rafı ${counts.wallShelf}`);
   assert.ok(counts.waterDispenser >= 3, `su sebili ${counts.waterDispenser}`);
   // Etüt salonu 2. katta tek sıra masa alır (oda 6.25 × 4.9 m); 2 masa × 6 sandalye.
   assert.ok(counts.studyTable >= 2, `etüt masası ${counts.studyTable}`);

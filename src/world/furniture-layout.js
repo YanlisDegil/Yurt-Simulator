@@ -1001,6 +1001,68 @@ function layoutTeacherRoom(layout, floor, room) {
   layout.add(floor, room, 'plant', { x: inner.minX + 0.5, z: inner.maxZ - 0.5, w: 0.7, d: 0.7, h: 1.3 });
 }
 
+/**
+ * 12. SINIF ODASI (2. kat, geçici konum)
+ *
+ * Tek büyük derslik: kuzey duvarında yazı tahtası, önünde öğretmen masası,
+ * sıralar tahtaya bakar biçimde düzenli ızgarada. Koridor kapısının önü boş
+ * bırakılır (1 m'lik manevra şeridi).
+ */
+function layoutClassroom(layout, floor, room) {
+  const { inner, isWest } = layout.orient(floor, room);
+  const cx = (inner.minX + inner.maxX) / 2;
+  const doorZ = (inner.minZ + inner.maxZ) / 2;
+  const doorWallX = isWest ? inner.maxX : inner.minX;
+  const inward = isWest ? -1 : 1;
+
+  layout.add(floor, room, 'whiteboard', {
+    x: cx, z: inner.minZ + 0.05, w: 3.2, d: 0.06, h: 1.3, rotY: 0, solid: false, mount: true
+  });
+  layout.add(floor, room, 'desk', {
+    x: cx, z: inner.minZ + 1.15, w: 1.5, d: 0.65, h: 0.78, rotY: 0
+  });
+  layout.add(floor, room, 'chair', {
+    x: cx, z: inner.minZ + 1.85, w: 0.5, d: 0.5, h: 0.95, rotY: Math.PI
+  });
+
+  // Sıra ızgarası: 4 kolon × 5 sıra; koridor duvarına 1.55 m manevra payı.
+  const columns = 4;
+  const rows = 5;
+  const firstX = doorWallX + inward * 1.8;
+  const stepX = 1.2;
+  const firstZ = inner.minZ + 2.9;
+  const stepZ = 1.55;
+  for (let c = 0; c < columns; c += 1) {
+    for (let r = 0; r < rows; r += 1) {
+      const x = firstX + inward * c * stepX;
+      const z = firstZ + r * stepZ;
+      if (z + 0.75 > inner.maxZ - 0.4) continue;
+      layout.add(floor, room, 'desk', { x, z, w: 0.95, d: 0.55, h: 0.76, rotY: 0 });
+      layout.add(floor, room, 'chair', { x, z: z + 0.72, w: 0.46, d: 0.46, h: 0.92, rotY: Math.PI });
+    }
+  }
+
+  layout.add(floor, room, 'bookshelf', {
+    x: inner.minX + 0.28, z: inner.minZ + 1.2, w: 1.2, d: 0.34, h: 1.9, rotY: Math.PI / 2
+  });
+  layout.add(floor, room, 'noticeboard', {
+    x: inner.maxX - 0.04, z: inner.maxZ - 1.4, w: 1.2, d: 0.05, h: 0.85,
+    rotY: -Math.PI / 2, solid: false, mount: true
+  });
+  layout.add(floor, room, 'wallClock', {
+    x: inner.maxX - 0.04, z: inner.minZ + 1.6, w: 0.36, d: 0.06, h: 0.36,
+    rotY: -Math.PI / 2, solid: false, mount: true
+  });
+  layout.add(floor, room, 'waterDispenser', {
+    x: inner.maxX - 0.45, z: inner.maxZ - 0.55, w: 0.4, d: 0.4, h: 1.05, rotY: -Math.PI / 2
+  });
+  layout.add(floor, room, 'bin', { x: inner.maxX - 1.3, z: inner.maxZ - 0.5, w: 0.34, d: 0.34, h: 0.62 });
+  layout.add(floor, room, 'extinguisher', {
+    x: inner.minX + 0.06, z: doorZ + 1.6, w: 0.3, d: 0.25, h: 0.8,
+    rotY: Math.PI / 2, solid: false, mount: true
+  });
+}
+
 function layoutCorridor(layout, floor, room) {
   const { inner } = layout.orient(floor, room);
   const cx = (inner.minX + inner.maxX) / 2;
@@ -1180,10 +1242,8 @@ export function buildFurnitureLayout(plan) {
         case 'l2-teacher':
           layoutTeacherRoom(layout, floor, room);
           break;
-        case 'l2-g12-1':
-        case 'l2-g12-2':
-        case 'l2-g12-3':
-          layoutStudentRoom(layout, floor, room);
+        case 'l2-g12':
+          layoutClassroom(layout, floor, room);
           break;
 
         case 'b-left-1':

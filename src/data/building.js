@@ -281,12 +281,14 @@ function studentRoomFloor(config) {
     leftRooms,
     rightRooms,
     extraRooms = [],
+    sealed = [],
+    corridorEnd = Z_SOUTH,
     numberBase,
     roomCount
   } = config;
 
   const cells = [
-    cell(`${id}-corridor`, -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, Z_SOUTH, `${id}-corridor`, 'corridor'),
+    cell(`${id}-corridor`, -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, corridorEnd, `${id}-corridor`, 'corridor'),
     cell(`${id}-hall`, X_WEST, Z_HALL_NORTH, X_EAST, Z_HALL_SOUTH, `${id}-hall`, 'hall'),
     cell(`${id}-stair-main`, WELLS.main.x1, WELLS.main.z1, WELLS.main.x2, WELLS.main.z2, `${id}-stair-main`, 'stair'),
     cell(`${id}-shaft`, WELLS.basement.x1, WELLS.basement.z1, WELLS.basement.x2, WELLS.basement.z2, null, 'sealed')
@@ -327,7 +329,9 @@ function studentRoomFloor(config) {
     }
   ];
   const windows = [
-    { id: `w-${id}-corridor-s`, cell: `${id}-corridor`, side: 'south', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 },
+    ...(corridorEnd === Z_SOUTH
+      ? [{ id: `w-${id}-corridor-s`, cell: `${id}-corridor`, side: 'south', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 }]
+      : []),
     { id: `w-${id}-hall-n1`, cell: `${id}-hall`, side: 'north', at: 0.081, width: 1.4, height: 1.5, sill: 0.95 },
     { id: `w-${id}-hall-n2`, cell: `${id}-hall`, side: 'north', at: 0.919, width: 1.4, height: 1.5, sill: 0.95 },
     { id: `w-${id}-hall-w`, cell: `${id}-hall`, side: 'west', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 },
@@ -382,6 +386,11 @@ function studentRoomFloor(config) {
 
   addSide(leftRooms, leftBands, 'left');
   addSide(rightRooms, rightBands, 'right');
+
+  // Kullanılmayan/mühürlü alanlar (kat programı binanın tamamını doldurmuyorsa).
+  sealed.forEach((block, index) => {
+    cells.push(cell(`${id}-sealed-${index + 1}`, block.minX, block.minZ, block.maxX, block.maxZ, null, 'sealed'));
+  });
 
   extraRooms.forEach((extra) => {
     cells.push(cell(`c-${extra.id}`, extra.x[0], extra.z[0], extra.x[1], extra.z[1], extra.id, extra.kind || 'room'));
@@ -517,36 +526,31 @@ const LEVEL1 = studentRoomFloor({
 });
 
 // ---------------------------------------------------------------------------
-// 2. KAT (ALAN 11–16)
+// 2. KAT — kullanıcı tarifi (gerçek yurt)
 // ---------------------------------------------------------------------------
 //
-// Kullanıcı bilgisine göre sağ (doğu) blokta merdiven sahanlığından güneye doğru
-// sıra: TENİS → ÖĞRETMEN ODASI → 101 → 102. Sol (batı) blokta ilk mekân ETÜT
-// SALONU, devamında 12. sınıf kanadı (üç oda) ve kanat tuvaleti. Oda 102 oyuncunun
-// odasıdır ve sağ bloğun güney ucundadır.
+// Merdiven hattı aynıdır. Islak hacim bloğu 1. kattaki blokla AYNI dikey hat
+// üzerindedir (batı, koridorun sağı, merdivene yakın uç) ve düzeni 1. katla
+// birebir aynıdır (`layoutWetBlock`).
 //
-// "3. Kat" ifadesi beşinci kat üretmez; 12. sınıf alanı `grade-12-wing` alt bölgesidir.
+// Tuvalet bloğundan sonra KISA bir koridor başlar: sağda (batı) etüt salonu,
+// ardından sağda bir oda; solda (doğu) bir oda; koridor burada BİTER. Kat küçük
+// ve sadedir — bu yüzden koridorun güneyi kullanılmayan (mühürlü) alandır.
+//
+// ÖLÇÜ DURUMU: koridorun bitiş kotu (6.2 m) ve oda derinlikleri kullanıcı
+// tarifindeki sıradan türetilmiş GEÇİCİ ölçülerdir; gerçek kat daha küçükse
+// döşeme güneyde kesilecek (iskelet değişikliği).
 
-/**
- * 2. KAT — tek ince koridor, sağlı sollu odalar (kullanıcı tarifi).
- *
- * Merdiven koridorun kuzey başında. Merdivenin hemen sağında bütün ıslak hacimler
- * tek blokta toplanır (lavabolar + WC kabinleri + duşlar aynı kapının arkasında).
- * Sol tarafta merdivenden çıkınca ilk oda etüt salonudur. Öğrenci odası sayısı:
- * 1. kat 10, 2. kat 5 (tuvaletler hariç).
- */
-const LEVEL2_RIGHT_BANDS = [
-  [Z_HALL_SOUTH, -1.2], // ıslak hacim bloğu (merdivenin sağı)
-  [-1.2, 3.0], // tenis
-  [3.0, 7.1], // öğretmen odası
-  [7.1, 10.55], // 101
-  [10.55, Z_SOUTH] // 102 (oyuncunun odası)
-];
+const L2_CORRIDOR_END = 6.2;
+
 const LEVEL2_LEFT_BANDS = [
-  [Z_HALL_SOUTH, -0.9], // etüt salonu — ilk sol oda
-  [-0.9, 5.0],
-  [5.0, 9.5],
-  [9.5, Z_SOUTH]
+  [Z_HALL_SOUTH, -2.2], // ortak banyo + tuvalet bloğu (1. katla aynı dikey hat, 3.6 m)
+  [-2.2, 2.2], // etüt salonu (4.4 m)
+  [2.2, L2_CORRIDOR_END] // oda (4.0 m) — numara bekliyor
+];
+
+const LEVEL2_RIGHT_BANDS = [
+  [Z_HALL_SOUTH, L2_CORRIDOR_END] // solda tek oda: 12. sınıf bölümü (geçici konum)
 ];
 
 const LEVEL2 = studentRoomFloor({
@@ -554,96 +558,56 @@ const LEVEL2 = studentRoomFloor({
   label: FLOOR_CONTRACT['level-2'].label,
   shortLabel: FLOOR_CONTRACT['level-2'].shortLabel,
   elevation: FLOOR_CONTRACT['level-2'].elevation,
-  description: 'Banyo bloğu, tenis ve öğretmen odası, odalar 101–102, etüt salonu ve 12. sınıf odaları',
+  description: 'Ortak banyo, etüt salonu, bir oda ve 12. sınıf bölümü — kısa koridor',
   leftBands: LEVEL2_LEFT_BANDS,
   rightBands: LEVEL2_RIGHT_BANDS,
+  corridorEnd: L2_CORRIDOR_END,
+  sealed: [{ minX: X_WEST, minZ: L2_CORRIDOR_END, maxX: X_EAST, maxZ: Z_SOUTH }],
   leftRooms: [
+    {
+      id: 'l2-wet',
+      name: 'Ortak Banyo ve Tuvaletler',
+      label: 'BANYO',
+      kind: 'wet',
+      detail: '1. katla aynı düzen: çamaşır makinesi, 3 duş, 3 tuvalet, 3 lavabo',
+      provisional: true,
+      doorLabel: 'BANYO',
+      doorWidth: 1.1
+    },
     {
       id: 'l2-study',
       name: 'Etüt Salonu',
       label: 'ETÜT',
       kind: 'hall',
-      detail: 'Semih’in yoklama ve çalışma merkezi; merdivenin karşısında',
+      detail: 'Duvar kenarlarında tek kişilik çalışma masaları',
       provisional: true,
       doorType: 'double',
       doorWidth: 1.6,
       doorLabel: 'ETÜT'
     },
     {
-      id: 'l2-g12-1',
-      name: '12. Sınıf Odası 1',
-      label: '12-A',
-      detail: '12. sınıf kanadı — geçici konum',
-      provisional: true,
-      doorLabel: '12-A'
-    },
-    {
-      id: 'l2-g12-2',
-      name: '12. Sınıf Odası 2',
-      label: '12-B',
-      detail: '12. sınıf kanadı — geçici konum',
-      provisional: true,
-      doorLabel: '12-B'
-    },
-    {
-      id: 'l2-g12-3',
-      name: '12. Sınıf Odası 3',
-      label: '12-C',
-      detail: '12. sınıf kanadı — geçici konum',
-      provisional: true,
-      doorLabel: '12-C'
-    },
-  ],
-  rightRooms: [
-    {
-      id: 'l2-wet',
-      name: 'Banyo ve Lavabolar',
-      label: 'BANYO',
-      kind: 'wet',
-      detail: 'Lavabolar, WC kabinleri ve duşlar tek blokta — merdivenin sağında',
-      provisional: true,
-      doorLabel: 'BANYO',
-      doorWidth: 1.2
-    },
-    {
-      id: 'l2-tennis',
-      name: 'Tenis Odası',
-      label: 'TENİS',
-      detail: 'Masa tenisi — ölçüler geçici',
-      provisional: true,
-      doorType: 'double',
-      doorWidth: 1.5,
-      doorLabel: 'TENİS'
-    },
-    {
-      id: 'l2-teacher',
-      name: 'Öğretmen Odası',
-      label: 'ÖĞRETMEN',
-      detail: 'Nöbetçi öğretmen odası — kişisel eşya yok',
-      provisional: true,
-      doorLabel: 'ÖĞRETMEN'
-    },
-    // 101/102 artık 1. katta (kullanıcı tarifi). Bu iki oda 2. kat yeniden
-    // düzenlenene kadar NUMARASIZ geçici odalardır; numara uydurulmaz.
-    {
       id: 'l2-room-101',
       name: 'Öğrenci Odası',
       label: null,
-      detail: 'Numara bekliyor — 2. kat yerleşimi yeniden düzenlenecek',
-      provisional: true,
-      doorLabel: ''
-    },
-    {
-      id: 'l2-room-102',
-      name: 'Öğrenci Odası',
-      label: null,
-      detail: 'Numara bekliyor — 2. kat yerleşimi yeniden düzenlenecek',
+      detail: 'Numara bekliyor — 2. kat numaralandırması doğrulanmadı',
       provisional: true,
       doorLabel: ''
     }
   ],
-  numberBase: 101,
-  roomCount: 2
+  rightRooms: [
+    {
+      id: 'l2-g12',
+      name: '12. Sınıf Odası',
+      label: '12-A',
+      detail: '12. sınıf bölümü (geçici konum) — solda tek oda',
+      provisional: true,
+      doorType: 'double',
+      doorWidth: 1.4,
+      doorLabel: '12-A'
+    }
+  ],
+  numberBase: 201,
+  roomCount: 1
 });
 
 // ---------------------------------------------------------------------------

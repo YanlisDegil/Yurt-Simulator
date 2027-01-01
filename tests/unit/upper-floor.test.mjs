@@ -54,7 +54,9 @@ test('10 — eski oda kimlikleri göç eder, bilinmeyen kimlik çökmez', () => 
   assert.equal(migrateRoomId('level-1-room-d', known), 'l1-room-104');
   assert.equal(migrateRoomId('level-1-room-108', known), 'l1-study');
   assert.equal(migrateRoomId('level-2-room-201', known), 'l2-room-101');
-  assert.equal(migrateRoomId('l2-room-102', known), 'l2-room-102');
+  assert.equal(migrateRoomId('l2-room-101', known), 'l2-room-101');
+  assert.equal(migrateRoomId('l2-tennis', known), 'l2-study');
+  assert.equal(migrateRoomId('l2-g12-2', known), 'l2-g12');
   assert.equal(migrateRoomId('oda-yok-99', known), null);
 
   const saved = migrateSaveLocation({ roomId: 'level-1-room-104', floorId: 'level-1' }, plan);
@@ -185,16 +187,17 @@ test('15 — etüt salonu donanımı ve Semih durağı', () => {
   assert.ok(station.z > room.bounds.minZ && station.z < room.bounds.maxZ, 'Semih salonun dışında');
 });
 
-test('16 — 12. sınıf kanadı üç oda, tuvalet ve alt bölge tanımı', () => {
-  const wing = level2.rooms.filter((r) => r.id.startsWith('l2-g12-'));
-  assert.equal(wing.length, 3, 'kanatta üç oda olmalı');
+test('16 — 12. sınıf bölümü solda tek oda, alt bölge tanımı', () => {
+  const wing = level2.rooms.filter((r) => r.id.startsWith('l2-g12'));
+  assert.equal(wing.length, 1, 'bölümde tek oda olmalı (kullanıcı tarifi: solda bir oda)');
   for (const room of wing) {
     assert.equal(room.provisional, true);
-    assert.match(room.name, /^12\. Sınıf Odası [123]$/);
+    assert.equal(room.name, '12. Sınıf Odası');
   }
   assert.ok(level2.rooms.some((r) => r.id === 'l2-wet'), 'banyo bloğu yok');
   assert.equal(SUB_AREAS['grade-12-wing'].floorId, 'level-2');
   assert.equal(SUB_AREAS['grade-12-wing'].raisesFloorCount, false);
+  assert.deepEqual([...SUB_AREAS['grade-12-wing'].roomIds], ['l2-g12']);
   assert.equal(plan.floors.length, 4, 'beşinci kat üretilmemeli');
 });
 

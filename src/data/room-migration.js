@@ -36,13 +36,20 @@ export const LEGACY_ROOM_MAP = Object.freeze({
   'level-1-room-j': 'l1-study',
   // 2. kat: eski 201–206 ve ortak alanlar yeni düzene
   'level-2-room-201': 'l2-room-101',
-  'level-2-room-202': 'l2-g12-1',
-  'level-2-room-203': 'l2-g12-2',
-  'level-2-room-204': 'l2-g12-3',
-  'level-2-room-205': 'l2-teacher',
-  'level-2-room-206': 'l2-tennis',
+  'level-2-room-202': 'l2-g12',
+  'level-2-room-203': 'l2-g12',
+  'level-2-room-204': 'l2-g12',
+  'level-2-room-205': 'l2-study',
+  'level-2-room-206': 'l2-study',
   'l2-bath': 'l2-wet',
-  'l2-g12-wc': 'l2-wet'
+  'l2-g12-wc': 'l2-wet',
+  // 2. kat yeniden düzenlendi: tenis/öğretmen odaları ve 12-A/B/C odaları
+  // kaldırıldı (kullanıcı tarifi: sağda etüt + bir oda, solda bir oda).
+  'l2-tennis': 'l2-study',
+  'l2-teacher': 'l2-room-101',
+  'l2-g12-1': 'l2-g12',
+  'l2-g12-2': 'l2-g12',
+  'l2-g12-3': 'l2-g12'
 });
 
 /**

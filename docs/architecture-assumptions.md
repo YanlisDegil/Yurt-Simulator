@@ -118,23 +118,18 @@ kaldırıldı. Bant tablosu ve derinlik kararı `docs/building-program.md` için
   28 eşleme: 101–110 numaraları ve eski harf kimlikleri yeni kimliklere).
   Bilinmeyen kimlikte oyuncu kat koridoruna düşürülür — oyun kilitlenmez.
 
-### 2. kat — geçici düzen (yeniden düzenlenecek)
+### 2. kat — kullanıcı sıralaması (TAMAM, ölçüler geçici)
 
-| Blok | Sıra (merdiven sahanlığından güneye) | Kimlik |
+| Blok | Sıra (merdivenden güneye) | Kimlik |
 |---|---|---|
-| Sağ (doğu) | Tenis Odası → Öğretmen Odası → Oda 101 → Oda 102 | `l2-tennis`, `l2-teacher`, `l2-room-101`, `l2-room-102` |
-| Sol (batı) | Etüt Salonu → 12. Sınıf Odası 1–3 → Kanat Tuvaleti | `l2-study`, `l2-g12-1…3`, `l2-g12-wc` |
+| Sağ (batı) | Ortak banyo → etüt salonu → bir oda | `l2-wet`, `l2-study`, `l2-room-101` |
+| Sol (doğu) | 12. sınıf bölümü (tek oda) | `l2-g12` |
 
-- 2. kat bu turda **yeniden düzenlenmedi**; `l2-room-101` ve `l2-room-102` geçici
-  (`provisional: true`) işaretlidir ve numaraları beklemektedir. Oyuncunun odası ve
-  doğuş noktası artık 1. kattaki `l1-room-102`'dir.
-- 12. sınıf alanı `grade-12-wing` alt bölgesidir: haritada "12. Sınıf Bölümü (geçici
-  konum)" etiketiyle kesikli çerçeve olarak çizilir; **beşinci kat yoktur**.
-- Öğretmen odası yalnız genel eşya taşır (yatak, komodin, masa, sandalye, gardırop,
-  duvar saati). Kişisel belge/fotoğraf/isimlik yoktur; oda `provisional`.
-- Tenis odası masa tenisi masası, file, raket askısı, top sepeti, skor tabelası ve
-  duvar koruma minderi taşır; top fiziği `src/game/tennis.js` içinde oda sınırlarına
-  hapsedilmiştir (test: 3000 tik boyunca odadan kaçmaz).
+- Banyo düzeni ve dikey hat 1. katla aynıdır; koridor Z 6.2'de biter, güneyi
+  mühürlü (kullanılmayan) alandır.
+- Oda numarası verilmedi: `l2-room-101` numarasız (`label: null`, `provisional`).
+- 12. sınıf alanı hâlâ `grade-12-wing` alt bölgesidir (haritada "12. Sınıf
+  Bölümü (geçici konum)" etiketi, kesikli çerçeve); **beşinci kat yoktur**.
 
 ### Ölçü durumu
 
