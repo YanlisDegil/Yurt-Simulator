@@ -184,3 +184,31 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
 - **Kapatma testi:** `tests/unit/environment.test.mjs` yeşil kalırken M-16 ekran
   görüntüsü + FPS kaydı (`docs/testing.md`).
 
+## TD-13 — Işın izlemeli AO ve parçacıklar cihazda görülmedi; AO "göreli" ayarlı
+
+- **Etki:** Tüm sahne parlaklığı (AO, `src/render/ao-bake.js`) ve atmosfer
+  (parçacıklar, `src/render/particles.js`); kadraj: tüm iç mekân görünümü
+- **Risk 1 — AO şiddeti:** AO, sahne medyanına göre haritalanır (`min 0,50`,
+  `max 1,04`, `strength 1,35`). Bu değerler **fiziksel ölçüm değil**, tasarım
+  tercihidir: mutlak eşleme tüm binayı eşit kararttığı için göreli hâle getirildi.
+  Cihazda fazla "lekeli" ya da fazla düz görünebilir; `AO_DEFAULTS` tek yerden
+  ayarlanır.
+- **Risk 2 — tarayıcı doğrulaması yok:** AO ve parçacıklar yalnız sayısal testlerle
+  (17 test) ve çevrimdışı yol izleyici görüntüsüyle doğrulandı; gerçek
+  `InstancedMesh` + `setColorAt` + ACES altında **gözle** görülmedi. Parçacıkların
+  ekran boyutu (`PointsMaterial.size`) ve toplamalı karışım yoğunluğu özellikle
+  cihazda farklı görünebilir.
+- **Risk 3 — fırınlama süresi:** Orta profilde ≈ 300 ms, yüksek ≈ 420 ms (Node).
+  Mobilde 2–3× olabilir; yükleme ekranı bunu gizler ama eski cihazda açılış
+  süresini uzatır. Profil düşürmek AO'yu tamamen kapatır (düşük = 0 ışın).
+- **Risk 4 — parçacık hacimleri:** Toz hacimleri pencere başına 2×2 m, buhar
+  0,24 m; yoğunluk/ölçek görsel olarak ince ayar isteyebilir. Kar yalnız avluda.
+- **Neden şimdi kapatılamıyor:** Geliştirme ortamında tarayıcı/GPU yok
+  (E2E ve ekran görüntüsü altyapısı yok, bkz. TD-11).
+- **Geçici çözüm:** Düşük profil her ikisini de kapatır (`AO_SAMPLES.low = 0`,
+  parçacık bütçesi 0) → r18 görünümüne birebir dönüş; `hasWebGL2`/çekirdek
+  sayısına göre otomatik profil zaten var.
+- **Gereken veri:** Telefon + masaüstü ekran görüntüsü (AO açık/kapalı A/B,
+  parçacık açık/kapalı), açılış süresi kaydı.
+- **Kapatma testi:** `tests/unit/ao-bake.test.mjs` + `tests/unit/particles.test.mjs`
+  yeşil kalırken M-17 ekran görüntüsü + `[ao]` konsol satırındaki süre kaydı.

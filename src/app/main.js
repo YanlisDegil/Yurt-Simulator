@@ -35,6 +35,8 @@ import { createMaterials } from '../render/materials.js';
 import { buildScene } from '../render/scene.js';
 import { createAssetLibrary } from '../render/assets.js';
 import { createRenderer, createEnvironment, disposeEnvironment } from '../render/createRenderer.js';
+import { bakeAmbientOcclusion, AO_SAMPLES } from '../render/ao-bake.js';
+import { createParticleSystem } from '../render/particles.js';
 import { createLifecycle, LIFECYCLE_STATES } from '../render/lifecycle.js';
 import { createQualityController } from '../game/quality-controller.js';
 import { normalizeSettings } from '../game/settings.js';
@@ -86,6 +88,8 @@ let materials = null;
 let sceneApi = null;
 let doors = null;
 let environment = null;
+let aoStats = null;
+let particles = null;
 
 let plan = null;
 let locator = null;
@@ -253,6 +257,11 @@ async function boot() {
     setLoading('Dünya kuruluyor…');
     world = assembleWorld(plan);
 
+    // r19: ışın izlemeli ortam örtülmesi (AO) — açılışta BİR kez, kare maliyeti yok.
+    // Profil değişiminde yeniden hesaplanmaz: `world` kalıcı, AO ona yazılır.
+    setLoading('Işın izleme (AO) fırınlanıyor…');
+    applyAmbientOcclusion(profileOf(quality.profileId));
+
     setLoading('Fizik hazırlanıyor…');
     physics = createPhysicsWorld({ colliders: world.colliders, walkables: world.walkables });
     camera = new THREE.PerspectiveCamera(userSettings.fov || CAMERA.fov, window.innerWidth / window.innerHeight, CAMERA.near, CAMERA.far);
@@ -272,6 +281,7 @@ async function boot() {
     doors = visuals.doors;
 
     environment = await createEnvironment(rendererApi.renderer, scene, profileOf(quality.profileId).environment);
+    particles = createParticleSystem({ scene, plan, world, quality: profileOf(quality.profileId), THREE });
     map = createMapOverlay({ plan, locator });
 
     // --- NPC katmanı (Tur D): saat, davranış, çizim, diyalog --------------
@@ -331,6 +341,29 @@ async function boot() {
  * Profilden bağımsız olmayan görseller (materyal dokuları, ışıklar, kapı kanatları).
  * Hata olursa yarım kalan kaynaklar temizlenir; mevcut sahne bozulmaz.
  */
+/**
+ * AO fırınlaması: `world.parts[*].ao` ve `world.kitPlacements[*].ao` alanlarını
+ * doldurur. Düşük profilde örnek sayısı 0 → tüm çarpanlar 1 (r18 görünümü).
+ */
+function applyAmbientOcclusion(profile) {
+  const samples = AO_SAMPLES[profile.id] ?? AO_SAMPLES.medium;
+  try {
+    const baked = bakeAmbientOcclusion(world, { samples });
+    for (let i = 0; i < world.parts.length; i += 1) world.parts[i].ao = baked.parts[i];
+    const placements = world.kitPlacements || [];
+    for (let i = 0; i < placements.length; i += 1) placements[i].ao = baked.kit[i];
+    aoStats = baked.stats;
+    if (samples > 0) {
+      console.info(`[ao] ${baked.stats.parts} parça · ${baked.stats.kit} kit · ${baked.stats.samples} ışın · ${baked.stats.ms.toFixed(0)} ms`);
+    }
+  } catch (error) {
+    // Yedek: AO olmadan devam (görünüm r18 ile aynı).
+    console.warn('AO fırınlanamadı, parlaklıklar korunuyor:', error);
+    for (let i = 0; i < world.parts.length; i += 1) world.parts[i].ao = 1;
+    for (const placement of world.kitPlacements || []) placement.ao = 1;
+  }
+}
+
 function buildVisuals(profile) {
   const nextMaterials = createMaterials({ textureSize: profile.textureSize, anisotropy: profile.anisotropy });
   let nextSceneApi = null;
@@ -376,6 +409,8 @@ async function applyVisualProfile(profile) {
   } catch (error) {
     console.warn('Eski sahne kapatılırken hata:', error);
   }
+  particles?.dispose();
+  particles = null;
   disposeEnvironment(environment, scene);
   environment = null;
   try {
@@ -410,6 +445,9 @@ async function applyVisualProfile(profile) {
 
   rendererApi.applyProfile(profile);
   environment = await createEnvironment(rendererApi.renderer, scene, profile.environment);
+  // Parçacık bütçesi profile bağlı: sistemi yeniden kur (eski nesneler dispose edilir).
+  particles?.dispose();
+  particles = createParticleSystem({ scene, plan, world, quality: profile, THREE });
   needsRender = true;
   return true;
 }
@@ -498,6 +536,8 @@ function resetRuntime() {
   try {
     sceneApi?.dispose?.();
   } catch { /* yoksay */ }
+  particles?.dispose();
+  particles = null;
   disposeEnvironment(environment, scene);
   try {
     materials?.dispose?.();
@@ -789,6 +829,8 @@ function loop(now) {
     // Gölge haritası dondurulmuş (YS-05-12): yalnızca kapı hareket ettiğinde yenilenir.
     if (doors.update(dt, player.position) > 0) rendererApi.requestShadowUpdate();
     sceneApi.updateLights(player.position);
+    // r19: parçacıklar (toz/buhar/kar) — bütçe 0 ise sistem boş, çağrı bedava.
+    particles?.update(dt);
 
     const located = locator.locate(player.state.x, player.state.y, player.state.z);
     hud.setLocation(located.floorLabel, located.roomName);
@@ -841,7 +883,8 @@ function loop(now) {
             `çizim ${info.drawCalls} · üçgen ${(info.triangles / 1000).toFixed(1)}k · program ${info.programs}\n` +
             `konum ${player.state.x.toFixed(1)}, ${player.state.y.toFixed(1)}, ${player.state.z.toFixed(1)}\n` +
             `kat ${locator.floorAtHeight(player.state.y + 0.4)?.id || '—'} · parça ${world.stats.totalParts} · kalite ${quality.profileId}\n` +
-            `öbek ${sceneApi?.instancing?.buckets ?? 0} (${sceneApi?.instancing?.granularity ?? '—'})`
+            `öbek ${sceneApi?.instancing?.buckets ?? 0} (${sceneApi?.instancing?.granularity ?? '—'})\n` +
+            `AO ${aoStats ? `${aoStats.samples} ışın · ${aoStats.ms.toFixed(0)} ms` : '—'} · parçacık ${particles?.stats().total ?? 0}`
         );
       }
     }

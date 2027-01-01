@@ -1,0 +1,44 @@
+{
+  "_note": "r19 yol izleyici g\u00f6r\u00fc\u015fleri: yemekhane (zemin, g\u00fcne\u015fe bakan do\u011fu camlar\u0131), \u00e7al\u0131\u015fma salonu (1. kat), g\u00fcneybat\u0131 d\u0131\u015f g\u00f6r\u00fcn\u00fcm (kar). Kameralar oda s\u0131n\u0131rlar\u0131ndan t\u00fcretildi (plan.floors[*].rooms).",
+  "panels": [
+    {
+      "eye": [
+        2.1,
+        1.6,
+        7.5
+      ],
+      "target": [
+        7.0,
+        0.9,
+        -3.6
+      ],
+      "fov": 76
+    },
+    {
+      "eye": [
+        2.0,
+        4.85,
+        0.6
+      ],
+      "target": [
+        7.2,
+        3.9,
+        -5.6
+      ],
+      "fov": 74
+    },
+    {
+      "eye": [
+        -16.5,
+        7.5,
+        -25.0
+      ],
+      "target": [
+        1.0,
+        4.6,
+        -2.0
+      ],
+      "fov": 52
+    }
+  ]
+}

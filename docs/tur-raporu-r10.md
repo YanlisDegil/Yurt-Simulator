@@ -405,3 +405,56 @@ Yani "katalog tek doğruluk kaynağı" ilkesi de kâğıt üzerindeydi.
    sanat yönetimi kararı; fotoğrafla ölçülmedi.
 4. **Kit/NPC geometrisi:** kit GLB'leri UV taşımadığı için normal/ORM almıyor
    (yalnız `envMapIntensity`); vertex rengiyle boyanıyor.
+
+# r19 turu — ışın izleme (AO) + parçacıklar
+
+Kullanıcı isteği: *“ray tracing + particles.”* Yerleşim/ölçü/rotasyon yine
+**değişmedi**; bu tur ışık taşıma ve atmosfer tur.
+
+## Kapsam kararı (önce dürüstlük)
+
+Mobil WebGL2 + bu deponun kısıtları altında **gerçek zamanlı path tracing mümkün
+değil**; öyle bir iddia kurulmadı. Işın izleme iki gerçek yerde kullanıldı:
+
+1. **Açılışta fırınlanan AO** (`src/render/ao-bake.js`) — oyun içi, kalıcı görsel kazanç,
+   kare maliyeti sıfır.
+2. **Çevrimdışı yol izleyici** (`tools/preview/render-rt.mjs`) — kanıt görüntüsü.
+
+## Ne yapıldı
+
+| # | Konu | Ayrıntı | Kanıt |
+|---|------|---------|-------|
+| 1 | **Işın izleme çekirdeği** | `src/render/raytracer.js`: kutu → 12 üçgen, medyan bölmeli BVH (yaprak 8), Möller–Trumbore, `occluded` (gölge/AO), `traceClosest` (mesafe+normal+renk), altın açı yönleri; sahiplik kimliğiyle "kendi üçgenini atla" | `raytracer.test.mjs` (8 test): içeriden/dışarıdan/teğet/ıskalama, `maxDistance`, BVH ↔ düz liste 500 ışında aynı |
+| 2 | **AO fırınlama** | Her parçanın 6 yüzü için yarıküre ışını; **gömülü yüz** (8 cm prob) ortalamaya girmez; alan ağırlıklı tek çarpan; sahne **medyanına göre** haritalama (0,50–1,04); sonuç `setColorAt` yolundan instance rengine çarpılır | `ao-bake.test.mjs` (8 test) |
+| 3 | **Maliyet** | Orta profil 1 ışın/yüz ≈ 300 ms, yüksek 2 ≈ 420 ms (Node); 35 400 örtücü üçgen, 3 083 parça; düşük profilde kapalı | `performance.md` §1a3 |
+| 4 | **Parçacık çekirdeği** | `src/render/particles.js`: toz (pencere huzmesi, 33 pencerede 3), buhar (4 sebil), kar (avlu); bütçe 0/220/420; deterministik LCG; `dt` 0,1 s'ye kırpılır; hacim sınırı korunur | `particles.test.mjs` (9 test) |
+| 5 | **Parçacık çizimi** | Tür başına bir `Points` (toz/buhar toplamalı, kar normal karışım + gökyüzü rengine sönüm); **özel shader yok** (GPU doğrulanamıyor) | kod izi testi: `ShaderMaterial` yok, `dispose` var |
+| 6 | **Döngü sözleşmesi** | `particles.update(dt)` yalnız oynanabilir durumda; duraklatılmış karede parçacık **kare çizdirmeye zorlamaz** (YS-05-03) | kod izi testi |
+| 7 | **Çevrimdışı yol izleyici** | Gerçek sahne geometrisi (125 532 üçgen) BVH'de; güneş + gölge ışını + kosinüs ağırlıklı difüz sekme + `sky.hdr`; kenar korumalı yumuşatma + otomatik pozlama; parçacıklar derinlik testli splat | `docs/onizleme/rt-r19-yol-izleyici.png` |
+| 8 | **r19 bulgusu (hata)** | Çamaşır makinesi kapak camı `rot: {x: π/2}` (nesne) → `partMatrix` NaN → cam **hiç çizilmiyordu**; veri diziye çevrildi, matris iki biçimi de kabul eder | `part-transform.test.mjs` (5 test) |
+
+## Ölçülen değerler
+
+| Ölçüm | Değer |
+|---|---|
+| AO örtücü geometri | 3 083 parça → 35 448 üçgen (10 cm küpten küçükler ayıklandı) |
+| AO fırınlama | orta ≈ 300 ms · yüksek ≈ 420 ms (Node, 12 çekirdek) |
+| AO dağılımı (orta) | p5 0,61 · p50 0,99 · p75 1,04 (medyan çapa = 1) |
+| Parçacık | 220 (orta) / 420 (yüksek); 3 çizim çağrısı |
+| Parçacık kare maliyeti | ≈ 0,05 ms CPU (arabellek kopyası) |
+| Yol izleyici | 448×294, 32 spp, 3 sekme → 16,4 M / 32,9 M / 40,2 M ışın (kümülatif) |
+| Yol izleyici süresi | 226 s + 249 s + 35 s ≈ **8,5 dk** (tek çekirdek, CI sınıfı CPU) |
+
+## Doğrulama
+- `npm test` → **383/383** (+30: 8 `raytracer`, 8 `ao-bake`, 9 `particles`, 5 `part-transform`)
+- `npm run verify` → statik kontroller 0 başarısız
+- Görsel: `docs/onizleme/rt-r19-yol-izleyici.png` (yemekhane / çalışma salonu / güneybatı dış görünüm)
+
+## Hâlâ açık (dürüst)
+1. **Tarayıcı/GPU doğrulaması yok:** AO ve parçacıklar sayısal testlerle doğrulandı;
+   gerçek `InstancedMesh` + ACES altında gözle görülmedi (TD-13).
+2. **AO göreli ayarlı:** `strength`/`min`/`max` fiziksel ölçüm değil tasarım tercihi.
+3. **Yol izleyicide spekülar yok:** yüzeyler saf Lambert; PBR pürüzlülük/metaliklik
+   ışın izleme kanıtına taşınmadı (oyun içi AO da difüz).
+4. **Parçacıklar hava durumuna bağlı değil:** kar 31 Aralık nedeniyle sabit; yağmur,
+   zemin sıçraması ve günün saatine göre hava yok (ALAN 47 hâlâ KISMEN).

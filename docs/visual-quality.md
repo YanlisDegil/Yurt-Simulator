@@ -103,6 +103,43 @@ Kanıt (GPU'suz): `docs/onizleme/pbr-r18-malzemeler.png` (21 malzeme küresi, HD
 aydınlatılmış), `docs/onizleme/pbr-r18-haritalar.png` (ham normal + ORM haritaları).
 Testler: `tests/unit/surface-textures.test.mjs` (10) + `tests/unit/materials.test.mjs` (10).
 
+### r19 — ışın izlemeli AO ve parçacıklar
+
+İki ayrı iş, tek ilke: **ışın izleme yalnız doğru yerde** kullanılır.
+
+1. **Fırınlanmış AO (oyun içi).** `ao-bake.js` açılışta her parçanın altı yüzü için
+   yarıküre ışınları atar (BVH, parçanın kendi üçgenleri atlanır) ve yüzey alanıyla
+   ağırlıklı tek çarpana indirir; instance rengine çarpılır. Böylece masa altı, dolap
+   arkası, duvar dibi koyulaşır — gölge haritasının veremediği **temas karanlığı**.
+   Sonuç sahne **medyanına göre** haritalanır (0,50–1,04): kapalı odada ham örtülme
+   zaten yüksek olduğu için mutlak eşleme tüm binayı eşit karartıyordu.
+2. **Çevrimdışı yol izleyici (kanıt).** `tools/preview/render-rt.mjs` gerçek sahne
+   geometrisini BVH'ye koyar, güneş + gölge ışını + kosinüs ağırlıklı difüz sekme +
+   `sky.hdr` ile piksel başına ışın atar. Görsel:
+   `docs/onizleme/rt-r19-yol-izleyici.png` (yemekhane, çalışma salonu, dış görünüm).
+
+**Dürüstlük sınırları (r19):**
+
+| Konu | Durum |
+|---|---|
+| Gerçek zamanlı path tracing | **Yok** — mobil WebGL2'de kare başına ışın izleme mümkün değil; iddia edilmiyor |
+| Spekülar/ayna, PBR pürüzlülük | Yol izleyicide **yok**: yüzeyler saf Lambert (AO fırınlaması da difüz) |
+| Şeffaf yüzeyler | Yol izleyicide atlanır (cam ışık geçirir); oyun içinde cam normal çizilir |
+| Ton eşlemesi | Reinhard + gama 2,2 + otomatik pozlama; oyunun ACES'iyle birebir değil |
+| Gürültü | 32 spp + 3 geçiş kenar korumalı yumuşatma; iç mekân hafif "buzlu cam" (aşırı yumuşama) |
+
+**Parçacıklar.** Toz (güneş huzmesindeki zerreler, pencere başına 3), buhar (sebil
+ağzı), kar (31 Aralık, avlu). Kaynaklar dünyadan türetilir — uydurma konum yok;
+`planEmitters` dışında hiçbir yerde sabit koordinat yoktur. Oyun içi görünüm
+doğrulanamadığı için sayısal kanıt tercih edildi: bütçe, hacim sınırı, determinizm,
+`dt` kırpması ve sönümleme testleri (`tests/unit/particles.test.mjs`, 9 test).
+
+**r19 bulgusu (düzeltildi).** Çamaşır makinesi kapak camı `rot: {x: π/2}` (nesne)
+ile tanımlıydı; `partMatrix` diziyi beklediği için Euler NaN oluyor ve cam **hiç
+çizilmiyordu**. Yol izleyicinin BVH kök sınırları NaN çıkınca ortaya çıktı; veri
+diziye çevrildi, matris her iki biçimi kabul eder, `tests/unit/part-transform.test.mjs`
+tüm parçalar için sonlu matris doğrular.
+
 ## 4. Yeni mimari detay: süpürgelik
 
 `buildSkirting(plan)` her odanın kenarlarına **9 cm** yüksekliğinde, **1.8 cm**

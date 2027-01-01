@@ -604,8 +604,10 @@ const BUILDERS = {
       parts: [
         b('trim', [0, h / 2, 0], [w, h, w - 0.05]),
         b('metal', [0, h + 0.012, 0], [w * 0.94, 0.024, w * 0.9]),
-        cyl('glass', [0, h * 0.45, (w - 0.05) / 2 + 0.005], w * 0.28, 0.02, { rot: { x: Math.PI / 2 } }),
-        cyl('metal', [0, h * 0.45, (w - 0.05) / 2 + 0.002], w * 0.32, 0.012, { rot: { x: Math.PI / 2 } }),
+        // `rot` DİZİ olmalı [x, y, z]: nesne biçimi (r19'da bulundu) matriste NaN
+        // üretiyordu ve cam kapak hiç çizilmiyordu (tests/unit/part-transform.test.mjs).
+        cyl('glass', [0, h * 0.45, (w - 0.05) / 2 + 0.005], w * 0.28, 0.02, { rot: [Math.PI / 2, 0, 0] }),
+        cyl('metal', [0, h * 0.45, (w - 0.05) / 2 + 0.002], w * 0.32, 0.012, { rot: [Math.PI / 2, 0, 0] }),
         b('black', [w * 0.28, h - 0.09, (w - 0.05) / 2 + 0.004], [w * 0.3, 0.1, 0.008]),
         b('black', [-w * 0.28, h * 0.55, (w - 0.05) / 2 + 0.004], [w * 0.16, 0.16, 0.008])
       ]

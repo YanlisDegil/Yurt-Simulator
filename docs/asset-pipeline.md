@@ -44,6 +44,7 @@ küre abajur, eğimli sırt, yaprak gibi şekiller ifade edilemiyordu. Kit hatt�
 | `tools/preview/render-env.mjs` | HDRI panoramasını üçgenin gördüğü gibi yazar (varlık/yön kanıtı) |
 | `src/render/surface-textures.js` | **r18:** saf (DOM'suz) normal + ORM harita üreticisi |
 | `tools/preview/render-materials.mjs` | Malzeme küreleri (HDRI ile) + ham harita sayfası (`--maps`) |
+| `tools/preview/render-rt.mjs` | **Yol izleyici** (r19): gerçek sahne geometrisi BVH'de, güneş + gölge ışını + difüz sekme + `sky.hdr`; parçacıklar derinlik testli splat |
 
 ## 3. İlk 10 nesne
 
@@ -266,6 +267,34 @@ SURFACES[surface].height(u,v)  ──►  heightField (Float32Array)
 | Yarım çözünürlük | `textureSize/2`; bellek bütçesi `docs/performance.md` §1a2 |
 | `surface|repeat` önbelleği | Aynı yüzeyi paylaşan malzemeler (wall/ceiling/wallAccent) tek dokuyu kullanır |
 | `bumpMap` kaldırıldı | Normal haritası zaten var; ikisi birlikte çift perturbasyon ve fazladan örnekleme demekti |
+
+## 6g. Işın izleme araçları (r19)
+
+İki araç, tek çekirdek (`src/render/raytracer.js`: kutu → üçgen, medyan bölmeli BVH,
+Möller–Trumbore, `occluded` / `traceClosest`, altın açı yön üretimi):
+
+| Araç | Nerede çalışır | Ne üretir |
+|---|---|---|
+| `src/render/ao-bake.js` | Oyunda, açılışta 1× | Ortam örtülmesi çarpanı (instance rengine çarpılır) |
+| `tools/preview/render-rt.mjs` | Yalnız geliştirmede | `docs/onizleme/rt-r19-yol-izleyici.png` |
+
+```bash
+# kanıt görüntüsü (3 panel, 448×294, 32 spp ≈ 8,5 dk tek çekirdek)
+node tools/preview/render-rt.mjs docs/onizleme/rt-r19-yol-izleyici.png \
+  --views tools/preview/views-rt-r19.json --width 448 --height 294 --spp 32
+# güneşe bakan pencerelerden otomatik kadraj + dış görünüm
+node tools/preview/render-rt.mjs çıktı.png --auto-views 2 --ext --spp 24
+```
+
+Kararlar:
+
+| Kural | Gerekçe |
+|---|---|
+| Şeffaf materyaller (cam) BVH'ye **girmez** | Işık geçirsin: iç mekân huzmeleri ancak böyle görünür (oyun içinde cam normal çizilir) |
+| Difüz tahminci `albedo × L` (çarpan yok) | Kosinüs ağırlıklı örneklemenin doğru tahmincisi; keyfî 0,55 sönümleme iç mekânı karartıyordu |
+| Gökyüzü ışınımı 6'da tavanlanır | HDRI güneş diski (10³–10⁴) difüz sekmede ateşböceği üretir; doğrudan güneş analitik eklendiği için kayıp görünmez |
+| Kenar korumalı yumuşatma (derinlik + normal) | 32 spp'de karanlık iç mekân gürültülü kalıyor; ışın sayısını 4× artırmak yerine SVGF'nin tek adımı uygulanır |
+| Otomatik pozlama (persentil) | Sabit çarpan ya iç mekânı siyah ya dış mekânı patlamış gösteriyordu |
 
 **Renkler kataloğa taşındı:** r18 öncesinde `wall`, `facade`, `ceiling`, `trim` gibi
 anahtarların renkleri yalnız `materials.js` içinde duruyordu (`CATALOG_EXEMPT`).

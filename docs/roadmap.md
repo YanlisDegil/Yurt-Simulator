@@ -40,7 +40,7 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 25 | GLB varlık hattı ve Quaternius modelleri | TAMAM | kit GLB hattı + `src/render/assets.js`: kapı, pencere, ayna, lavabo GLB'den; ranza/koltuk kullanılmıyor |
 | 26 | Blender kabuk ve varlık üretim hattı | KISMEN | shell JSON + bpy betikleri |
 | 27 | PBR malzemeler ve yüzey kimliği | TAMAM | 36 malzemelik `PBR_CATALOG` (renk dahil tek kaynak) + yüzey başına normal/ORM haritası (`surface-textures.js`, 10 yüzey) + `envMapIntensity` (r17 HDRI); 10 + 10 test; görsel: `docs/onizleme/pbr-r18-malzemeler.png` |
-| 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight + **r17: CC0 HDRI ortam haritası** (PMREM, güneş hizası 0.7°, yedek: RoomEnvironment); gün 24 saat döngüsüne bağlı ışık geçişi ve tarayıcı doğrulaması yok |
+| 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight + **r17: CC0 HDRI ortam haritası** (PMREM, güneş hizası 0.7°) + **r19: ışın izlemeli fırınlanmış AO** (`ao-bake.js`, BVH, instance rengine çarpım; 8 test) + çevrimdışı yol izleyici kanıtı; gün 24 saat döngüsü ve tarayıcı doğrulaması yok |
 | 29 | Z-fighting, yüzey ofsetleri ve geometri temizliği | TAMAM | zfight.test.mjs — 0 çakışma |
 | 30 | Instancing, sector culling ve LOD | KISMEN | instancing + sektör; LOD yok |
 | 31 | NPC karakter görsel kimliği | KISMEN | prosedürel NPC görselleri |
@@ -59,7 +59,7 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 44 | Kemal ve diğer arkadaş NPC görevleri | AÇIK | — |
 | 45 | Gece modu ve soyut risk göstergesi | AÇIK | — |
 | 46 | Ses sistemi ve ortam akustiği | AÇIK | — |
-| 47 | Görsel efektler, ambiyans ve hava | AÇIK | — |
+| 47 | Görsel efektler, ambiyans ve hava | KISMEN | **r19: parçacıklar** — pencere huzmesinde toz, sebil buharı, avluda kar (`src/render/particles.js`); kaynaklar plan verisinden, bütçe profillere bağlı (0/220/420), deterministik, 9 test; yağmur, zemin sıçraması, günün saatine bağlı hava durumu yok |
 | 48 | Quest HUD ve bildirim mimarisi | AÇIK | — |
 | 49 | Harita, kat seçimi ve navigasyon | KISMEN | harita var; navigasyon yok |
 | 50 | Mağaza, envanter ve görev panelleri UX | AÇIK | — |

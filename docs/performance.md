@@ -48,6 +48,36 @@ Haritalar RGBA8'dir (kayıpsız, sıkıştırma yok); `generateMipmaps` açık. 
 orta profilde ≈ 40 ms (açılışta bir kez, kalite değişiminde yeniden). Kalite düşürme
 haritaları küçültür, **sayısını** değiştirmez.
 
+## 1a3. Işın izlemeli AO ve parçacık bütçesi (r19)
+
+**AO fırınlama** (`src/render/ao-bake.js`) açılışta **bir kez** çalışır; kare başına
+maliyeti sıfırdır (instance rengine çarpılmış hâli hazırdır).
+
+| Profil | Yüz başına ışın | Örtücü üçgen | BVH düğümü | Ölçülen süre (Node, 12 çekirdek CPU) |
+|---|---|---|---|---|
+| Düşük | 0 (kapalı) | — | — | 0 ms |
+| Orta | 1 | ≈ 35 400 | ≈ 16 000 | **≈ 300 ms** |
+| Yüksek | 2 | ≈ 35 400 | ≈ 16 000 | **≈ 420 ms** |
+
+Ölçüm: 3 083 parça (`world.parts`), yüz başına örnek × 6 yüz + 6 "gömülü yüz" probu.
+Parçaların %0'ı değil **tamamı** örneklenir; 10 cm küpten küçük parçalar (cam çıtası,
+vida) örtücü havuzuna girmez (BVH ≈ %4 küçülür, görüntü aynı). Süre mobilde 2–3×
+olabilir; yükleme ekranı "Işın izleme (AO) fırınlanıyor…" mesajını gösterir.
+Profil değişiminde **yeniden hesaplanmaz** (`world` kalıcıdır, AO ona yazılır).
+
+**Parçacıklar** (`src/render/particles.js`): tür başına bir `Points` nesnesi (3 çizim
+çağrısı), özel shader yok.
+
+| Profil | Toplam | Toz | Buhar | Kar | Ekran dışı |
+|---|---|---|---|---|---|
+| Düşük | 0 | — | — | — | sistem kurulmaz |
+| Orta | 220 | 99 (33 pencere × 3) | 44 (4 sebil × 11) | 77 | — |
+| Yüksek | 420 | 189 | 84 | 147 | — |
+
+Kare maliyeti: 220 zerre için ≈ 0,05 ms CPU (arabellek kopyası) + 3 çizim çağrısı;
+dolgu oranı ihmal edilebilir (sprite 2–5 px). Duraklatılmış oyunda `update` çağrılmaz →
+parçacık **boşuna kare çizdirmaz** (YS-05-03 kuralı korunur).
+
 ## 1b. Instancing ve culling (Tur B — YS-05-11 / YS-05-12)
 
 `src/render/instancing.js` parçaları `kat|sektör|geometri|malzeme|gölge` anahtarıyla

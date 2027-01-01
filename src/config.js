@@ -11,8 +11,8 @@
  * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
  */
 
-export const VERSION = '2026.12.31-r18';
-export const CACHE_TAG = 'yurt-2026-12-31-r18';
+export const VERSION = '2026.12.31-r19';
+export const CACHE_TAG = 'yurt-2026-12-31-r19';
 export const UNIT = 'meter';
 
 export const BUILDING = Object.freeze({
@@ -117,6 +117,7 @@ export const QUALITY_PROFILES = Object.freeze({
     pointLights: 2,
     anisotropy: 2,
     environment: false,
+    particles: 0,
     shadowDistance: 0,
     instancingBudget: 90,
     sectorSize: 28,
@@ -133,6 +134,7 @@ export const QUALITY_PROFILES = Object.freeze({
     pointLights: 4,
     anisotropy: 4,
     environment: true,
+    particles: 220,
     shadowDistance: 26,
     instancingBudget: 300,
     sectorSize: 18,
@@ -149,6 +151,7 @@ export const QUALITY_PROFILES = Object.freeze({
     pointLights: 7,
     anisotropy: 8,
     environment: true,
+    particles: 420,
     shadowDistance: 34,
     instancingBudget: 520,
     sectorSize: 9.4,

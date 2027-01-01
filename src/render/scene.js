@@ -29,11 +29,23 @@ const _qYaw = new THREE.Quaternion();
 
 const _color = new THREE.Color();
 
-function partMatrix(part, target, scaleMultiplier = 1) {
+/**
+ * Parça → dünya matrisi.
+ *
+ * `rot` **dizi** olarak beklenir `[x, y, z]`; geriye dönük güvenlik için
+ * `{x, y, z}` nesnesi de kabul edilir. (r19: çamaşır makinesi kapak camı
+ * `{x: π/2}` ile tanımlıydı → `part.rot[0]` undefined → Euler NaN → matris NaN →
+ * parça hiç çizilmiyordu; ışın izleme aracı bunu ortaya çıkardı.)
+ */
+export function partMatrix(part, target, scaleMultiplier = 1) {
   _position.set(part.c[0], part.c[1], part.c[2]);
   _qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), part.yaw || 0);
   if (part.rot) {
-    _euler.set(part.rot[0], part.rot[1], part.rot[2]);
+    const rot = part.rot;
+    const rx = Array.isArray(rot) ? rot[0] : rot.x;
+    const ry = Array.isArray(rot) ? rot[1] : rot.y;
+    const rz = Array.isArray(rot) ? rot[2] : rot.z;
+    _euler.set(rx || 0, ry || 0, rz || 0);
     _quat.setFromEuler(_euler);
     _quat.premultiply(_qYaw);
   } else {
@@ -88,9 +100,11 @@ export function buildScene(world, { materials, quality, scene, assets = null }) 
       const part = bucket.parts[i];
       partMatrix(part, _matrix, variable ? scaleJitterFor(part, i) : 1);
       instanced.setMatrixAt(i, _matrix);
-      if (variable) {
-        const [r, g, b] = tintFor(part, i);
-        _color.setRGB(r, g, b);
+      // r19: ışın izlemeli AO çarpanı (yoksa 1 → r18 görünümü korunur).
+      const ao = part.ao ?? 1;
+      if (variable || ao !== 1) {
+        const [r, g, b] = variable ? tintFor(part, i) : [1, 1, 1];
+        _color.setRGB(r * ao, g * ao, b * ao);
         instanced.setColorAt(i, _color);
         if (isDecoratedPart(part)) tintedInstances += 1;
       }
@@ -163,7 +177,8 @@ export function buildScene(world, { materials, quality, scene, assets = null }) 
           { entityType: 'furniture', entityId: placement.id, c: [placement.x, placement.elevation, placement.z] },
           0
         );
-        _color.setRGB(r, g, b);
+        const ao = placement.ao ?? 1;
+        _color.setRGB(r * ao, g * ao, b * ao);
         instanced.setColorAt(index, _color);
       });
       instanced.instanceMatrix.needsUpdate = true;
