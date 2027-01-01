@@ -75,8 +75,9 @@ function doorClearZones(plan, floor, room, inner) {
     const toward = (roomCenter.x - x) * swing.x + (roomCenter.z - z) * swing.z;
     if (toward <= 0.05) continue;
 
-    const depth = 1.55;
-    const halfSpan = door.width / 2 + 0.35;
+    const depth = Math.max(1.15, door.width + 0.35);
+    // Kanat yayı = kapı genişliği kadar; fazladan pay mobilyayı gereksiz kısıtlıyordu.
+    const halfSpan = door.width / 2 + 0.04;
     if (nearX) {
       // Sağ/sol duvardaki kapı: alan oda içine doğru
       const inward = x < (inner.minX + inner.maxX) / 2 ? 1 : -1;
@@ -232,7 +233,7 @@ function layoutStudentRoom(layout, floor, room) {
     layout.add(floor, room, 'bunk', {
       x: bunkX, z: cz, w: 2.0, d: 1.0, h: 1.58, rotY: isWest ? Math.PI / 2 : -Math.PI / 2
     });
-    const deskXs = [1.9, 3.15];
+    const deskXs = [1.65, 2.7];
     for (const dx of deskXs) {
       const deskX = outerX + towardRoom * dx;
       layout.add(floor, room, 'desk', {
@@ -250,8 +251,9 @@ function layoutStudentRoom(layout, floor, room) {
         rotY: 0, solid: false, mount: true
       });
     }
+    // Gardırop kapı yayının dışında: koridordan uzak uçta.
     layout.add(floor, room, 'wardrobe', {
-      x: outerX + towardRoom * 4.55, z: inner.minZ + 0.32, w: 1.1, d: 0.58, h: 2.0, rotY: 0
+      x: outerX + towardRoom * 3.85, z: inner.minZ + 0.32, w: 1.1, d: 0.58, h: 2.0, rotY: 0
     });
     layout.add(floor, room, 'slippers', {
       x: bunkX + towardRoom * 0.72, z: cz + 0.35, w: 0.34, d: 0.26, h: 0.07,
@@ -571,7 +573,7 @@ function layoutOffice(layout, floor, room, variant) {
   // ALAN 09: askılık ve duvar saati personel odasını müdür odasından ayırır.
   placeFree('coatRack', [
     { x: inner.maxX - 0.45, z: inner.maxZ - 0.5, w: 0.44, d: 0.44, h: 1.75 },
-    { x: inner.maxX - 0.45, z: inner.minZ + 0.45, w: 0.44, d: 0.44, h: 1.75 }
+    { x: inner.maxX - 0.45, z: inner.minZ + 1.35, w: 0.44, d: 0.44, h: 1.75 }
   ]);
   layout.add(floor, room, 'wallClock', {
     x: inner.maxX - 0.04, z: inner.minZ + 1.0, w: 0.34, d: 0.06, h: 0.34,
@@ -778,13 +780,14 @@ function layoutWetBlock(layout, floor, room) {
   // Üç banyo (duş kabini) kuzey duvarı boyunca.
   for (const step of [1.5, 2.75, 4.0]) {
     layout.add(floor, room, 'shower', {
-      x: doorWallX - inward * step, z: inner.minZ + 0.68, w: 1.15, d: 1.15, h: 2.2, rotY: Math.PI
+      x: doorWallX - inward * step, z: inner.minZ + 0.56, w: 1.1, d: 1.1, h: 2.2, rotY: Math.PI
     });
   }
 
   // Banyoların hemen yanında üç tuvalet kabini: güney duvarı.
-  const stallZ = inner.maxZ - 0.7;
-  for (const step of [1.0, 2.3, 3.6]) {
+  // Kabinler kapı yayının dışında kalacak şekilde koridordan uzak yarıya dizilir.
+  const stallZ = inner.maxZ - 0.66;
+  for (const step of [2.2, 3.45, 4.7]) {
     const x = doorWallX - inward * step;
     layout.add(floor, room, 'stall', { x, z: stallZ, w: 1.2, d: 1.3, h: 2.05, rotY: 0 });
     layout.add(floor, room, 'toilet', {
@@ -812,7 +815,7 @@ function layoutWetBlock(layout, floor, room) {
     rotY: isWest ? -Math.PI / 2 : Math.PI / 2, solid: false, mount: true
   });
   layout.add(floor, room, 'bin', {
-    x: farWallX + inward * 0.95, z: inner.maxZ - 0.28, w: 0.34, d: 0.34, h: 0.62
+    x: doorWallX - inward * 0.35, z: inner.maxZ - 0.3, w: 0.34, d: 0.34, h: 0.62
   });
 }
 
@@ -918,28 +921,29 @@ function layoutBasementRoom(layout, floor, room) {
  */
 function layoutTennis(layout, floor, room) {
   const { inner, zones } = layout.roomContext(floor, room);
+  const { isWest } = layout.orient(floor, room);
   const cx = (inner.minX + inner.maxX) / 2;
   const cz = (inner.minZ + inner.maxZ) / 2;
   // Masa odanın UZUN eksenine yerleştirilir; dar odada (2.8 m) sabit dönüş
   // masayı duvarın dışına taşırıyordu.
   const alongX = inner.maxX - inner.minX >= inner.maxZ - inner.minZ;
+  // Masa kapıdan uzak uca yerleşir: dar odada kapı yayı masaya çarpmasın.
+  const tableX = alongX ? (isWest ? inner.minX + 1.98 : inner.maxX - 1.98) : cx;
   layout.add(floor, room, 'tableTennis', {
-    x: cx, z: cz, w: 2.74, d: 1.52, h: 0.76, rotY: alongX ? 0 : Math.PI / 2
+    x: tableX, z: cz, w: 2.74, d: 1.52, h: 0.76, rotY: alongX ? 0 : Math.PI / 2
   });
   // Bank masanın yanında, KORİDORDAN UZAK duvara yaslı (kapı önü boş kalır).
-  const { isWest } = layout.orient(floor, room);
-  const farX = isWest ? inner.minX : inner.maxX;
-  const inward = isWest ? 1 : -1;
   layout.add(floor, room, 'bench', {
-    x: farX + inward * 0.35, z: cz, w: 1.6, d: 0.42, h: 0.46, rotY: Math.PI / 2
+    x: (isWest ? inner.minX : inner.maxX) + (isWest ? 0.28 : -0.28),
+    z: cz, w: 1.6, d: 0.42, h: 0.46, rotY: Math.PI / 2
   });
   layout.add(floor, room, 'scoreBoard', {
     x: inner.maxX - 0.06, z: cz, w: 0.9, d: 0.06, h: 0.6, rotY: -Math.PI / 2, solid: false, mount: true
   });
-  const cornerX = inner.maxX - 0.45;
-  const cornerZ = inner.minZ + 0.45;
-  layout.add(floor, room, 'ballBasket', { x: cornerX, z: cornerZ, w: 0.4, d: 0.4, h: 0.35 });
-  layout.add(floor, room, 'rackStand', { x: cornerX - 0.75, z: cornerZ, w: 0.5, d: 0.3, h: 1.1 });
+  // Top sepeti ve raketlik: masa ile kapı yayı arasındaki dar şeritte, duvarlara yaslı.
+  const midX = isWest ? inner.minX + 3.75 : inner.maxX - 3.75;
+  layout.add(floor, room, 'ballBasket', { x: midX, z: inner.minZ + 0.3, w: 0.4, d: 0.4, h: 0.35 });
+  layout.add(floor, room, 'rackStand', { x: midX, z: inner.maxZ - 0.28, w: 0.5, d: 0.3, h: 1.1 });
   layout.add(floor, room, 'wallPad', {
     x: cx, z: inner.maxZ - 0.04, w: 2.4, d: 0.06, h: 1.4, solid: false, mount: true
   });
@@ -1026,9 +1030,9 @@ function layoutClassroom(layout, floor, room) {
   });
 
   // Sıra ızgarası: 4 kolon × 5 sıra; koridor duvarına 1.55 m manevra payı.
-  const columns = 4;
+  const columns = 3;
   const rows = 5;
-  const firstX = doorWallX + inward * 1.8;
+  const firstX = doorWallX + inward * 2.35;
   const stepX = 1.2;
   const firstZ = inner.minZ + 2.9;
   const stepZ = 1.55;

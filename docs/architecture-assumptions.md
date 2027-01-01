@@ -29,7 +29,7 @@ olarak değerlendirilmemelidir. Kodda `provisional: true` veya yorum satırıyla
 | B-03 | Üst katlarda 10 (1. kat) ve 8 (2. kat) yatakhane odası, numaralar 101–110 / 201–206 | **Geçici** |
 | B-04 | Tek ana merdiven kuyusu (kuzey blok) + bodrum merdiveni | **Geçici** |
 | B-05 | 2. katta banyo + etüt salonu | **Geçici** |
-| B-06 | Oda kapılarının koridora açılması (yangın kaçış yönü) | Tasarım kararı; yerinde kontrol gerekir |
+| B-06 | Oda kapıları **içeri** (odaya) açılır — gerçek yurttaki gibi; kanat koridoru daraltmaz | Kullanıcı tarifi; yangın yönetmeliği için yerinde doğrulanmalı |
 | B-07 | Mobilya ölçüleri (ranza 2.00 × 1.08 m, masa 1.20–1.70 m vb.) | Tipik ölçüler; envanterle doğrulanmalı |
 
 ## Neden önemli
@@ -37,6 +37,10 @@ olarak değerlendirilmemelidir. Kodda `provisional: true` veya yorum satırıyla
 - **A-05** koridor genişliği, iki kişinin yan yana geçişini ve kapı açılma payını belirler.
 - **A-09/A-10** merdiven rıht/basamak değerleri güvenlik ve erişilebilirlik açısından kritiktir.
 - **B-02/B-03** oda sayısı ve işlevi doğrudan HUD etiketlerini ve mobilya yerleşimini etkiler.
+- **B-06** içe açılma mobilya yerleşimini belirler: kapının süpürme yayı (kanat genişliği +
+  0.35 m, en az 1.15 m) oda içinde boş bırakılır. `swing: 'b'` kapının `b` hücresine,
+  yani odaya doğru açıldığını söyler; `door.swingNormal` bu yönü taşır, kaplama (kanat)
+  ve collider aynı normalden türetilir. Islak hacim kapıları da içeri açılır.
 
 ## Doğrulama yöntemi (öneri)
 

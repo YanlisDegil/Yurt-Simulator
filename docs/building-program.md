@@ -127,6 +127,9 @@ Tuvalet bloğundan sonra **kısa koridor** başlar; koridor Z 6.2'de biter:
 | — | 6.2 … 14.0 | Mühürlü alan (`level-2-sealed-1`) — kullanılmayan kat alanı | kapı yok |
 
 - Koridor yalnız Z −5.8 … 6.2 arasında; güneyde kapı yok, duvarla biter
+- Bütün oda kapıları **içeri** (odaya) açılır; kanat koridora taşmaz. Kapının süpürme
+  yayı oda içinde boş tutulur (yay derinliği `max(1.15 m, kanat + 0.35 m)`), dolap/masa
+  gibi eşyalar yayın dışına yerleştirilir.
   ("koridor biter" tarifi).
 - **GEÇİCİ ÖLÇÜ:** katın gerçek derinliği doğrulanmadı. Gerçek bina daha küçükse
   döşeme güneyde kesilecek (iskelet değişikliği) ve mühürlü alan kaldırılacak.
@@ -146,7 +149,7 @@ Testler: `tests/unit/upper-floor.test.mjs`, `tests/unit/floor-contract.test.mjs`
 5. 1. kat odaları + etüt salonu — **TAMAM** (bantlar, odalar, etüt, ıslak hacim).
 6. 2. kat — **TAMAM** (banyo, etüt, iki oda, kısa koridor; ölçüler geçici).
 7. Ortak banyo/tuvalet blokları — **TAMAM** (1. ve 2. kat aynı düzen ve aynı dikey hat).
-8. Kapılar ve gerçek duvar boşlukları — KISMEN (boşluklar gerçek; içe açılma yeniden ele alınacak).
+8. Kapılar ve gerçek duvar boşlukları — **TAMAM** (boşluklar gerçek, bütün oda kapıları içeri açılır, kapı yayı mobilyadan boş).
 9. Mobilyalar — KISMEN (zemin/1./2. kat tamam; bodrum tarif bekliyor).
 10. Çarpışma sisteminin bütün katlarda çalışması — TAMAM (merdiven/duvar/zemin testli).
 11. Oyuncuyla bütün katları dolaşma — KISMEN (fizik yürüyüş testleri var; tarayıcı doğrulaması yapılmadı).

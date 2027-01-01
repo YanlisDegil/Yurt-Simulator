@@ -92,13 +92,13 @@ export const NPC_DEFINITIONS = Object.freeze([
     homeRoomId: 'l1-room-101',
     speed: 1.25,
     stations: {
-      _default: { roomId: 'l1-room-101', x: -4.7, z: 4.3, rotY: Math.PI, label: 'odasında' },
+      _default: { roomId: 'l1-room-101', x: -2.55, z: 4.15, rotY: Math.PI, label: 'odasında' },
       free: { roomId: 'level-1-corridor', x: 0, z: 3.2, rotY: Math.PI, label: 'koridorda' },
       'study-1': { roomId: 'l1-study', x: 3.2, z: -0.4, rotY: Math.PI, label: 'etütte' },
       'study-2': { roomId: 'l1-study', x: 3.2, z: 0.4, rotY: Math.PI, label: 'etütte' },
       break: { roomId: 'level-1-corridor', x: 0, z: 1.2, rotY: 0, label: 'koridorda' },
-      evening: { roomId: 'l1-room-101', x: -4.7, z: 4.3, rotY: Math.PI, label: 'odasında' },
-      'lights-out': { roomId: 'l1-room-101', x: -4.7, z: 4.3, rotY: Math.PI, label: 'odasında' }
+      evening: { roomId: 'l1-room-101', x: -2.55, z: 4.15, rotY: Math.PI, label: 'odasında' },
+      'lights-out': { roomId: 'l1-room-101', x: -2.55, z: 4.15, rotY: Math.PI, label: 'odasında' }
     }
   }
 ]);

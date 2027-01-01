@@ -168,7 +168,8 @@ test('22 — her öğrenci odasında kapıdan yatağa ve masaya rota var', () =>
       problems.push(`${room.id}: kapı yok`);
       continue;
     }
-    const entry = { x: door.center.x - door.swingNormal.x * 0.7, z: door.center.z - door.swingNormal.z * 0.7 };
+    // Kapılar içeri açılır: giriş noktası kanadın süpürdüğü tarafta (oda içinde).
+    const entry = { x: door.center.x + door.swingNormal.x * 0.7, z: door.center.z + door.swingNormal.z * 0.7 };
     const own = targets.filter((t) => t.roomId === room.id);
     const isStudentRoom = own.some((t) => t.type === 'bunk');
     for (const type of isStudentRoom ? ['bunk', 'desk'] : ['bed']) {

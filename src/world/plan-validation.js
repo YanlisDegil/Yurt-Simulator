@@ -115,7 +115,7 @@ export function validatePlanData(plan) {
     }
   }
 
-  // Islak hacim kapısı odaya değil koridora açılır
+  // Islak hacim kapıları da içeri (odaya doğru) açılır
   for (const room of rooms.filter((r) => r.kind === 'wet')) {
     const doors = plan.doors.filter((door) => door.floorId === room.floorId && doorTouchesRoom(door, room));
     for (const door of doors) {
@@ -123,14 +123,14 @@ export function validatePlanData(plan) {
       const centreZ = (room.bounds.minZ + room.bounds.maxZ) / 2;
       const toCentreX = Math.sign(centreX - door.center.x);
       const toCentreZ = Math.sign(centreZ - door.center.z);
-      const outward =
-        door.swingNormal.x * toCentreX + door.swingNormal.z * toCentreZ < 0;
-      if (!outward) {
+      const inward =
+        door.swingNormal.x * toCentreX + door.swingNormal.z * toCentreZ > 0;
+      if (!inward) {
         problems.push({
           level: 'error',
-          code: 'wet-door-swings-inward',
+          code: 'wet-door-swings-outward',
           id: door.id,
-          message: `${door.id} ıslak hacme doğru açılıyor`
+          message: `${door.id} koridora doğru açılıyor (kapılar içeri açılmalı)`
         });
       }
     }
@@ -199,10 +199,11 @@ export function checkWetFixtures(items) {
 
 /** Islak hacimde kapı önü manevra alanı: kapı merkezinin 0.9 m önü boş mu? */
 export function checkWetDoorClearance(items, door, innerBounds) {
-  // Manevra alanı kapının *oda içindeki* tarafındadır.
+  // Kanat içeri açıldığı için manevra alanı kapının *oda içindeki* tarafındadır;
+  // swingNormal de odaya baktığı için aynı yönde ilerlenir.
   const stand = {
-    x: door.center.x - door.swingNormal.x * 0.9,
-    z: door.center.z - door.swingNormal.z * 0.9
+    x: door.center.x + door.swingNormal.x * 0.9,
+    z: door.center.z + door.swingNormal.z * 0.9
   };
   const inside =
     stand.x > innerBounds.minX && stand.x < innerBounds.maxX && stand.z > innerBounds.minZ && stand.z < innerBounds.maxZ;

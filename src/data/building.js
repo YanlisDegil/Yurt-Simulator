@@ -199,10 +199,10 @@ const GROUND = {
       height: 2.2,
       label: 'YEMEKHANE'
     },
-    { id: 'd-g-wc', type: 'single', a: 'g-corridor', b: 'g-wc', at: 0.197, width: 0.95, label: 'TUVALET', swing: 'a' },
-    { id: 'd-g-wash', type: 'single', a: 'g-corridor', b: 'g-wash', at: 0.49, width: 0.95, label: 'LAVABO', swing: 'a' },
-    { id: 'd-staff', type: 'single', a: 'g-corridor', b: 'g-staff', at: 0.682, width: 0.95, label: 'PERSONEL', swing: 'a' },
-    { id: 'd-director', type: 'single', a: 'g-corridor', b: 'g-director', at: 0.85, width: 0.95, label: 'MÜDÜR', swing: 'a' },
+    { id: 'd-g-wc', type: 'single', a: 'g-corridor', b: 'g-wc', at: 0.197, width: 0.95, label: 'TUVALET', swing: 'b' },
+    { id: 'd-g-wash', type: 'single', a: 'g-corridor', b: 'g-wash', at: 0.49, width: 0.95, label: 'LAVABO', swing: 'b' },
+    { id: 'd-staff', type: 'single', a: 'g-corridor', b: 'g-staff', at: 0.682, width: 0.95, label: 'PERSONEL', swing: 'b' },
+    { id: 'd-director', type: 'single', a: 'g-corridor', b: 'g-director', at: 0.85, width: 0.95, label: 'MÜDÜR', swing: 'b' },
     {
       id: 'd-corridor-hall',
       type: 'double',
@@ -369,7 +369,8 @@ function studentRoomFloor(config) {
         at: 0.5,
         width: spec.doorWidth,
         label: spec.doorLabel,
-        swing: 'a'
+        // Kapılar ODAYA doğru (içe) açılır — kullanıcı kuralı.
+        swing: 'b'
       });
       // Her oda dış cepheye bir pencere alır (batı/doğu); koridora bakan yüz kapalı.
       windows.push({
@@ -410,7 +411,7 @@ function studentRoomFloor(config) {
       at: extra.doorAt ?? 0.5,
       width: extra.doorWidth || 0.95,
       label: extra.doorLabel || '',
-      swing: 'a'
+      swing: 'b'
     });
     for (const win of extra.windows || []) {
       windows.push({ id: `w-${extra.id}-${win.side}-${Math.round((win.at || 0) * 100)}`, cell: `c-${extra.id}`, ...win });
@@ -657,7 +658,7 @@ const BASEMENT = {
     },
     { id: 'd-b-stair', type: 'single', a: 'b-hall', b: 'b-stair', at: 0.5, width: 1.1, label: 'MERDİVEN', swing: 'a' },
     // Tek geniş geçiş: koridorun güney ucundan açık alana.
-    { id: 'd-b-open', type: 'double', a: 'b-corridor', b: 'b-open-s', at: 0.5, width: 1.8, label: 'BODRUM', swing: 'a' }
+    { id: 'd-b-open', type: 'double', a: 'b-corridor', b: 'b-open-s', at: 0.5, width: 1.8, label: 'BODRUM', swing: 'b' }
   ],
   windows: [],
   holes: []

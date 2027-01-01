@@ -46,14 +46,14 @@ test('17 — armatür ölçüleri makul, kapı önü manevra alanı boş', () =>
   }
 });
 
-test('17 — ıslak hacim kapıları koridora açılır, 12. sınıf tuvaleti kanatta', () => {
+test('17 — ıslak hacim kapıları içeri açılır, 12. sınıf tuvaleti kanatta', () => {
   for (const room of wetRooms) {
     const door = plan.doors.find((d) => d.id === `d-${room.id}` || d.id.includes(room.id));
     assert.ok(door, `${room.id} kapısı yok`);
     const cx = (room.bounds.minX + room.bounds.maxX) / 2;
     const cz = (room.bounds.minZ + room.bounds.maxZ) / 2;
     const toward = Math.sign(cx - door.center.x) * door.swingNormal.x + Math.sign(cz - door.center.z) * door.swingNormal.z;
-    assert.ok(toward < 0, `${room.id} kapısı içeri açılıyor`);
+    assert.ok(toward > 0, `${room.id} kapısı koridora açılıyor (içeri açmalı)`);
   }
   const wing = rooms.find((r) => r.id === 'l2-wet');
   assert.equal(wing.floorId, 'level-2');
