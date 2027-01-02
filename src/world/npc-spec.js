@@ -33,7 +33,7 @@ const STUDENT_ROTA = Object.freeze({
   ali: {
     _default: 'oda:otur',
     morning: 'oda:otur',
-    breakfast: 'koridor:0',
+    breakfast: 'yemek:0',
     school: 'oda:otur',
     free: 'oda:otur',
     'study-1': 'etut:1',
@@ -45,7 +45,7 @@ const STUDENT_ROTA = Object.freeze({
   hasan: {
     _default: 'oda:otur',
     morning: 'koridor:2',
-    breakfast: 'koridor:10',
+    breakfast: 'yemek:1',
     school: 'etut:2',
     free: 'oda:yat',
     'study-1': 'etut:2',
@@ -57,7 +57,7 @@ const STUDENT_ROTA = Object.freeze({
   'muhammet-talha': {
     _default: 'oda:otur',
     morning: 'koridor:3',
-    breakfast: 'koridor:7',
+    breakfast: 'yemek:2',
     school: 'oda:otur',
     free: 'etut:4',
     'study-1': 'etut:4',
@@ -69,7 +69,7 @@ const STUDENT_ROTA = Object.freeze({
   omer: {
     _default: 'oda:otur',
     morning: 'oda:otur',
-    breakfast: 'koridor:6',
+    breakfast: 'yemek:3',
     school: 'etut:0',
     free: 'etut:0',
     'study-1': 'etut:0',
@@ -81,7 +81,7 @@ const STUDENT_ROTA = Object.freeze({
   bayram: {
     _default: 'oda:otur',
     morning: 'oda:yat',
-    breakfast: 'koridor:4',
+    breakfast: 'yemek:4',
     school: 'oda:yat',
     free: 'camasir:otur',
     'study-1': 'oda:otur',
@@ -93,7 +93,7 @@ const STUDENT_ROTA = Object.freeze({
   suleyman: {
     _default: 'oda:otur',
     morning: 'oda:otur',
-    breakfast: 'koridor:2',
+    breakfast: 'yemek:5',
     school: 'koridor:1',
     free: 'koridor:1',
     'study-1': 'etut:7',
@@ -105,7 +105,7 @@ const STUDENT_ROTA = Object.freeze({
   mahir: {
     _default: 'oda:otur',
     morning: 'koridor:4',
-    breakfast: 'koridor:1',
+    breakfast: 'yemek:6',
     school: 'oda:otur',
     free: 'koridor:8',
     'study-1': 'oda:otur',
@@ -301,7 +301,7 @@ export const NPC_DEFINITIONS = Object.freeze([
       {
         _default: 'etut:5',
         morning: 'koridor:11',
-        breakfast: 'koridor:11',
+        breakfast: 'yemek:7',
         school: 'etut:5',
         free: 'etut:5',
         'study-1': 'etut:5',
@@ -347,7 +347,7 @@ export const NPC_DEFINITIONS = Object.freeze([
       {
         _default: 'etut:3',
         morning: 'oda:otur',
-        breakfast: 'koridor:5',
+        breakfast: 'yemek:8',
         school: 'oda:otur',
         free: 'koridor:5',
         'study-1': 'etut:3',
@@ -643,7 +643,7 @@ export const NPC_DEFINITIONS = Object.freeze([
       {
         _default: 'hoca:otur',
         morning: 'koridor:0',
-        breakfast: 'koridor:9',
+        breakfast: 'yemek:9',
         school: 'hoca:otur',
         free: 'koridor:7',
         'study-1': 'etut:ayak',

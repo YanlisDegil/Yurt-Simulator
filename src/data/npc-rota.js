@@ -5,7 +5,7 @@
  * hepsi aynı anda aynı yere gidince mantıksız oluyor." Bu yüzden program artık
  * üç şeyi birlikte söyler:
  *
- *   1. **Yer**  — oda / etüt salonu / koridor / çamaşır odası / sınıf / öğretmen odası,
+ *   1. **Yer**  — oda / etüt salonu / yemekhane / koridor / çamaşır odası / sınıf / öğretmen odası,
  *   2. **Kot**  — `otur`, `yat` veya `ayakta` (mobilyadan türetilmiş gerçek nokta),
  *   3. **Sıra** — aynı yerdeki ikinci kişi farklı sandalyeye/pencereye oturur.
  *
@@ -21,7 +21,7 @@
  * doğrudan çalışır.
  */
 
-import { ROOM_SEATS, CORRIDOR_SPOTS } from './room-seats.js';
+import { ROOM_SEATS, CORRIDOR_SPOTS, DINING_SPOTS } from './room-seats.js';
 
 /** Oyundaki program pencereleri (sıra `src/game/clock.js` ile aynı). */
 export const ROTA_PHASES = Object.freeze([
@@ -60,6 +60,7 @@ const LABELS = Object.freeze({
   'oda:ayak': 'odasında ayakta',
   'etut:otur': 'etüt masasında',
   'etut:ayak': 'etüt salonunda ayakta',
+  'yemek:ayak': 'yemekhanede, sırada',
   'koridor:otur': 'koridorda pencerenin önünde',
   'koridor:ayak': 'koridorda ayakta',
   'camasir:otur': 'çamaşır odasında, bankta',
@@ -115,7 +116,7 @@ function standingStation(spot, roomId, label) {
 /**
  * Tek bir yer tarifini durağa çevirir.
  *
- * @param {string} place  `'oda:otur'`, `'etut:3'`, `'koridor:2'`, `'camasir:otur'`…
+ * @param {string} place  `'oda:otur'`, `'etut:3'`, `'yemek:2'`, `'koridor:2'`, `'camasir:otur'`…
  * @param {{homeRoomId?: string, floorId?: string, bedIndex?: number, slot?: number,
  *          studyRoomId?: string, corridorId?: string, classroomId?: string}} ctx
  */
@@ -158,6 +159,19 @@ export function resolvePlace(place, ctx = {}) {
     }
     const chair = seats[Math.abs(Number(arg) || 0) % seats.length];
     return seatStation(chair, studyRoomId, LABELS['etut:otur']);
+  }
+
+  if (kind === 'yemek') {
+    // r22 — kahvaltı yemekhanede: tezgâhın önünde ayakta sıra. Noktalar
+    // `DINING_SPOTS` (boş şerit taraması); yüz tezgâha dönük.
+    if (!DINING_SPOTS.length) return null;
+    const spot = DINING_SPOTS[Math.abs(Number(arg) || 0) % DINING_SPOTS.length];
+    return makeStation('g-dining', { x: spot.x, z: spot.z, rotY: -Math.PI / 2 }, {
+      pose: 'stand',
+      seat: null,
+      seatId: `g-dining-queue-${Math.abs(Number(arg) || 0) % DINING_SPOTS.length}`,
+      label: LABELS['yemek:ayak']
+    });
   }
 
   if (kind === 'koridor') {

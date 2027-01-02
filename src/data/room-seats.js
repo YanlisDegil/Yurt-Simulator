@@ -109,6 +109,20 @@ export const ROOM_SEATS = Object.freeze({
   ],
 });
 
+/** Yemekhane sırası: tezgâhın önündeki boş şerit (kahvaltı, ayakta). */
+export const DINING_SPOTS = Object.freeze([
+  { x: 3, z: -4.6 },
+  { x: 4.3, z: -4.6 },
+  { x: 3, z: -3.4 },
+  { x: 4.3, z: -2.8 },
+  { x: 3, z: -2.2 },
+  { x: 3, z: -1 },
+  { x: 4.3, z: -0.7 },
+  { x: 3, z: 0.2 },
+  { x: 3, z: 1.4 },
+  { x: 4.3, z: 1.7 },
+]);
+
 /** Koridor pencere/dinlenme noktaları (mobilyası olmayan boş şerit). */
 export const CORRIDOR_SPOTS = Object.freeze({
   'level-1-corridor': [

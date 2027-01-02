@@ -16,7 +16,7 @@ import { buildPlan } from '../../src/world/plan.js';
 import { assembleWorld } from '../../src/world/assemble.js';
 import { createPhysicsWorld } from '../../src/physics/collision.js';
 import { buildFurnitureLayout } from '../../src/world/furniture-layout.js';
-import { ROOM_SEATS, CORRIDOR_SPOTS } from '../../src/data/room-seats.js';
+import { ROOM_SEATS, CORRIDOR_SPOTS, DINING_SPOTS } from '../../src/data/room-seats.js';
 import { STANDING_SPOTS, ROTA_PHASES } from '../../src/data/npc-rota.js';
 import { NPC_DEFINITIONS } from '../../src/world/npc-spec.js';
 import { createNpcSystem } from '../../src/game/npc-system.js';
@@ -108,12 +108,14 @@ test('dağılım: aynı fazda kimse aynı noktaya gitmiyor', () => {
         assert.ok(distance > 0.6, `${phase}: ${a.id} ve ${b.id} üst üste (${distance.toFixed(2)} m)`);
       }
     }
-    // Aynı odada 4'ten fazla kişi yığılmaz (etüt salonu ve koridor hariç: salon
-    // sıralı bir derslik, koridor 23 m uzunluğunda bir geçiş).
+    // Aynı odada 4'ten fazla kişi yığılmaz. İstisnalar kalabalık olması gereken
+    // yerler: etüt salonu (sıralı derslik), koridor (23 m geçiş), yemekhane
+    // (kahvaltı sırası) ve 12-A (30 kişilik sınıf).
+    const CROWD_OK = new Set(['l1-study', 'l2-study', 'g-dining', 'l2-g12']);
     const perRoom = new Map();
     for (const point of points) perRoom.set(point.roomId, (perRoom.get(point.roomId) || 0) + 1);
     for (const [roomId, count] of perRoom) {
-      if (roomId === 'l1-study' || roomId === 'l2-study' || roomId.endsWith('corridor')) continue;
+      if (CROWD_OK.has(roomId) || roomId.endsWith('corridor')) continue;
       assert.ok(count <= 4, `${phase}: ${roomId} odasında ${count} kişi`);
     }
   }
@@ -189,4 +191,21 @@ test('yürürken kot uygulanmıyor: NPC havada oturmuyor', () => {
     }
   }
   assert.ok(walking > 0, 'hiç yürüyen NPC yok');
+});
+
+test('yemekhane sırası: noktalar boş ve birbirinden uzak', () => {
+  const floorId = floorOfRoom('g-dining');
+  assert.ok(DINING_SPOTS.length >= 8, `yalnız ${DINING_SPOTS.length} sıra noktası`);
+  for (const spot of DINING_SPOTS) {
+    assert.ok(
+      physics.isFree(spot.x, elevation(floorId), spot.z, 0.28, 1.7),
+      `sıra noktası dolu: (${spot.x}, ${spot.z})`
+    );
+  }
+  for (let i = 0; i < DINING_SPOTS.length; i += 1) {
+    for (let j = i + 1; j < DINING_SPOTS.length; j += 1) {
+      const d = Math.hypot(DINING_SPOTS[i].x - DINING_SPOTS[j].x, DINING_SPOTS[i].z - DINING_SPOTS[j].z);
+      assert.ok(d >= 0.9, `iki sıra noktası çok yakın (${d.toFixed(2)} m)`);
+    }
+  }
 });

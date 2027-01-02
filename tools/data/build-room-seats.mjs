@@ -58,6 +58,13 @@ const CORRIDOR_SCANS = [
   { roomId: 'level-2-corridor', floorId: 'level-2', from: -8.6, to: 5.0, count: 8 }
 ];
 
+/**
+ * Yemekhane sırası (r22): kahvaltıda 12 kişi koridor duvarına dizilmesin —
+ * yemekhanede, tezgâhın önünde ayakta sırada beklerler. Noktalar yine
+ * **taranarak** bulunur: tezgâh/trayRail'in önündeki boş şerit, 1.0 m aralık.
+ */
+const DINING_SCAN = { roomId: 'g-dining', floorId: 'ground', from: -4.6, to: 13.0, count: 10 };
+
 const plan = buildPlan();
 const world = assembleWorld(plan);
 const physics = createPhysicsWorld({ colliders: world.colliders, walkables: world.walkables });
@@ -83,6 +90,20 @@ function corridorSpots() {
     table[scan.roomId] = spots;
   }
   return table;
+}
+
+function diningSpots() {
+  const spots = [];
+  for (let z = DINING_SCAN.from; z <= DINING_SCAN.to; z += 0.3) {
+    for (const x of [3.0, 3.4, 3.8, 4.3]) {
+      if (spots.length >= DINING_SCAN.count) break;
+      if (!free(x, z, DINING_SCAN.floorId) || nearDoor(x, z, DINING_SCAN.floorId)) continue;
+      if (spots.some((spot) => Math.hypot(spot.x - x, spot.z - z) < 1.0)) continue;
+      // Tezgâhın önünde sıra: kapının ağzını kapatma
+      spots.push({ x, z: roundNumber(z) });
+    }
+  }
+  return spots;
 }
 
 function approachFor(item) {
@@ -173,6 +194,11 @@ function render(table) {
     lines.push('  ],');
   }
   lines.push('});');
+  lines.push('');
+  lines.push('/** Yemekhane sırası: tezgâhın önündeki boş şerit (kahvaltı, ayakta). */');
+  lines.push('export const DINING_SPOTS = Object.freeze([');
+  for (const spot of diningSpots()) lines.push(`  { x: ${spot.x}, z: ${spot.z} },`);
+  lines.push(']);');
   lines.push('');
   lines.push('/** Koridor pencere/dinlenme noktaları (mobilyası olmayan boş şerit). */');
   lines.push('export const CORRIDOR_SPOTS = Object.freeze({');

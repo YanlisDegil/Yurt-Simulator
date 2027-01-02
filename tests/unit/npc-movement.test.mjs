@@ -61,9 +61,14 @@ test('NPC hedefe varıyor (yol tıkanınca kilitlenmiyor)', () => {
 
 test('her NPC durağı mobilyanın dışında (masanın içinde durmuyor)', () => {
   const problems = [];
+  // Kot, NPC'nin ev katına değil **durağın odasının** katına göre sorulur:
+  // r22'de kahvaltı yemekhanede (giriş katı), NPC'lerin odası 1. katta.
+  const floorOfRoom = (roomId) =>
+    plan.floors.find((floor) => floor.rooms.some((room) => room.id === roomId))?.id;
   for (const definition of NPC_DEFINITIONS) {
-    const floorY = plan.floorsById[definition.floorId]?.elevation ?? 0;
     for (const [phaseId, station] of Object.entries(definition.stations)) {
+      const floorId = station.roomId?.endsWith('corridor') ? definition.floorId : floorOfRoom(station.roomId);
+      const floorY = plan.floorsById[floorId || definition.floorId]?.elevation ?? 0;
       if (!physics.isFree(station.x, floorY, station.z, 0.26, 1.7)) {
         problems.push(`${definition.id}.${phaseId} (${station.x}, ${station.z})`);
       }

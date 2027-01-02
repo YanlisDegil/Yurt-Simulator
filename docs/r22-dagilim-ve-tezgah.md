@@ -36,6 +36,7 @@ Yer tarifleri ve kota çevrimi `src/data/npc-rota.js` içinde:
 |---|---|---|
 | `oda:otur` | kendi odasında, yatağın kenarında | `sit` |
 | `oda:yat` | kendi odasında, yatakta | `lie` |
+| `yemek:<n>` | yemekhanede, tezgâhın önünde sırada (n. nokta) | `stand` |
 | `etut:<n>` | etüt salonunda n. sandalye | `sit` |
 | `etut:ayak` / `etut:ayak2` | tahtanın önünde ayakta (gözetmen) | `stand` |
 | `koridor:<n>` | koridorda n. pencere önü | `stand` |
@@ -45,6 +46,12 @@ Yer tarifleri ve kota çevrimi `src/data/npc-rota.js` içinde:
 
 **Kural:** aynı fazda iki kişi aynı koltuğa/pencereye düşmez. Bu
 `tests/unit/npc-seating.test.mjs` içinde her faz için çift çift doğrulanır.
+
+**Kahvaltı yemekhaneye taşındı:** r22 öncesi 12 kişi kahvaltıda koridor duvarına
+diziliyordu. Artık 10 kişi yemekhanede tezgâhın önünde sırada (`DINING_SPOTS`,
+boş şerit taraması, 1.0 m aralık), 2 kişi çayını alıp koridora çıkıyor, 2 kişi
+odasında yatağın kenarında oturuyor. Yemekhane/sınıf/etüt/koridor "kalabalık
+olması normal" odalar olarak işaretli.
 
 ## 2. Koltuk noktaları mobilyadan üretilir
 
