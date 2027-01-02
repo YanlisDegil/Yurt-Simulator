@@ -81,35 +81,33 @@ test('r20 — merdivende ve sahanlıkta mobilya yok', () => {
   }
 });
 
-test('r20 — tek uzun ortak tuvalet bloğu: 5 kabin + 3 duş, duşlar bloğun içinde', () => {
+test('r23 — ıslak hacimler üç blok: kabinler ve duşlar ayrı, hepsi plan içinde', () => {
   const level1 = plan.floors.find((f) => f.id === 'level-1');
-  assert.equal(level1.rooms.some((room) => /banyo/i.test(room.name)), false, 'ayrı banyo odası var');
-  const wet = level1.rooms.find((room) => room.id === 'l1-wet');
-  assert.equal(wet.name, 'Ortak Tuvalet');
-  const items = layout.items.filter((item) => item.roomId === 'l1-wet');
-  const stalls = items.filter((item) => item.type === 'stall');
-  const showers = items.filter((item) => item.type === 'shower');
-  assert.ok(stalls.length >= 5, `kabin ${stalls.length}`);
-  assert.ok(showers.length >= 3, `duş ${showers.length}`);
-  // Duşlar ayrı odada değil: hepsi aynı uzun blokta.
-  for (const shower of showers) assert.equal(shower.roomId, 'l1-wet');
-  // Blok uzunlamasına: en uzun kenarı en az 5 m, kısa kenarı en fazla 4 m.
-  const b = wet.bounds;
-  const long = Math.max(b.maxX - b.minX, b.maxZ - b.minZ);
-  const short = Math.min(b.maxX - b.minX, b.maxZ - b.minZ);
-  assert.ok(long >= 5, `blok uzun değil: ${long.toFixed(2)} m`);
-  assert.ok(short <= 4, `blok dar değil: ${short.toFixed(2)} m`);
-  // Kabinler ve duşlar bloğun içinde kalmalı (duvar dışına taşmaz).
-  for (const item of [...stalls, ...showers]) {
-    const ib = itemBounds(item);
-    assert.ok(
-      ib.minX >= b.minX - 0.02 &&
-        ib.maxX <= b.maxX + 0.02 &&
-        ib.minZ >= b.minZ - 0.02 &&
-        ib.maxZ <= b.maxZ + 0.02,
-      `${item.id} blok dışına taşıyor`
-    );
+  // Referans planda odaların adı "Tuvalet ve Banyo" — kabin/duş aynı blokta.
+  const wets = level1.rooms.filter((room) => room.kind === 'wet');
+  assert.deepEqual(wets.map((room) => room.id).sort(), ['l1-wet-a', 'l1-wet-b', 'l1-wet-c']);
+  for (const room of wets) {
+    assert.equal(room.name, 'Tuvalet ve Banyo');
+    const items = layout.items.filter((item) => item.roomId === room.id);
+    const stalls = items.filter((item) => item.type === 'stall').length;
+    const showers = items.filter((item) => item.type === 'shower').length;
+    assert.ok(stalls + showers >= 3, `${room.id}: kabin/duş yok`);
+    assert.ok(items.filter((item) => item.type === 'sink').length >= 2, `${room.id}: lavabo yok`);
+    // Hiçbir eşya bloğun dışına taşmaz.
+    const b = room.bounds;
+    for (const item of items) {
+      const ib = itemBounds(item);
+      assert.ok(
+        ib.minX >= b.minX - 0.02 &&
+          ib.maxX <= b.maxX + 0.02 &&
+          ib.minZ >= b.minZ - 0.02 &&
+          ib.maxZ <= b.maxZ + 0.02,
+        `${item.id} blok dışına taşıyor`
+      );
+    }
   }
+  // 1. katta etüt salonu yok (referans plan): salon 2. katta.
+  assert.equal(level1.rooms.some((room) => room.id === 'l1-study'), false);
 });
 
 test('r20 — merdiven çıkışı koridora yandan bağlanır (karşıdan değil)', () => {

@@ -58,14 +58,18 @@ test('17 — ıslak hacim kapıları içeri açılır, 12. sınıf tuvaleti kana
   const wing = rooms.find((r) => r.id === 'l2-wet');
   assert.equal(wing.floorId, 'level-2');
   assert.equal(wing.floorId, 'level-2');
-  // Banyo bloğu artık merdivenin hemen yanında (kuzey uçta) ve 1. katla aynı
-  // dikey hatta: iki katta da X aralığı ve Z bandı birebir aynıdır.
-  const wingL1 = rooms.find((r) => r.id === 'l1-wet');
-  assert.ok(wingL1, '1. kat banyo bloğu yok');
+  // 2. katta banyo bloğu merdivenin hemen yanında (kuzey uçta).
   assert.ok(wing.bounds.maxZ <= -5.8 + 1e-6, 'banyo bloğu merdiven yanında değil');
-  assert.equal(wingL1.bounds.minX, wing.bounds.minX, 'banyo blokları aynı dikey hatta değil');
-  assert.equal(wingL1.bounds.maxX, wing.bounds.maxX, 'banyo blokları aynı dikey hatta değil');
-  assert.equal(wingL1.bounds.minZ, wing.bounds.minZ, 'banyo blokları aynı katta hizada değil');
+  // r23: 1. katta ıslak hacim ÜÇ bloğa ayrıldı; ikisi merdiven sahanlığının iki
+  // yanında (biri koridorun kuzey ucunda, biri sahanlığın hemen güneyinde).
+  const wetL1 = rooms.filter((r) => r.kind === 'wet' && r.floorId === 'level-1');
+  assert.deepEqual(wetL1.map((r) => r.id).sort(), ['l1-wet-a', 'l1-wet-b', 'l1-wet-c']);
+  for (const block of wetL1) {
+    assert.ok(block.bounds.maxZ <= 14 + 1e-6);
+  }
+  const stairHead = rooms.find((r) => r.id === 'l1-stair-head');
+  const wetB = rooms.find((r) => r.id === 'l1-wet-b');
+  assert.equal(wetB.bounds.minZ, stairHead.bounds.maxZ, 'tuvalet B sahanlığa bitişik değil');
 });
 
 test('18 — kapı kanadı görseli ve collider aynı açıdan türetilir (0/25/50/75/100)', () => {

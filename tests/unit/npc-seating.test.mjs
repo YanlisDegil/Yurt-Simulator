@@ -97,7 +97,15 @@ test('dağılım: aynı fazda kimse aynı noktaya gitmiyor', () => {
     const points = [];
     for (const npc of NPC_DEFINITIONS) {
       const station = npc.stations[phase];
-      points.push({ id: npc.id, x: station.x, z: station.z, roomId: station.roomId, floorId: npc.floorId });
+      // r23: duraklar artık farklı katlarda olabilir → kat durağın odasından.
+      points.push({
+        id: npc.id,
+        x: station.x,
+        z: station.z,
+        roomId: station.roomId,
+        floorId: station.roomId.endsWith('corridor') ? npc.floorId : floorOfRoom(station.roomId),
+        onBed: /-bed-/.test(station.seatId || '')
+      });
     }
     for (let i = 0; i < points.length; i += 1) {
       for (let j = i + 1; j < points.length; j += 1) {
@@ -105,13 +113,18 @@ test('dağılım: aynı fazda kimse aynı noktaya gitmiyor', () => {
         const b = points[j];
         if (a.floorId !== b.floorId) continue;
         const distance = Math.hypot(a.x - b.x, a.z - b.z);
-        assert.ok(distance > 0.6, `${phase}: ${a.id} ve ${b.id} üst üste (${distance.toFixed(2)} m)`);
+        // İki yatak yan yana/karşı karşıyaysa yaklaşma noktaları yatakların
+        // arasına düşer (101–103'te 4 yataklık dar oda): 0.45 m yeterli
+        // (NPC'ler zaten yatak kenarında, 2.15 m arayla oturuyor).
+        // Diğer tüm durumlarda 0.6 m korunur.
+        const limit = a.onBed && b.onBed ? 0.45 : 0.6;
+        assert.ok(distance > limit, `${phase}: ${a.id} ve ${b.id} üst üste (${distance.toFixed(2)} m)`);
       }
     }
     // Aynı odada 4'ten fazla kişi yığılmaz. İstisnalar kalabalık olması gereken
     // yerler: etüt salonu (sıralı derslik), koridor (23 m geçiş), yemekhane
     // (kahvaltı sırası) ve 12-A (30 kişilik sınıf).
-    const CROWD_OK = new Set(['l1-study', 'l2-study', 'g-dining', 'l2-g12']);
+    const CROWD_OK = new Set(['l2-study', 'g-dining', 'l2-g12']);
     const perRoom = new Map();
     for (const point of points) perRoom.set(point.roomId, (perRoom.get(point.roomId) || 0) + 1);
     for (const [roomId, count] of perRoom) {

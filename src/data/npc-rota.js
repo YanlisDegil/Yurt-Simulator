@@ -42,15 +42,12 @@ export const ROTA_PHASES = Object.freeze([
  * durur. Hepsi çarpışma dünyasında boş (test: npc-seating).
  */
 export const STANDING_SPOTS = Object.freeze({
-  'l1-study': [
-    { id: 'l1-study-stand-1', x: 5.0, z: -6.7, rotY: 0, label: 'tahtanın önünde' },
-    { id: 'l1-study-stand-2', x: 2.0, z: 0.2, rotY: Math.PI, label: 'etüt salonunda ayakta' }
-  ],
   'l2-study': [
-    { id: 'l2-study-stand-1', x: -5.4, z: -2.2, rotY: 0, label: 'tahtanın önünde' }
+    { id: 'l2-study-stand-1', x: -4.2, z: -2.8, rotY: 0, label: 'tahtanın önünde' },
+    { id: 'l2-study-stand-2', x: -3.4, z: -1.0, rotY: Math.PI, label: 'etüt salonunda ayakta' }
   ],
   'l1-teacher': [
-    { id: 'l1-teacher-stand-1', x: 2.0, z: 2.8, rotY: -Math.PI / 2, label: 'öğretmen odasında ayakta' }
+    { id: 'l1-teacher-stand-1', x: -5.4, z: 0.6, rotY: Math.PI, label: 'öğretmen odasında ayakta' }
   ],
 });
 
@@ -122,7 +119,10 @@ function standingStation(spot, roomId, label) {
  */
 export function resolvePlace(place, ctx = {}) {
   const [kind, arg] = String(place || '').split(':');
-  const studyRoomId = ctx.studyRoomId || (ctx.floorId === 'level-2' ? 'l2-study' : 'l1-study');
+  // r23 — referans planda 1. katta etüt salonu YOK; tek salon 2. katta (`l2-study`).
+  // Çağıran eski bir kimlik verdiyse (ör. kaldırılan `l1-study`) yok sayılır.
+  const studyRoomId =
+    ctx.studyRoomId && ROOM_SEATS[ctx.studyRoomId] ? ctx.studyRoomId : 'l2-study';
   const corridorId = ctx.corridorId || (ctx.floorId === 'level-2' ? 'level-2-corridor' : 'level-1-corridor');
 
   if (kind === 'oda') {

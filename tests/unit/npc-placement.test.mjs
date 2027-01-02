@@ -55,23 +55,18 @@ test('r20 — 107 odası boş, 102 oyuncunun odası', () => {
   const zOf = (id) => floor.rooms.find((r) => r.id === id).bounds.minZ;
   assert.ok(zOf('l1-room-101') < zOf('l1-room-102'), '101, 102’nin solunda değil');
   assert.ok(zOf('l1-room-103') > zOf('l1-room-102'), '103, 102’nin sağında değil');
-  // 106/107 koridorun KARŞI (doğu) kanadındadır ve yan yanadır.
-  //
-  // NOT (kullanıcıya raporlanacak): oda numaraları kanonik sırayla 105 → 106 →
-  // 107 güneye doğru gider; bu yüzden 103'ün TAM karşısındaki oda 106'dır,
-  // 107 ise 106'nın yanındadır (104'ün karşısı). Numaralar keyfî
-  // değiştirilmedi; karakter yerleşimi (106 = dört kişi, 107 = boş) birebir
-  // uygulandı. Doğu kanadının aynalanması istenirse tek satırlık veri değişikliği.
-  const r103 = floor.rooms.find((r) => r.id === 'l1-room-103');
+  // r23 referans planı: 104/105/106 ve boş oda (107) koridorun KARŞI (doğu)
+  // kanadındadır; kuzeyden güneye 106 → 105 → 104 → 107 sırasıyla dizilir.
   const r106 = floor.rooms.find((r) => r.id === 'l1-room-106');
+  const r105 = floor.rooms.find((r) => r.id === 'l1-room-105');
+  const r104 = floor.rooms.find((r) => r.id === 'l1-room-104');
   const r107 = floor.rooms.find((r) => r.id === 'l1-room-107');
-  assert.ok(r106.bounds.minX > 0 && r107.bounds.minX > 0, '106/107 doğu kanadında değil');
-  assert.ok(r103.bounds.maxX < 0, '103 batı kanadında değil');
-  assert.ok(
-    Math.abs(r107.bounds.minZ - r106.bounds.maxZ) < 0.01 || Math.abs(r106.bounds.minZ - r107.bounds.maxZ) < 0.01,
-    '106 ile 107 yan yana değil'
-  );
-  assert.ok(Math.abs(r103.bounds.minZ - r106.bounds.minZ) < 0.01, '106, 103’ün karşısında değil');
+  for (const room of [r106, r105, r104, r107]) {
+    assert.ok(room.bounds.minX > 0, `${room.id} doğu kanadında değil`);
+  }
+  const order = [r106, r105, r104, r107].map((r) => r.bounds.minZ);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'doğu kanadı sırası 106 → 105 → 104 → 107 olmalı');
+  assert.ok(Math.abs(r107.bounds.minZ - r104.bounds.maxZ) < 0.01, '107, 104 ile yan yana değil');
 });
 
 test('r20 — mevcut üç karakter korunur: model, özellik, diyalog', () => {
@@ -106,7 +101,7 @@ test('r20 — yeni karakterler: Bülent Kaya hoca olarak işlevli', () => {
     assert.ok(phases.includes(phase), `hoca ${phase} durağı yok`);
   }
   // Öğrenciden farklı görev alanı: etütte gözetmen, koridorda nöbette.
-  assert.equal(hoca.stations['study-1'].roomId, 'l1-study');
+  assert.equal(hoca.stations['study-1'].roomId, 'l2-study'); // r23: etüt 2. katta
   assert.equal(hoca.stations.morning.roomId, 'level-1-corridor');
   assert.ok(DIALOGUES['bulent-kaya'].start, 'hoca diyaloğu yok');
   // Öğrencilerle aynı cümleyi tekrarlamaz: diyalog metinleri benzersiz.

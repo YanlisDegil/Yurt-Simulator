@@ -45,26 +45,148 @@ function nearestDoor(plan, floorId, x, z) {
   return best;
 }
 
-/** Oda → oda yolu (aynı kat). Aynı odadaysa doğrudan. */
-export function planRoute(plan, floorId, from, to) {
-  if (from.roomId && from.roomId === to.roomId) {
-    return [{ x: to.x, z: to.z }];
+/** Kat kotu (y) — plan yoksa 0. */
+function floorY(plan, floorId) {
+  return plan.floorsById?.[floorId]?.elevation ?? 0;
+}
+
+/** Bir odanın katı. */
+export function floorOfRoom(plan, roomId) {
+  if (!roomId) return null;
+  for (const floor of plan.floors) {
+    if (floor.rooms.some((room) => room.id === roomId)) return floor.id;
   }
+  return null;
+}
+
+/** Koridordan merdiven boşluğunun önündeki açık nokta (sahanlık / hol). */
+function stairAccess(plan, stair, floorId) {
+  const well = stair.well;
+  return {
+    x: (well.minX + well.maxX) / 2,
+    z: well.maxZ + 0.75,
+    y: floorY(plan, floorId),
+    floorId
+  };
+}
+
+/**
+ * Merdiven gövdesi: sahanlıktan çıkıp basamaklarda yükselen (veya inen) noktalar.
+ * Y koordu noktalar arasında yumuşak geçer (bkz. `update` içindeki kot kayması).
+ * `stair: true` → bu segmentte mobilya/duvar testi atlanır (basamaklar yürünebilir).
+ */
+function stairWaypoints(stair) {
+  const eX = (stair.eastFlight.minX + stair.eastFlight.maxX) / 2;
+  const wX = (stair.westFlight.minX + stair.westFlight.maxX) / 2;
+  const zLow = stair.strip.rect.maxZ - 0.55;
+  const zHigh = stair.landing.rect.maxZ + 0.45;
+  const half = stair.lowerElevation + stair.totalRise / 2;
+  const up = [
+    { x: eX, z: zLow, y: stair.lowerElevation, floorId: stair.lowerFloor, stair: true },
+    { x: eX, z: zHigh, y: half, floorId: null, stair: true },
+    { x: wX, z: zHigh, y: half, floorId: null, stair: true },
+    { x: wX, z: zLow, y: stair.upperElevation, floorId: stair.upperFloor, stair: true }
+  ];
+  return { up, down: [...up].reverse() };
+}
+
+/** İki kat arasında merdiven zinciri (yoksa null). */
+function stairPath(plan, fromFloorId, toFloorId) {
+  const stairs = plan.stairs || [];
+  const start = [{ floorId: fromFloorId, steps: [] }];
+  const seen = new Set([fromFloorId]);
+  while (start.length) {
+    const node = start.shift();
+    if (node.floorId === toFloorId) return node.steps;
+    for (const stair of stairs) {
+      let next = null;
+      let up = true;
+      if (stair.lowerFloor === node.floorId) {
+        next = stair.upperFloor;
+      } else if (stair.upperFloor === node.floorId) {
+        next = stair.lowerFloor;
+        up = false;
+      }
+      if (!next || seen.has(next)) continue;
+      seen.add(next);
+      start.push({ floorId: next, steps: [...node.steps, { stair, up }] });
+    }
+  }
+  return null;
+}
+
+/** Odadan koridora: en yakın kapı + koridor merkezi. */
+function legFromRoom(plan, floorId, from) {
+  const y = floorY(plan, floorId);
   const cx = corridorX(plan, floorId);
-  const doorFrom = nearestDoor(plan, floorId, from.x, from.z);
-  const doorTo = nearestDoor(plan, floorId, to.x, to.z);
+  const door = nearestDoor(plan, floorId, from.x, from.z);
+  if (!door) return [];
+  return [
+    { x: door.center.x, z: door.center.z, y, floorId, doorId: door.id },
+    { x: cx, z: door.center.z, y, floorId }
+  ];
+}
+
+/** Koridordan odaya: kapı + oda içindeki durak. */
+function legToRoom(plan, floorId, to) {
+  const y = floorY(plan, floorId);
+  const cx = corridorX(plan, floorId);
+  const door = nearestDoor(plan, floorId, to.x, to.z);
   const points = [];
-  if (doorFrom) {
-    points.push({ x: doorFrom.center.x, z: doorFrom.center.z, doorId: doorFrom.id });
-    points.push({ x: cx, z: doorFrom.center.z });
+  if (door) {
+    points.push({ x: cx, z: door.center.z, y, floorId });
+    points.push({ x: door.center.x, z: door.center.z, y, floorId, doorId: door.id });
   }
-  if (doorTo) {
-    points.push({ x: cx, z: doorTo.center.z });
-    points.push({ x: doorTo.center.x, z: doorTo.center.z, doorId: doorTo.id });
-  } else if (points.length) {
-    points.push({ x: cx, z: to.z });
+  points.push({ x: to.x, z: to.z, y, floorId });
+  return points;
+}
+
+/** Oda → oda yolu (aynı kat). Aynı odadaysa doğrudan. */
+function sameFloorRoute(plan, floorId, from, to) {
+  if (from.roomId && from.roomId === to.roomId) {
+    return [{ x: to.x, z: to.z, y: floorY(plan, floorId), floorId }];
   }
-  points.push({ x: to.x, z: to.z });
+  const fromLeg = legFromRoom(plan, floorId, from);
+  const toLeg = legToRoom(plan, floorId, to);
+  if (!fromLeg.length) return toLeg;
+  if (!toLeg.length) return fromLeg;
+  return [...fromLeg, ...toLeg];
+}
+
+/**
+ * Oda → oda yolu. Katlar farklıysa merdiven zinciri eklenir (r23).
+ *
+ * r23 nedeni: referans planla 1. katta etüt salonu kalmadı (etüt 2. katta) ve
+ * kahvaltı yemekhanede (giriş katı). NPC'ler artık kat değiştirmek zorunda;
+ * eskiden rota yalnız kendi katında çiziliyor, NPC yanlış katta yürüyordu.
+ */
+export function planRoute(plan, fromFloorId, from, to, toFloorId = fromFloorId) {
+  if (fromFloorId === toFloorId) return sameFloorRoute(plan, fromFloorId, from, to);
+  const chain = stairPath(plan, fromFloorId, toFloorId);
+  if (!chain) return sameFloorRoute(plan, fromFloorId, from, to);
+  const points = [];
+  let floorId = fromFloorId;
+  let cursor = from;
+  for (const step of chain) {
+    const access = stairAccess(plan, step.stair, floorId);
+    const cx = corridorX(plan, floorId);
+    // 1) bulunduğu odadan koridora, koridordan sahanlığa
+    points.push(...legFromRoom(plan, floorId, cursor));
+    points.push({ x: cx, z: access.z, y: access.y, floorId });
+    points.push({ ...access });
+    // 2) merdiven gövdesi (basamaklarda kot değişir)
+    const sequence = step.up ? stairWaypoints(step.stair).up : stairWaypoints(step.stair).down;
+    points.push(...sequence);
+    // 3) çıkılan katın sahanlığı
+    floorId = step.up ? step.stair.upperFloor : step.stair.lowerFloor;
+    const exit = stairAccess(plan, step.stair, floorId);
+    points.push({ ...exit, stair: true });
+    cursor = { x: exit.x, z: exit.z, roomId: null };
+  }
+  // 4) hedef kata varınca koridordan odaya
+  const finalCx = corridorX(plan, floorId);
+  points.push({ x: finalCx, z: cursor.z, y: floorY(plan, floorId), floorId });
+  points.push(...legToRoom(plan, floorId, to));
   return points;
 }
 
@@ -79,14 +201,16 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
   const npcs = definitions.map((definition) => {
     // Başlangıç: ev durağı. İlk karede program durağı farklıysa yürümeye başlar.
     const station = definition.stations._default || stationFor(definition, 'free');
-    const floor = floorOf(plan, definition.floorId);
+    // r23: başlangıç kotu DURAĞIN katından alınır (etüt 2. katta olabilir).
+    const startFloorId = station.floorId || floorOfRoom(plan, station.roomId) || definition.floorId;
     return {
       definition,
       id: definition.id,
       name: definition.name,
       x: station.x,
       z: station.z,
-      y: floor ? floor.elevation : 0,
+      y: floorY(plan, startFloorId),
+      floorId: startFloorId,
       rotY: station.rotY || 0,
       state: 'idle',
       stationId: 'init',
@@ -122,7 +246,10 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
     if (!phaseChanged && npc.stationId === key) return;
     const from = { roomId: npc.roomId, x: npc.x, z: npc.z };
     const target = { roomId: station.roomId, x: station.x, z: station.z };
-    const path = planRoute(plan, npc.definition.floorId, from, target);
+    // r23: hedefin katı odasından çözülür (etüt 2. kat, yemekhane giriş katı).
+    const targetFloorId = station.floorId || floorOfRoom(plan, station.roomId) || npc.floorId;
+    const path = planRoute(plan, npc.floorId, from, target, targetFloorId);
+    npc.targetFloorId = targetFloorId;
     npc.stationId = key;
     npc.roomId = station.roomId;
     npc.path = path;
@@ -149,14 +276,16 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
   /** Gövde bir katı kutunun içindeyse en yakın boş noktaya kaydır (spiral). */
   function snapFree(npc) {
     if (!physics) return;
-    const floorY = plan.floorsById[npc.definition.floorId]?.elevation ?? 0;
-    if (physics.isFree(npc.x, floorY, npc.z, NPC_RADIUS, NPC_HEIGHT)) return;
+    // Merdiven gövdesindeyken (iki kot arasında) mobilya testi anlamsız.
+    if (npc.onStair) return;
+    const baseY = floorY(plan, npc.floorId);
+    if (physics.isFree(npc.x, baseY, npc.z, NPC_RADIUS, NPC_HEIGHT)) return;
     for (let r = 0.12; r <= 1.6; r += 0.12) {
       for (let i = 0; i < 12; i += 1) {
         const angle = (i / 12) * Math.PI * 2;
         const x = npc.x + Math.cos(angle) * r;
         const z = npc.z + Math.sin(angle) * r;
-        if (physics.isFree(x, floorY, z, NPC_RADIUS, NPC_HEIGHT)) {
+        if (physics.isFree(x, baseY, z, NPC_RADIUS, NPC_HEIGHT)) {
           npc.x = x;
           npc.z = z;
           return;
@@ -189,16 +318,21 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
 
       if (npc.state === 'walk' && npc.path.length) {
         let budget = npc.definition.speed * dt;
-        const floorY = plan.floorsById[npc.definition.floorId]?.elevation ?? 0;
         const free = (x, z) =>
-          !physics || physics.isFree(x, floorY, z, NPC_RADIUS, NPC_HEIGHT);
+          !physics ||
+          npc.onStair ||
+          physics.isFree(x, floorY(plan, npc.floorId), z, NPC_RADIUS, NPC_HEIGHT);
         npc.walking += dt;
         while (budget > 0 && npc.pathIndex < npc.path.length) {
           const point = npc.path[npc.pathIndex];
           const dx = point.x - npc.x;
           const dz = point.z - npc.z;
           const distance = Math.hypot(dx, dz);
+          // Basamak/rampa: bu noktada çarpışma denenmez.
+          npc.onStair = Boolean(point.stair);
           if (distance <= ARRIVE_EPS) {
+            if (Number.isFinite(point.y)) npc.y = point.y;
+            if (point.floorId) npc.floorId = point.floorId;
             npc.pathIndex += 1;
             continue;
           }
@@ -208,7 +342,7 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
               npcId: npc.id,
               x: npc.x,
               z: npc.z,
-              floorId: npc.definition.floorId,
+              floorId: npc.floorId,
               doorId: point.doorId
             });
           }
@@ -236,8 +370,14 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
           npc.blocked = false;
           npc.blockedSeconds = 0;
           npc.rotY = Math.atan2(dx, dz);
+          // Kot: hedef noktanın kotuna mesafeyle orantılı yaklaş (yumuşak iniş/çıkış).
+          if (Number.isFinite(point.y) && Math.abs(point.y - npc.y) > 1e-4) {
+            npc.y += (point.y - npc.y) * Math.min(1, (step / Math.max(distance, 1e-6)) * 1.15);
+          }
           budget -= step;
           if (step >= distance - ARRIVE_EPS) {
+            if (Number.isFinite(point.y)) npc.y = point.y;
+            if (point.floorId) npc.floorId = point.floorId;
             npc.pathIndex += 1;
           }
         }
@@ -247,6 +387,12 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
           npc.state = 'idle';
           npc.rotY = npc.arriveRotY ?? npc.rotY;
           npc.lastDoorId = null;
+          npc.onStair = false;
+          // Hedef katına oturt (kot tam sayı olsun: 3.2 / 6.4 / 0).
+          if (npc.targetFloorId) {
+            npc.floorId = npc.targetFloorId;
+            npc.y = floorY(plan, npc.floorId);
+          }
           applyStationPose(npc);
         }
       } else {
@@ -264,7 +410,7 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
     return npcs.map((npc) => ({
       id: npc.id,
       name: npc.name,
-      floorId: npc.definition.floorId,
+      floorId: npc.floorId,
       role: npc.definition.role,
       tag: npc.definition.tag,
       x: npc.x,
@@ -273,6 +419,8 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
       rotY: npc.rotY,
       state: npc.state,
       walking: npc.state === 'walk',
+      onStair: Boolean(npc.onStair),
+      targetFloorId: npc.targetFloorId || npc.floorId,
       pose: npc.pose || 'stand',
       seat: npc.seat ? { ...npc.seat } : null,
       seatId: npc.seatId || null,

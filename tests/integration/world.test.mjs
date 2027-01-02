@@ -117,8 +117,15 @@ test('öğrenci odaları standart: 4 yatak, 2 dolap, 1 masa, 1 çöp kutusu', ()
   for (const item of world.layout.items) counts[item.type] = (counts[item.type] || 0) + 1;
   const rooms = world.plan.floors
     .flatMap((f) => f.rooms)
-    .filter((room) => /^l1-room-10\d$|^l2-room-10\d$/.test(room.id));
-  assert.ok(rooms.length >= 8, `öğrenci odası ${rooms.length}`);
+    .filter((room) => /^l1-room-10\d$|^l2-room-10\d$/.test(room.id))
+    // r23 — referans plan: 107 "Boş Oda" (eşyasız).
+    .filter((room) => room.id !== 'l1-room-107');
+  assert.ok(rooms.length >= 7, `öğrenci odası ${rooms.length}`);
+  assert.deepEqual(
+    world.layout.items.filter((item) => item.roomId === 'l1-room-107'),
+    [],
+    'boş odada eşya var'
+  );
   assert.equal(counts.bunk || 0, 0, 'ranza kalmamalı (kullanıcı: tek kişilik yatak)');
   for (const room of rooms) {
     const items = world.layout.items.filter((item) => item.roomId === room.id);

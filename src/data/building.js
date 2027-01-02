@@ -265,6 +265,7 @@ function normalizeRoomSpec(entry, floorId, side) {
     provisional: Boolean(entry.provisional),
     doorLabel: entry.doorLabel ?? entry.label ?? '',
     doorWidth: entry.doorWidth ?? 0.95,
+    doorAt: entry.doorAt,
     doorType: entry.doorType || 'single'
   };
 }
@@ -352,21 +353,23 @@ function studentRoomFloor(config) {
         type: spec.doorType,
         a: `${id}-corridor`,
         b: `c-${spec.id}`,
-        at: 0.5,
+        at: spec.doorAt ?? 0.5,
         width: spec.doorWidth,
         label: spec.doorLabel,
         // Kapılar ODAYA doğru (içe) açılır — kullanıcı kuralı.
         swing: 'b'
       });
       // Her oda dış cepheye bir pencere alır (batı/doğu); koridora bakan yüz kapalı.
+      // Islak hacimde denizlik yüksek (mahremiyet); odada normal.
+      const wetRoom = spec.kind === 'wet';
       windows.push({
         id: `w-${spec.id}`,
         cell: `c-${spec.id}`,
         side: west ? 'west' : 'east',
         at: 0.5,
         width: Math.min(1.8, Math.max(1.0, (band[1] - band[0]) * 0.45)),
-        height: 1.5,
-        sill: 0.95
+        height: wetRoom ? 0.9 : 1.5,
+        sill: wetRoom ? 1.65 : 0.95
       });
     });
   };
@@ -429,39 +432,45 @@ function studentRoomFloor(config) {
 // Merdivenden çıkınca bakış yönü zemin katın tersidir (güneye bakılır); bu yüzden
 // "sağ taraf" BATI, "sol taraf" DOĞU olur.
 //
-// Sağ (batı), merdivenden güneye doğru:
-//   ortak banyo/tuvalet bloğu → tenis odası → öğretmen odası → 101 → 102 → 103 →
-//   104 → 105
-// Sol (doğu):
-//   etüt salonu (öğretmen odasının karşısında) → 106 → 107   (108 YOK)
+// Islak hacimler zemin kattaki tuvaletle aynı dikey hat üzerinde, merdivene en
+// yakın uçta toplanır (kullanıcı kuralı: tuvaletler katlar boyunca aynı hat).
+
+// r23 — KULLANICI REFERANS PLANI (1. kat görseli): kat birebir bu düzene göre
+// kurulur. Koridorun iki yanında altı bantlık eşit ızgara; merdiven çekirdeği
+// kuzeyde (mevcut yapı korunur), sahanlığın iki yanında ıslak hacimler.
 //
-// Islak hacim bloğu, zemin kattaki tuvaletle aynı dikey hat üzerinde ve merdivene
-// yakın uçtadır (kullanıcı kuralı: tuvaletler katlar boyunca aynı dikey hat).
-
-// Batı (sağ) bandı: ıslak hacim bloğu merdivene en yakın uçtadır ve zemin kat
-// tuvaletiyle aynı dikey hattı paylaşır. Öğrenci odaları eşit genişliktedir.
-const L1_ROOM_START = 2.9;
-// Islak hacim bloğu artık merdivenin hemen sağında ayrı bir hücredir
-// (`l1-wet`), bu yüzden oda bandı doğrudan -5.8'den başlar.
-// KULLANICI KURALI (görev listesi 4): bütün öğrenci odaları AYNI büyüklükte ve
-// AYNI mobilya düzeninde, mevcut hâllerinden daha büyük. 7 oda 2.775 m'lik eşit
-// derinliklere bölünür (2.775 × 6.25 ≈ 17.3 m²; eskisi 13.9 m² idi).
-const L1_ROOM_DEPTH = 10 / 3; // 3.333 m → 20.8 m² oda (eskisi 13.9 m²)
-const L1_EAST_ROOM_END = Z_SOUTH;
-const L1_EAST_ROOM_START = Z_SOUTH - 3 * L1_ROOM_DEPTH; // 4.0
-const L1_TEACHER_START = 1.3;
-const L1_WEST_ROOM_START = Z_SOUTH - 4 * L1_ROOM_DEPTH; // 0.668 — 101–104 batıda
-
+//   BATI (görselin alt sırası, kuzeyden güneye):
+//     Tuvalet ve Banyo A (lavabo + WC kabinleri) · Tenis/Çamaşır · Öğretmen Odası
+//     · 101 · 102 · 103 · Mescit
+//   DOĞU (görselin üst sırası, kuzeyden güneye):
+//     Merdiven sahanlığı · Tuvalet ve Banyo B (lavabo + duş) · 106 · 105 · 104
+//     · Boş Oda (107) · Tuvalet ve Banyo C (duş + lavabo)
+//
+// Not: referans görselde 1. katta ETÜT SALONU yok; etüt salonu 2. katta
+// (`l2-study`) kalır ve genişletilir. Görevli her katın ıslak hacmi merdivene
+// en yakın uçta toplanır (zemin kat tuvaletiyle aynı dikey hat kuralı).
+const L1_EAST_START = -7.9; // sahanlığın güney sınırı
+// Bant genişlikleri referans görselin oranlarına göre (eşit ızgara DEĞİL):
+// çamaşır odası ve uçtaki ıslak hacim daha geniş, öğretmen odası daha dar.
+// Öğrenci odaları ise TEK TİP: hepsi 3.25 m derinlik (6.25 × 3.25 ≈ 20.3 m²).
+const L1_STUDENT_DEPTH = 3.25;
 const LEVEL1_LEFT_BANDS = [
-  [Z_HALL_SOUTH, L1_WEST_ROOM_START], // ÇAMAŞIR ODASI (eski tenis + ayrı banyo birleşti)
-  ...splitRange(L1_WEST_ROOM_START, Z_SOUTH, 4) // 101, 102, 103, 104
+  [Z_HALL_NORTH, -6.0], // Tuvalet ve Banyo A (3.2 m) — merdivenin yanında
+  [-6.0, -1.6], // Tenis / Çamaşır Odası (4.4 m)
+  [-1.6, 1.3], // Öğretmen Odası (2.9 m)
+  [1.3, 1.3 + L1_STUDENT_DEPTH], // 101
+  [1.3 + L1_STUDENT_DEPTH, 1.3 + 2 * L1_STUDENT_DEPTH], // 102
+  [1.3 + 2 * L1_STUDENT_DEPTH, 1.3 + 3 * L1_STUDENT_DEPTH], // 103
+  [1.3 + 3 * L1_STUDENT_DEPTH, Z_SOUTH] // Mescit (2.95 m)
 ];
 
-// Etüt salonu ayrı hücre olarak tanımlanır (merdiven sahanlığının güneyinde).
-// Öğretmen odası doğu bloğa alındı: böylece iki bloktaki odalar da eşit derinlikte.
 const LEVEL1_RIGHT_BANDS = [
-  [L1_TEACHER_START, L1_EAST_ROOM_START], // öğretmen odası (2.7 m)
-  ...splitRange(L1_EAST_ROOM_START, Z_SOUTH, 3) // 105, 106, 107
+  [L1_EAST_START, -4.3], // Tuvalet ve Banyo B (3.6 m) — sahanlığın yanında
+  [-4.3, -4.3 + L1_STUDENT_DEPTH], // 106
+  [-4.3 + L1_STUDENT_DEPTH, -4.3 + 2 * L1_STUDENT_DEPTH], // 105
+  [-4.3 + 2 * L1_STUDENT_DEPTH, -4.3 + 3 * L1_STUDENT_DEPTH], // 104
+  [-4.3 + 3 * L1_STUDENT_DEPTH, -4.3 + 4 * L1_STUDENT_DEPTH], // Boş Oda (107)
+  [-4.3 + 4 * L1_STUDENT_DEPTH, Z_SOUTH] // Tuvalet ve Banyo C (5.3 m)
 ];
 
 const LEVEL1 = studentRoomFloor({
@@ -469,25 +478,31 @@ const LEVEL1 = studentRoomFloor({
   label: FLOOR_CONTRACT['level-1'].label,
   shortLabel: FLOOR_CONTRACT['level-1'].shortLabel,
   elevation: FLOOR_CONTRACT['level-1'].elevation,
-  description: 'Çamaşır odası, ortak tuvalet (koridor başı), etüt salonu, öğretmen odası ve 101–107',
+  description:
+    'İki ıslak hacim bloğu arasında merdiven, çamaşır odası, öğretmen odası, 101–107 ve mescit',
   leftBands: LEVEL1_LEFT_BANDS,
   rightBands: LEVEL1_RIGHT_BANDS,
   leftRooms: [
     {
+      id: 'l1-wet-a',
+      name: 'Tuvalet ve Banyo',
+      label: 'TUVALET',
+      kind: 'wet',
+      detail: 'Lavabo sırası ve WC kabinleri; duşlar koridorun karşısındaki blokta',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.2,
+      doorLabel: 'TUVALET'
+    },
+    {
       id: 'l1-tennis',
-      name: 'Çamaşır Odası',
+      name: 'Tenis / Çamaşır Odası',
       label: 'ÇAMAŞIR',
-      detail: 'Eski tenis odası + ayrı banyo birleştirildi; yıkama-kurutma ve ütü alanı, tenis ekipmanı köşede',
+      detail: 'Masa tenisi ve çamaşır makineleri bir arada; yıkama-kurutma ve ütü alanı',
       doorType: 'double',
       doorWidth: 1.5,
       doorLabel: 'ÇAMAŞIR'
     },
-    { id: 'l1-room-101', name: 'Oda 101', label: '101', detail: 'Öğrenci odası', doorLabel: '101' },
-    { id: 'l1-room-102', name: 'Oda 102', label: '102', detail: 'Oyuncunun odası', doorLabel: '102' },
-    { id: 'l1-room-103', name: 'Oda 103', label: '103', detail: 'Öğrenci odası', doorLabel: '103' },
-    { id: 'l1-room-104', name: 'Oda 104', label: '104', detail: 'Öğrenci odası', doorLabel: '104' }
-  ],
-  rightRooms: [
     {
       id: 'l1-teacher',
       name: 'Öğretmen Odası',
@@ -495,63 +510,68 @@ const LEVEL1 = studentRoomFloor({
       detail: 'Nöbetçi öğretmen odası',
       doorLabel: 'ÖĞRETMEN'
     },
-    { id: 'l1-room-105', name: 'Oda 105', label: '105', detail: 'Öğrenci odası', doorLabel: '105' },
+    { id: 'l1-room-101', name: 'Oda 101', label: '101', detail: 'Öğrenci odası', doorLabel: '101' },
+    { id: 'l1-room-102', name: 'Oda 102', label: '102', detail: 'Oyuncunun odası', doorLabel: '102' },
+    { id: 'l1-room-103', name: 'Oda 103', label: '103', detail: 'Öğrenci odası', doorLabel: '103' },
+    {
+      id: 'l1-mescit',
+      name: 'Mescit',
+      label: 'MESCİT',
+      kind: 'prayer',
+      detail: 'Yeşil halı, kitaplık ve ayakkabılık; katın güney ucunda',
+      doorType: 'single',
+      doorWidth: 1.0,
+      doorLabel: 'MESCİT'
+    }
+  ],
+  rightRooms: [
+    {
+      id: 'l1-wet-b',
+      name: 'Tuvalet ve Banyo',
+      label: 'TUVALET',
+      kind: 'wet',
+      detail: 'Lavabo sırası ve duş kabinleri; merdiven sahanlığının hemen güneyinde',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.2,
+      doorLabel: 'TUVALET'
+    },
     { id: 'l1-room-106', name: 'Oda 106', label: '106', detail: 'Öğrenci odası', doorLabel: '106' },
-    { id: 'l1-room-107', name: 'Oda 107', label: '107', detail: 'Öğrenci odası', doorLabel: '107' }
+    { id: 'l1-room-105', name: 'Oda 105', label: '105', detail: 'Öğrenci odası', doorLabel: '105' },
+    { id: 'l1-room-104', name: 'Oda 104', label: '104', detail: 'Öğrenci odası', doorLabel: '104' },
+    {
+      id: 'l1-room-107',
+      name: 'Boş Oda',
+      label: '107',
+      detail: 'Boş oda — eşya yok, kilitli değil',
+      doorLabel: '107'
+    },
+    {
+      id: 'l1-wet-c',
+      name: 'Tuvalet ve Banyo',
+      label: 'TUVALET',
+      kind: 'wet',
+      detail: 'Lavabo sırası ve duş kabinleri; katın güney ucunda',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.25,
+      doorLabel: 'TUVALET'
+    }
   ],
   sealed: [],
-  // Merdiven çıkışı: doğrudan koridora (ara hol yok). Sağda ıslak hacim bloğu,
-  // solda etüt salonu; sahanlık yalnızca merdivenin önündeki 1.3 m'lik alandır.
+  // Merdiven çıkışı: doğrudan koridora (ara hol yok); sahanlıkta mobilya yok.
   extraRooms: [
     {
       id: 'l1-stair-head',
       name: 'Merdiven Çıkışı',
       kind: 'hall',
-      // KULLANICI KURALI (r20): sahanlıkta ayakkabı dolabı/raf/mobilya YOK;
-      // çıkış yandan, koridorun uzun duvarından doğrudan koridora bağlanır.
       detail: 'Açık sahanlık — mobilyasız; merdiven yan duvardan doğrudan koridora açılır',
       x: [HALF_CORRIDOR, X_EAST],
-      z: [Z_HALL_NORTH, -7.9],
+      z: [Z_HALL_NORTH, L1_EAST_START],
       doorType: 'passage',
       doorWidth: 1.15,
       doorLabel: '',
-      // Görev 11: sahanlığın (H alanı) dış duvarında pencere olsun, gün ışığı
-      // alsın; pencere duvara gömülüdür, dolaşımı kapatmaz.
       windows: [{ side: 'east', at: 0.5, width: 1.1, height: 1.45, sill: 1.05 }]
-    },
-    {
-      id: 'l1-study',
-      name: 'Etüt Salonu',
-      label: 'ETÜT',
-      kind: 'hall',
-      detail: 'Duvar kenarlarında tek kişilik çalışma masaları',
-      x: [HALF_CORRIDOR, X_EAST],
-      z: [-7.9, L1_TEACHER_START],
-      doorType: 'double',
-      doorWidth: 1.6,
-      doorLabel: 'ETÜT',
-      windows: [
-        { side: 'east', at: 0.22, width: 1.6, height: 1.5, sill: 0.95 },
-        { side: 'east', at: 0.62, width: 1.6, height: 1.5, sill: 0.95 }
-      ]
-    },
-    {
-      id: 'l1-wet',
-      name: 'Ortak Tuvalet',
-      label: 'TUVALET',
-      kind: 'wet',
-      detail:
-        'Koridorun başında uzun tek blok: 5 tuvalet kabini + 3 duş kabini + lavabo sırası; ayrı banyo odası yok',
-      x: [X_WEST, -HALF_CORRIDOR],
-      z: [Z_HALL_NORTH, Z_HALL_SOUTH],
-      doorType: 'single',
-      doorWidth: 1.1,
-      doorLabel: 'TUVALET',
-      doorAt: 0.35,
-      windows: [
-        { side: 'west', at: 0.3, width: 1.3, height: 1.2, sill: 1.55 },
-        { side: 'west', at: 0.72, width: 1.3, height: 1.2, sill: 1.55 }
-      ]
     }
   ],
   passages: [
@@ -561,12 +581,7 @@ const LEVEL1 = studentRoomFloor({
       b: 'level-1-stair-main',
       at: 0.5,
       width: 2.2, // merdiven boşluğundan sahanlığa açık geçiş (kanat yok)
-    },
-    // KULLANICI DÜZELTMESİ (r13): koridorun kuzey duvarında İKİNCİ bir merdiven
-    // açıklığı vardı; sahanlık holünün açıklığıyla yan yana durup aralarında
-    // işe yaramaz bir duvar parçası ("boşluk") bırakıyordu. Tek merdiven
-    // bağlantısı SAĞDAKİ kapıdan (sahanlık holü) yapılır; koridorun kuzey
-    // duvarı sağlamdır ve sol taraftaki tek kapı banyo+tuvalete açılır.
+    }
   ],
   numberBase: 101,
   roomCount: 7
@@ -588,7 +603,7 @@ const LEVEL1 = studentRoomFloor({
 // tarifindeki sıradan türetilmiş GEÇİCİ ölçülerdir; gerçek kat daha küçükse
 // döşeme güneyde kesilecek (iskelet değişikliği).
 
-const L2_ROOM_DEPTH = 10 / 3; // 1. katla aynı oda derinliği (tek tip oda)
+const L2_ROOM_DEPTH = 3.25; // 1. katla aynı oda derinliği (tek tip oda)
 const L2_CORRIDOR_END = 2.2 + L2_ROOM_DEPTH; // 5.533
 
 const LEVEL2_LEFT_BANDS = [

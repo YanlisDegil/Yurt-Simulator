@@ -19,10 +19,11 @@ export const LEGACY_ROOM_MAP = Object.freeze({
   'level-1-room-105': 'l1-room-105',
   'level-1-room-106': 'l1-room-106',
   'level-1-room-107': 'l1-room-107',
-  // 108–110 numaralı odalar gerçek planda yok; yerlerini etüt salonu aldı.
-  'level-1-room-108': 'l1-study',
-  'level-1-room-109': 'l1-study',
-  'level-1-room-110': 'l1-study',
+  // 108–110 numaralı odalar gerçek planda yok. r23 referans planında 1. katta
+  // etüt salonu kalmadı (mescit + ıslak hacimler geldi); salon 2. kata taşındı.
+  'level-1-room-108': 'l2-study',
+  'level-1-room-109': 'l2-study',
+  'level-1-room-110': 'l2-study',
   // 1. kat: geçici harf kimlikleri (önceki sürüm kayıtları)
   'level-1-room-a': 'l1-room-101',
   'level-1-room-b': 'l1-room-102',
@@ -31,9 +32,9 @@ export const LEGACY_ROOM_MAP = Object.freeze({
   'level-1-room-e': 'l1-room-105',
   'level-1-room-f': 'l1-room-106',
   'level-1-room-g': 'l1-room-107',
-  'level-1-room-h': 'l1-study',
-  'level-1-room-i': 'l1-study',
-  'level-1-room-j': 'l1-study',
+  'level-1-room-h': 'l2-study',
+  'level-1-room-i': 'l1-wet-a',
+  'level-1-room-j': 'l1-wet-b',
   // 2. kat: eski 201–206 ve ortak alanlar yeni düzene
   'level-2-room-201': 'l2-room-101',
   'level-2-room-202': 'l2-g12',
@@ -49,7 +50,10 @@ export const LEGACY_ROOM_MAP = Object.freeze({
   'l2-teacher': 'l2-room-101',
   'l2-g12-1': 'l2-g12',
   'l2-g12-2': 'l2-g12',
-  'l2-g12-3': 'l2-g12'
+  'l2-g12-3': 'l2-g12',
+  // r23: 1. kattaki tek ıslak hacim üç bloğa ayrıldı; eski kayıt ilk bloğa düşer.
+  'l1-wet': 'l1-wet-a',
+  'l1-study': 'l2-study'
 });
 
 /**

@@ -147,7 +147,7 @@ test('günlük görev: tamamlanınca ertesi gün tazelenir', () => {
   const { state, quests } = setup({ minutes: 7 * 60 });
   quests.offer('c1-sicak-su');
   quests.accept('c1-sicak-su');
-  quests.notify({ kind: 'visit', target: 'l1-wet' });
+  quests.notify({ kind: 'visit', target: 'l1-wet-a' });
   assert.equal(state.quests['c1-sicak-su'].status, 'completed');
   assert.equal(quests.isAvailable('c1-sicak-su'), false, 'aynı gün tekrar açılmamalı');
   state.day += 1;
@@ -182,7 +182,7 @@ test('ödül: para dışı ödüller (eşya/bayrak/itibar) da yazılır', () => 
   const { state, quests } = setup({ minutes: 20 * 60 });
   quests.offer('c1-sicak-su');
   quests.accept('c1-sicak-su');
-  quests.notify({ kind: 'visit', target: 'l1-wet' });
+  quests.notify({ kind: 'visit', target: 'l1-wet-a' });
   assert.equal(state.stats.questsCompleted, 1);
   assert.ok(trustOf(state, 'omer') > 0, 'sosyal ödül yazılmadı');
 

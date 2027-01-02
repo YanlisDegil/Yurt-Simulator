@@ -72,7 +72,7 @@ export const QUEST_DEFINITIONS = Object.freeze([
     giver: 'omer',
     title: 'Sıcak su sırası',
     brief: 'Sabah 06:30–07:30 arası sıcak su var. Sıraya gir, duşunu al.',
-    steps: [V('l1-wet', 'Ortak tuvalete git')],
+    steps: [V('l1-wet-a', 'Ortak tuvalete git')],
     requires: { window: ['morning', 'breakfast'] },
     rewards: { money: 20, trust: { omer: 6 } },
     daily: true

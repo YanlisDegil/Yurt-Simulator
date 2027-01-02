@@ -39,7 +39,10 @@ test('NPC yürürken mobilya/duvar içine girmiyor', () => {
       // Durağan (oturuyor/yatıyor) pozisyonlar mobilyaya yakın olabilir; yürüyüş
       // sırasında gövde hiçbir katı kutunun içine girmemeli.
       if (npc.state !== 'walk') continue;
+      // r23: katlar arası geçişte NPC basamak/sahanlık gövdesindedir; orada
+      // kat zemininin çarpışma testi anlamsız (basamaklar katı kutu değildir).
       const floorY = plan.floorsById[npc.floorId]?.elevation ?? 0;
+      if (npc.onStair || Math.abs(npc.y - floorY) > 0.05) continue;
       if (!physics.isFree(npc.x, floorY, npc.z, 0.2, 1.6)) violations += 1;
     }
   }

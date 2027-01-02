@@ -329,3 +329,18 @@ Kalan boşluklar (bilinçli):
 5. **Çamaşır odası** tenis odasına dönüştüğü için (r20 kullanıcı isteği) "tenise
    gitmek" fiilen çamaşır odası/bank molası olarak yorumlandı; gerçek tenis masası
    ve top fiziği hâlâ 13 numaralı alanda kısmen açık.
+
+## r23 — 1. kat referans planı (yeni sınırlar)
+
+- **Koridor yönü**: referans görselde doğu-batı; bina gövdesi (14.8 × 23.2 m,
+  uzun eksen kuzey-güney) yüzünden kat 90° döndürülerek yerleştirildi. Oda
+  sırası, komşuluklar ve işlevler birebir; pusula yönü farklı. Gövdeyi
+  genişletmek giriş katı/bodrum/merdiven/2. katı birlikte yeniden kurmayı
+  gerektirir (r24 adayı).
+- **Yatak sayısı**: referans 101–103'te duvar başına 3 yatak gösteriyor; oda/
+  karakter tablosu 4 kişilik olduğu ve r20 kullanıcı kuralı "4 yatak + 2 dolap +
+  1 masa + 1 çöp" dediği için 2+2 düzen korundu.
+- **Sandık**: referansta 101–103'ün güneyinde sandık var; r20 standardı depolamayı
+  iki dolaba bağladığı için sandık eklenmedi.
+- **Görsel kanıt** yazılımsal üstten çizimdir (`docs/onizleme/kat1-plan-r23.png`);
+  gölge/doku/perspektif yok — yerleşim kanıtı, oyun içi ekran görüntüsü değil.

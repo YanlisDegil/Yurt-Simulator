@@ -106,16 +106,54 @@ function diningSpots() {
   return spots;
 }
 
-function approachFor(item) {
+function approachFor(item, placed = []) {
+  // r23 — sandalyeler masaya BAKAR; yaklaşma noktası sandalyenin önünden
+  // (bakış yönünde) alınır. Aksi hâlde yan yana iki sandalyenin yaklaşma
+  // noktaları ortada çakışıyordu (1.15 m aralık + 8 yönlü arama).
+  // Yataklarda da yaklaşma noktası yatağın TAM ORTASINDAN, uzun kenara dik
+  // alınır; böylece yan yana yatakların noktaları (yatak aralığı kadar) ayrık
+  // kalır. İlk denenen taraf koridora/kapıya bakan taraftır.
+  const clear = (x, z) => {
+    for (const other of placed) {
+      const gap = Math.hypot(other.x - x, other.z - z);
+      const limit = item.type === 'bed' && other.kind === 'bed' ? 0.5 : 0.6;
+      if (gap < limit) return false;
+    }
+    return true;
+  };
+  if (item.type === 'bed') {
+    const half = (item.d ?? 0.92) / 2;
+    for (const dist of [0.35, 0.5, 0.65, 0.8]) {
+      for (const dir of [1, -1]) {
+        const z = item.z + dir * (half + dist);
+        if (free(item.x, z, item.floorId) && !nearDoor(item.x, z, item.floorId) && clear(item.x, z)) {
+          return { x: item.x, z };
+        }
+      }
+    }
+  }
+  if (item.type === 'chair') {
+    const fx = Math.sin(item.rotY ?? 0);
+    const fz = Math.cos(item.rotY ?? 0);
+    for (const [dist, side] of [[0.62, 0], [0.78, 0], [0.62, 0.42], [0.62, -0.42], [0.95, 0], [0.8, 0.5], [0.8, -0.5]]) {
+      const x = item.x + fx * dist - fz * side;
+      const z = item.z + fz * dist + fx * side;
+      if (free(x, z, item.floorId) && !nearDoor(x, z, item.floorId) && clear(x, z)) return { x, z };
+    }
+  }
   const candidates = [];
-  for (const radius of [0.5, 0.62, 0.75, 0.9]) {
+  for (const radius of [0.5, 0.62, 0.75, 0.9, 1.05]) {
     for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       const length = Math.hypot(dx, dz);
       candidates.push({ x: item.x + (dx / length) * radius, z: item.z + (dz / length) * radius });
     }
   }
   for (const candidate of candidates) {
-    if (free(candidate.x, candidate.z, item.floorId) && !nearDoor(candidate.x, candidate.z, item.floorId)) {
+    if (
+      free(candidate.x, candidate.z, item.floorId) &&
+      !nearDoor(candidate.x, candidate.z, item.floorId) &&
+      clear(candidate.x, candidate.z)
+    ) {
       return candidate;
     }
   }
@@ -135,7 +173,8 @@ function buildSeats() {
     .sort((a, b) => (a.roomId === b.roomId ? a.z - b.z || a.x - b.x : a.roomId.localeCompare(b.roomId)));
 
   for (const item of items) {
-    const approach = approachFor(item);
+    const placed = (table[item.roomId] || []).map((entry) => ({ ...entry.approach, kind: entry.kind }));
+    const approach = approachFor(item, placed);
     if (!approach) throw new Error(`yaklaşma noktası yok: ${item.roomId} ${item.type} (${item.x}, ${item.z})`);
     const west = item.x < 0;
     const isBed = item.type === 'bed';

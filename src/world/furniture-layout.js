@@ -721,55 +721,108 @@ function layoutDishwash(layout, floor, room) {
  *   • lavabolar koridordan uzak BATI duvarında, orta şeritte,
  *   • orta şerit (≈1,1 m) kesintisiz yürüme koridoru olarak boş bırakılır.
  */
-function layoutWetBlock(layout, floor, room) {
+/**
+ * ORTAK ISLAK HACİM (r23 — kullanıcı referans planı)
+ *
+ * Referans görselde 1. katta ÜÇ ayrı "Tuvalet ve Banyo" bloğu var:
+ *   • `toilets` — lavabo sırası + WC kabinleri (batı, merdivenin yanı),
+ *   • `showers` — lavabo sırası + duş kabinleri (doğu, sahanlığın yanı ve güney uç),
+ *   • `full`    — ikisi bir arada (2. kattaki tek blok; eski düzen korunur).
+ * Kabin sayıları blok derinliğine göre belirlenir; armatür ölçüleri
+ * `WET_FIXTURE_LIMITS` içinde kalır (plan-integrity testi).
+ */
+function layoutWetBlock(layout, floor, room, variant = 'full') {
   const { inner, isWest } = layout.orient(floor, room);
+  // Kapıya göre aynalı yerleştirme: `d(offset)` kapı duvarından, `f(offset)`
+  // dış duvardan uzaklık. Doğu (koridora göre sağ) bloklar aynı kodla üretilir.
   const inward = isWest ? 1 : -1;
   const doorWallX = isWest ? inner.maxX : inner.minX;
   const farWallX = isWest ? inner.minX : inner.maxX;
+  const d = (offset) => doorWallX - inward * offset;
+  const f = (offset) => farWallX + inward * offset;
+  const minZ = inner.minZ;
+  const maxZ = inner.maxZ;
+  const depth = maxZ - minZ;
+  const width = inner.maxX - inner.minX;
+  const rotSink = isWest ? Math.PI / 2 : -Math.PI / 2;
+  const DOOR_CLEAR = 2.1; // kapı yayı + pay: bu mesafeden yakın hiçbir armatür yok
 
-  // --- 5 tuvalet kabini: GÜNEY duvarı -------------------------------------
-  // Kapı yayı kuzey yarıda kaldığı için güney sırası kapıya kadar kullanılabilir.
+  const wantsStalls = variant !== 'showers';
+  const wantsShowers = variant !== 'toilets';
+  const stallCount = wantsStalls ? 4 : 0;
+  const showerCount = wantsShowers ? (wantsStalls ? 3 : 4) : 0;
+  // Duş sırası: tek işlevli blokta GÜNEY duvarı (lavabo sırasına yer kalsın),
+  // iki işlevli blokta KUZEY duvarı (kabınler güneyde).
+  const showersSouth = wantsShowers && !wantsStalls;
+
+  // --- WC kabinleri: güney duvarı -------------------------------------------
   const stallDepth = 1.28;
-  const stallZ = inner.maxZ - stallDepth / 2;
-  const stallPitch = 1.0;
-  for (let i = 0; i < 5; i += 1) {
-    const x = doorWallX - inward * (1.41 + stallPitch * i);
-    layout.add(floor, room, 'stall', { x, z: stallZ, w: 0.95, d: stallDepth, h: 2.05, rotY: 0 });
+  const stallZ = maxZ - stallDepth / 2;
+  for (let i = 0; i < stallCount; i += 1) {
+    const x = d(DOOR_CLEAR + 0.95 * i);
+    layout.add(floor, room, 'stall', { x, z: stallZ, w: 0.9, d: stallDepth, h: 2.05, rotY: 0 });
     layout.add(floor, room, 'toilet', {
       x, z: stallZ + 0.22, w: 0.5, d: 0.65, h: 1.1, rotY: 0, allowOverlap: true
     });
   }
 
-  // --- 3 duş kabini: KUZEY duvarı (kapı yayının batısında) -----------------
-  const showerDepth = 1.1;
-  const showerZ = inner.minZ + showerDepth / 2 + 0.02;
-  for (let i = 0; i < 3; i += 1) {
-    const x = doorWallX - inward * (2.85 + 1.25 * i);
+  // --- Duş kabinleri ---------------------------------------------------------
+  const showerDepth = Math.min(1.1, depth * 0.42);
+  const showerWidth = 1.05;
+  const showerFirst = showersSouth ? 1.1 : DOOR_CLEAR;
+  const showerSpan = width - showerFirst - 0.75; // dış duvarda lavabo şeridine pay
+  const showerPitch = showerCount > 1 ? Math.min(1.25, showerSpan / (showerCount - 1)) : 0;
+  const showerZ = showersSouth
+    ? maxZ - showerDepth / 2 - 0.02
+    : minZ + showerDepth / 2 + 0.02;
+  for (let i = 0; i < showerCount; i += 1) {
     layout.add(floor, room, 'shower', {
-      x, z: showerZ, w: 1.2, d: showerDepth, h: 2.2, rotY: 0
+      x: d(showerFirst + showerPitch * i),
+      z: showerZ,
+      w: showerWidth,
+      d: showerDepth,
+      h: 2.2,
+      rotY: 0
     });
   }
 
-  // --- lavabo sırası: girişin yanındaki duvar (çıkışta el yıkama) -----------
-  const sinkRot = isWest ? Math.PI / 2 : -Math.PI / 2;
-  for (const z of [inner.maxZ - 0.48, inner.maxZ - 1.12]) {
+  // --- Lavabo sırası: dış duvarda üç lavabo (referans görsel) ---------------
+  // Duşlar güneydeyse lavabolar kuzeye, değilse güneye dizilir.
+  const sinkZs = showersSouth
+    ? [minZ + 0.45, minZ + 1.09, minZ + 1.73]
+    : [maxZ - 0.45, maxZ - 1.09, maxZ - 1.73];
+  for (const z of sinkZs) {
     layout.add(floor, room, 'sink', {
-      x: doorWallX - inward * 0.32, z, w: 0.62, d: 0.46, h: 1.05, rotY: sinkRot
+      x: f(0.32), z, w: 0.62, d: 0.46, h: 1.05, rotY: rotSink
     });
     layout.add(floor, room, 'mirror', {
-      x: doorWallX - inward * 0.05, z, w: 0.55, d: 0.04, h: 0.8, rotY: sinkRot, solid: false, mount: true
+      x: f(0.05), z, w: 0.55, d: 0.04, h: 0.8, rotY: rotSink, solid: false, mount: true
     });
   }
 
-  // --- servis: kova, çöp, havlu -------------------------------------------
-  // Paspas lavabosu batı duvarında, iki sıranın arasındaki boşlukta.
+  // --- servis ---------------------------------------------------------------
+  // Paspas lavabosu: dış duvarda, lavabo sırasının karşı ucunda.
   layout.add(floor, room, 'mopSink', {
-    x: farWallX + inward * 0.3, z: (showerZ + showerDepth / 2 + stallZ - stallDepth / 2) / 2,
-    w: 0.55, d: 0.5, h: 0.7, rotY: sinkRot
+    x: f(0.3),
+    z: showersSouth ? maxZ - 0.35 : minZ + 0.4,
+    w: 0.55,
+    d: 0.5,
+    h: 0.7,
+    rotY: rotSink
   });
   layout.add(floor, room, 'paperTowel', {
-    x: doorWallX - inward * 0.06, z: inner.maxZ - 2.35, w: 0.3, d: 0.2, h: 1.3,
-    rotY: isWest ? -Math.PI / 2 : Math.PI / 2, solid: false, mount: true
+    x: f(0.06),
+    z: (minZ + maxZ) / 2,
+    w: 0.3,
+    d: 0.2,
+    h: 1.3,
+    rotY: isWest ? -Math.PI / 2 : Math.PI / 2,
+    solid: false,
+    mount: true
+  });
+  // Çöp: kapı duvarında, kapının karşı ucunda (kapı yayı dışında).
+  layout.add(floor, room, 'bin', {
+    x: d(0.4), z: maxZ - 0.35, w: 0.34, d: 0.34, h: 0.62
   });
 }
 
@@ -783,10 +836,12 @@ function layoutStudy(layout, floor, room) {
   // ETÜT SALONU (kullanıcı tarifi): duvar kenarlarında TEK KİŞİLİK çalışma
   // masaları, düzenli aralıklarla. Odanın çevresi masa halkası olarak döşenir;
   // ortada geniş dolaşım alanı kalır.
+  // r23: 1. kattaki salon kalktığı için bu salon tek etüt alanı; masa sayısı
+  // 16 kişilik programı karşılayacak yoğunluğa çıkarıldı (adım 1.25 m).
   const deskW = 0.95;
   const deskD = 0.6;
-  const step = 1.5;
-  const cornerGap = 1.55;
+  const step = 1.15;
+  const cornerGap = 1.2;
   const place = (x, z, rotY) => {
     layout.add(floor, room, 'studyTable', { x, z, w: deskW, d: deskD, h: 0.78, rotY });
     const nx = x + Math.sin(rotY) * 0.75;
@@ -879,59 +934,147 @@ function layoutBasementRoom(layout, floor, room) {
  * geçici: gerçek oda fotoğrafı olmadan "profesyonel saha standardı" iddia edilmez.
  */
 function layoutTennis(layout, floor, room) {
-  // ÇAMAŞIR ODASI (kullanıcı görevi 3): eski tenis odası çamaşır odasına
-  // dönüştürüldü. Çamaşır makineleri, kurutmalıklar, katlama tezgâhı ve
-  // temizlik lavabosu var; tenis ekipmanı (raketlik, top sepeti) kullanıcı
-  // isteğiyle köşede duruyor. Havada asılı siyah parça üretilmez.
+  // TENİS / ÇAMAŞIR ODASI (r23 — kullanıcı referans planı)
+  //
+  // Referans görselde bu oda hem çamaşır odası hem masa tenisi salonu: dış
+  // duvarda üç çamaşır makinesi, odanın ortasında yeşil masa tenisi masası,
+  // kapı duvarında ekipman. Döşeme tamamen oda sınırlarından hesaplanır (eski
+  // sürümde mutlak z değerleri vardı; oda küçülünce eşyalar duvara giriyordu).
   const { inner } = layout.orient(floor, room);
-  const westX = inner.minX;
-  const eastX = inner.maxX;
+  const westX = inner.minX; // dış (batı) duvar
+  const eastX = inner.maxX; // koridor duvarı
+  const minZ = inner.minZ;
+  const maxZ = inner.maxZ;
+  const depth = maxZ - minZ;
+  const midX = (westX + eastX) / 2;
 
-  // 1) Dört çamaşır makinesi: koridordan uzak (batı) duvara sıralı.
-  for (const z of [-5.15, -4.45, -3.75, -3.05]) {
+  // 1) Masa tenisi: uzun ekseni X boyunca, kapı yayının batısında.
+  //    (Oyun alanı için doğu-batı yönünde 1.75 m pay kalır.)
+  layout.add(floor, room, 'tableTennis', {
+    x: westX + 2.8, z: minZ + depth * 0.5, w: 2.74, d: 1.52, h: 0.76, rotY: 0
+  });
+
+  // 2) Çamaşır makineleri: dış duvar boyunca kuzey köşede (üç makine).
+  for (const [i, z] of [minZ + 0.4, minZ + 1.08].entries()) {
     layout.add(floor, room, 'washer', {
       x: westX + 0.36, z, w: 0.66, d: 0.66, h: 0.88, rotY: -Math.PI / 2
     });
+    void i;
   }
+  layout.add(floor, room, 'washer', {
+    x: westX + 0.36, z: minZ + 0.4, w: 0.66, d: 0.66, h: 0.88, rotY: -Math.PI / 2,
+    lift: 0.9, allowOverlap: true
+  });
 
-  // 2) İki kurutmalık: makinelerin önünde, aralarında geçiş payı var.
-  for (const z of [-4.9, -3.5]) {
-    layout.add(floor, room, 'dryingRack', {
-      x: westX + 1.75, z, w: 1.4, d: 0.6, h: 1.6, rotY: 0
-    });
-  }
+  // 3) Kurutmalıklar: makinelerin önünde, kuzey şeritte.
+  layout.add(floor, room, 'dryingRack', {
+    x: westX + 1.55, z: minZ + 0.35, w: 1.4, d: 0.6, h: 1.6, rotY: 0
+  });
 
-  // 3) Katlama tezgâhı: güney duvarında, kapı yayının dışında.
+  // 4) Katlama tezgâhı: güney duvarında, masa tenisi alanının dışında.
   layout.add(floor, room, 'counter', {
-    x: (inner.minX + inner.maxX) / 2 + 0.2, z: inner.maxZ - 0.36, w: 2.4, d: 0.66, h: 0.9, rotY: 0
+    x: westX + 1.3, z: maxZ - 0.33, w: 2.2, d: 0.66, h: 0.9, rotY: 0
   });
-  layout.add(floor, room, 'bin', { x: eastX - 0.55, z: inner.maxZ - 1.3, w: 0.34, d: 0.34, h: 0.62 });
+  layout.add(floor, room, 'bin', { x: midX + 0.9, z: maxZ - 0.3, w: 0.34, d: 0.34, h: 0.62 });
 
-  // 4) Temizlik lavabosu + musluk: batı duvarının güney ucunda.
+  // 5) Temizlik lavabosu: dış duvarın güney ucunda.
   layout.add(floor, room, 'mopSink', {
-    x: westX + 0.38, z: inner.maxZ - 0.35, w: 0.62, d: 0.52, h: 0.75, rotY: Math.PI / 2
+    x: westX + 0.38, z: maxZ - 1.15, w: 0.62, d: 0.52, h: 0.75, rotY: Math.PI / 2
   });
 
-  // 5) Bekleme bankı: koridordan uzak duvarda, makinelerin yanında.
+  // 6) Bekleme bankı: kapı duvarında, güney köşede (kapı yayının dışında).
   layout.add(floor, room, 'bench', {
-    x: westX + 0.28, z: -1.15, w: 1.5, d: 0.42, h: 0.46, rotY: Math.PI / 2
+    x: eastX - 0.28, z: maxZ - 0.62, w: 1.0, d: 0.42, h: 0.46, rotY: Math.PI / 2
   });
 
-  // 6) Tenis ekipmanı (kullanıcı: "tenis ekipmanı kalabilir"): kapı duvarı
-  //    köşesinde, geçişi daraltmayacak biçimde.
-  layout.add(floor, room, 'ballBasket', { x: eastX - 0.55, z: -5.15, w: 0.4, d: 0.4, h: 0.35 });
+  // 7) Tenis ekipmanı: kapı duvarının kuzey köşesinde, geçişi daraltmadan.
+  layout.add(floor, room, 'ballBasket', { x: eastX - 0.55, z: minZ + 0.35, w: 0.4, d: 0.4, h: 0.35 });
   layout.add(floor, room, 'rackStand', {
-    x: eastX - 0.35, z: -4.35, w: 0.5, d: 0.32, h: 1.1, rotY: 0
+    x: eastX - 0.35, z: minZ + 0.9, w: 0.5, d: 0.32, h: 1.1, rotY: 0
   });
 
-  // 7) Duvar aksesuarları: saat ve yangın söndürücü (zeminde collider yok).
+  // 8) Duvar aksesuarları: saat ve yangın söndürücü (zeminde collider yok).
   layout.add(floor, room, 'wallClock', {
-    x: eastX - 0.04, z: inner.minZ + 0.6, w: 0.34, d: 0.06, h: 0.34,
+    x: eastX - 0.04, z: minZ + 0.6, w: 0.34, d: 0.06, h: 0.34,
     rotY: -Math.PI / 2, solid: false, mount: true
   });
   layout.add(floor, room, 'extinguisher', {
-    x: eastX - 0.06, z: inner.minZ + 1.5, w: 0.3, d: 0.25, h: 0.78,
+    x: eastX - 0.06, z: minZ + 2.2, w: 0.3, d: 0.25, h: 0.78,
     rotY: -Math.PI / 2, solid: false, mount: true
+  });
+}
+
+/**
+ * MESCİT (r23 — kullanıcı referans planı)
+ *
+ * Referans görselde katın güney ucunda, tamamı yeşil halıyla kaplı bir mescit
+ * var; sağ duvarda kitaplık. Döşeme sade tutulur:
+ *   • yeşil halı (yürüme alanının tamamı, dekoratif),
+ *   • uzak duvarda kitaplık (Kur'an/kitap rafı),
+ *   • kapı yanında ayakkabılık (`locker`),
+ *   • duvarda kıble/bilgi panosu ve saat.
+ * Mihrap nişi, minber ve ses düzeni bu prototipte YOK (yeni geometri gerekir).
+ */
+function layoutPrayer(layout, floor, room) {
+  const { inner, isWest } = layout.orient(floor, room);
+  const farWallX = isWest ? inner.minX : inner.maxX;
+  const doorWallX = isWest ? inner.maxX : inner.minX;
+  const towardRoom = isWest ? 1 : -1;
+  const width = inner.maxZ - inner.minZ;
+
+  // Yeşil halı: iç alanın tamamı (kenarlarda 0.12 m pay).
+  layout.add(floor, room, 'rug', {
+    x: (inner.minX + inner.maxX) / 2,
+    z: (inner.minZ + inner.maxZ) / 2,
+    w: inner.maxX - inner.minX - 0.24,
+    d: width - 0.24,
+    h: 0.02,
+    rotY: 0,
+    solid: false,
+    allowOverlap: true,
+    color: 'prayerGreen'
+  });
+
+  // Kitaplık: uzak (dış) duvarda, kapıdan uzak köşede.
+  layout.add(floor, room, 'bookshelf', {
+    x: farWallX + towardRoom * 0.22,
+    z: inner.maxZ - 0.85,
+    w: 1.4,
+    d: 0.34,
+    h: 1.9,
+    rotY: isWest ? Math.PI / 2 : -Math.PI / 2
+  });
+
+  // Ayakkabılık: kapı yanında (kapı yayının dışında).
+  layout.add(floor, room, 'locker', {
+    x: doorWallX - towardRoom * 0.28,
+    z: inner.minZ + 0.35,
+    w: 0.7,
+    d: 0.45,
+    h: 1.1,
+    rotY: isWest ? Math.PI / 2 : -Math.PI / 2
+  });
+
+  // Kıble/bilgi panosu ve saat: uzak duvarda, göz hizasında.
+  layout.add(floor, room, 'noticeboard', {
+    x: farWallX + towardRoom * 0.04,
+    z: inner.minZ + Math.min(1.6, width * 0.4),
+    w: 0.9,
+    d: 0.05,
+    h: 0.7,
+    rotY: isWest ? Math.PI / 2 : -Math.PI / 2,
+    solid: false,
+    mount: true
+  });
+  layout.add(floor, room, 'wallClock', {
+    x: farWallX + towardRoom * 0.04,
+    z: inner.minZ + 0.4,
+    w: 0.34,
+    d: 0.06,
+    h: 0.34,
+    rotY: isWest ? Math.PI / 2 : -Math.PI / 2,
+    solid: false,
+    mount: true
   });
 }
 
@@ -1138,6 +1281,8 @@ export function buildFurnitureLayout(plan) {
         layoutPlayerRoom(layout, floor, room);
         continue;
       }
+      // r20/r23 — 107 "Boş Oda": eşya yok (kullanıcı kuralı + referans plan).
+      if (room.id === 'l1-room-107' || room.id === 'l2-room-107') continue;
       if (room.id.includes('-room-') && room.label) {
         layoutStudentRoom(layout, floor, room);
         continue;
@@ -1159,16 +1304,24 @@ export function buildFurnitureLayout(plan) {
           // Görev 8: tuvalet + lavabo + bulaşık alanı TEK odada, tek kapı arkasında.
           layoutGroundWet(layout, floor, room);
           break;
-        case 'l1-wet':
-          layoutWetBlock(layout, floor, room);
+        case 'l1-wet-a':
+          // Referans plan: lavabo + WC kabinleri
+          layoutWetBlock(layout, floor, room, 'toilets');
+          break;
+        case 'l1-wet-b':
+        case 'l1-wet-c':
+          // Referans plan: lavabo + duş kabinleri
+          layoutWetBlock(layout, floor, room, 'showers');
           break;
         case 'l2-wet':
-          // 2. kattaki blok 1. katla aynı düzende (kullanıcı kuralı).
+          // 2. kattaki blok iki işlevi birden taşır (tek blok, eski düzen).
           layoutWetBlock(layout, floor, room);
           break;
-        case 'l1-study':
         case 'l2-study':
           layoutStudy(layout, floor, room);
+          break;
+        case 'l1-mescit':
+          layoutPrayer(layout, floor, room);
           break;
         case 'l1-tennis':
         case 'l2-tennis':

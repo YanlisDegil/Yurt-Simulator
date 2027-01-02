@@ -29,13 +29,18 @@ test('NPC tanımları: 16 karakter, roller doğru, mevcut üç karakter korunur'
 });
 
 test('program durakları saatle değişir (etüt / teneffüs)', () => {
+  // r23: 1. katta etüt salonu yok — salon 2. katta (`l2-study`).
   const semih = npcById('semih');
-  assert.equal(stationFor(semih, 'study-1').roomId, 'l1-study');
-  assert.equal(stationFor(semih, 'break').roomId, 'l1-study');
-  assert.notEqual(stationFor(semih, 'study-1').x, stationFor(semih, 'break').x);
-  assert.equal(stationFor(semih, 'bilinmeyen').roomId, 'l1-study', 'bilinmeyen faz varsayılana düşer');
+  assert.equal(stationFor(semih, 'study-1').roomId, 'l2-study');
+  assert.equal(stationFor(semih, 'break').roomId, 'l2-study');
+  // Teneffüste aynı salonda farklı nokta: kimse aynı masaya dönmez.
+  assert.notEqual(
+    `${stationFor(semih, 'study-1').x}:${stationFor(semih, 'study-1').z}`,
+    `${stationFor(semih, 'break').x}:${stationFor(semih, 'break').z}`
+  );
+  assert.equal(stationFor(semih, 'bilinmeyen').roomId, 'l2-study', 'bilinmeyen faz varsayılana düşer');
   const kemal = npcById('kemal');
-  assert.equal(stationFor(kemal, 'study-1').roomId, 'l1-study');
+  assert.equal(stationFor(kemal, 'study-1').roomId, 'l2-study');
   assert.equal(stationFor(kemal, 'free').roomId, 'level-1-corridor');
 });
 
@@ -87,7 +92,7 @@ test('sistem: saat 19:00 olunca Semih etüt masasına gider', () => {
   system.update(0.016, { clockMinutes: minutes(19, 5) });
   const studyStation = stationFor(npcById('semih'), 'study-1');
   let elapsed = 0;
-  while (elapsed < 60) {
+  while (elapsed < 120) {
     system.update(0.1, { clockMinutes: minutes(19, 5) });
     elapsed += 0.1;
   }
@@ -95,7 +100,9 @@ test('sistem: saat 19:00 olunca Semih etüt masasına gider', () => {
   assert.equal(semih.state, 'idle');
   assert.ok(Math.abs(semih.x - studyStation.x) < 0.2);
   assert.ok(Math.abs(semih.z - studyStation.z) < 0.2);
-  assert.equal(semih.y, 3.2, 'etüt salonu 1. katta olmalı');
+  // r23: etüt salonu 2. katta (6.4 m) — NPC merdivenden çıkar.
+  assert.equal(semih.y, 6.4, 'etüt salonu 2. katta olmalı');
+  assert.equal(semih.floorId, 'level-2');
 });
 
 test('sistem: konuşma sırasında NPC durur ve oyuncuya döner', () => {

@@ -183,7 +183,7 @@ function student({
   outfit,
   speed = 1.05,
   floorId = 'level-1',
-  studyRoomId = 'l1-study',
+  studyRoomId = 'l2-study',
   corridorId = 'level-1-corridor',
   rota
 }) {
@@ -212,7 +212,10 @@ function student({
   };
 }
 
-/** Tüm duraklar aynı katta kalır: yürüyüş yolu koridordan geçer. */
+/**
+ * Duraklar artık farklı katlarda olabilir (r23): etüt 2. katta, kahvaltı giriş
+ * katında. Yürüyüş yolu merdiven zincirinden geçer (`planRoute`).
+ */
 export const NPC_DEFINITIONS = Object.freeze([
   {
     id: 'sefa',
@@ -696,10 +699,11 @@ export const NPC_DEFINITIONS = Object.freeze([
         morning: 'sinif:0',
         breakfast: 'sinif:2',
         school: 'sinif:0',
-        free: 'etut:2',
-        'study-1': 'etut:3',
+        // r23: salon 14 masalı; Sinem'in masaları kimseyle çakışmaz.
+        free: 'etut:11',
+        'study-1': 'etut:12',
         break: 'etut:5',
-        'study-2': 'etut:6',
+        'study-2': 'etut:13',
         evening: 'sinif:0',
         'lights-out': 'sinif:0'
       },

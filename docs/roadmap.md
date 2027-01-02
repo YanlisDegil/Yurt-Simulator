@@ -22,14 +22,14 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 07 | Zemin kat ana koridoru | TAMAM | uzun-dar oran, yemekhane doğu/yönetim batı, çift kanat kapı, 2 yön levhası |
 | 08 | Zemin kat yemekhane | KISMEN | 8 masa / 48 sandalye / 16 sofra donanımı / tepsi kızağı / sebil; mağaza paneli 40+50 açık |
 | 09 | Zemin kat müdür ve personel odaları | TAMAM | iki oda ayrı kimlik: isimlik/askılık/saat + kapı yayı testi |
-| 10 | Birinci kat oda planı | TAMAM | gerçek program: banyo→tenis→öğretmen→101–105 (batı), etüt→106→107 (doğu); room-migration.js 28 eşleme + test |
-| 11 | İkinci kat oda sıralaması | TAMAM | banyo→etüt→bir oda (batı), 12. sınıf odası (doğu), koridor Z 6.2'de biter + test (ölçüler geçici) |
+| 10 | Birinci kat oda planı | TAMAM | **r23**: referans plana göre yeniden kuruldu — batı: tuvalet A → tenis/çamaşır → öğretmen → 101 → 102 → 103 → mescit; doğu: sahanlık → tuvalet B → 106 → 105 → 104 → boş oda (107) → tuvalet C; 33 kapı, 36 pencere, 0 mobilya uyarısı; `docs/r23-kat1-referans-plani.md` + `docs/onizleme/kat1-plan-r23.png` |
+| 11 | İkinci kat oda sıralaması | TAMAM | banyo→etüt→bir oda (batı), 12. sınıf odası (doğu); **r23**: oda derinliği 1. katla eşitlendi (3.25 m → 20.31 m²), koridor Z 5.53'te biter + test |
 | 12 | 102 numaralı oda - oyuncunun ana odası | TAMAM | l1-room-102 (1. kat), spawn içinde, yastık/battaniye/kitap/defter/şarj + test |
 | 13 | Tenis odası | KISMEN | oda + masa/file/raket/sepet/skor/pano; top fiziği tennis.js (3000 tik); 3B top ve HUD 47/48 açık |
 | 14 | Öğretmenin kaldığı oda | TAMAM | yatak/komodin/masa/gardırop/saat, kişisel belge yok |
-| 15 | Sol kanat etüt salonu | TAMAM | 1. katta, 15 tek kişilik duvar masası + sandalye/pano/saat/sebil + Semih durağı |
+| 15 | Sol kanat etüt salonu | TAMAM | **r23**: referans planda 1. katta salon yok → salon 2. katta (`l2-study`), 14 tek kişilik duvar masası + sandalye/pano/saat/sebil; Semih durağı ve teneffüs noktası ayrı |
 | 16 | 12. sınıflar küçük bölümü | TAMAM | 2. katta solda tek oda (12-A), alt bölge haritada etiketli, 4 kat korunuyor |
-| 17 | Tuvalet, banyo ve ıslak hacimler | TAMAM | 1. ve 2. katta aynı blok: çamaşır makinesi, 3 duş, 3 kabin, 3 lavabo+ayna; test |
+| 17 | Tuvalet, banyo ve ıslak hacimler | TAMAM | **r23**: 1. katta üç blok — A (4 kabin + lavabo), B ve C (3 duş + lavabo), her blok tek kapılı ve kapı yayı boş (`DOOR_CLEAR` 2.1 m); 2. kat tek blok korundu; plan + mobilya testleri |
 | 18 | Kapılar, menteşeler ve duvar açıklıkları | KISMEN | 0/25/50/75/100 uyumu, menzil+bakış+görüş engeli testi; kapanma animasyonu tarayıcıda doğrulanmadı |
 | 19 | Pencereler, cephe ve dış mekân | KISMEN | her pencere duvarda açıklık testi; cam tek/çift yüz politikası; dış mekân performansı ölçülmedi |
 | 20 | Mimari veri modeli ve tek doğruluk kaynağı | TAMAM | plan-validation.js: ASCII/tekil kimlik, kapısız oda yok, alan toplamı, determinizm testi |
@@ -45,7 +45,7 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 30 | Instancing, sector culling ve LOD | KISMEN | instancing + sektör; LOD yok |
 | 31 | NPC karakter görsel kimliği | TAMAM | **r22**: 16 karakterin saç/ten/kıyafet imzası tekil — 6 saç stili (`medium` dahil), 5 yaka, 4 katman, 3 desen, 10 aksesuar, 40+ kişisel palet rengi; `npc-outfit.test.mjs` (5 test) + yeniden üretilmiş GLB'ler |
 | 32 | NPC rig, animasyon ve yüz ifadeleri | KISMEN | **r22**: 14 segmentlik hiyerarşi + iki kemikli IK + **oturma/yatma kotları** (`sit`/`lie`, pelvis −90°, yumuşak geçiş) + 24 blendshape; iskelet/skinning ve elle tutma animasyonu yok (TD-09) |
-| 33 | NPC rota bulma ve engel kaçınma | KISMEN | **r22**: kişiye özel rota (oda/etüt/koridor/çamaşır/sınıf), mobilyadan üretilmiş 69 koltuk noktası, boş yaklaşma noktaları ve faz başına çakışmasız dağılım (`npc-seating.test.mjs`, 8 test); dinamik engel kaçınma ve yeniden planlama yok |
+| 33 | NPC rota bulma ve engel kaçınma | KISMEN | **r22**: kişiye özel rota (oda/etüt/koridor/çamaşır/sınıf), boş yaklaşma noktaları, faz başına çakışmasız dağılım. **r23**: `planRoute` katlar arası rota kurar (merdiven zinciri + sahanlık), 61 koltuk/yatak noktası `l2-study` 14 ile yenilendi, `npc-seating` 10 test + `npc-movement` 4 test; dinamik engel kaçınma ve yeniden planlama yok |
 | 34 | Diyalog sistemi ve Türkçe metin standardı | KISMEN | diyalog ağacı + TR metin; **r22**: Sefa'da tezgâh ve pazarlık düğümleri, 1–9 tuş aralığı; metinlerin görev durumuna göre dallanması yok |
 | 35 | Semih - işlevsel etüt başkanı ve yoklama | AÇIK | yoklama mekaniği yok |
 | 36 | Gün döngüsü ve zaman yöneticisi | TAMAM | clock.js + npc-clock.test.mjs |

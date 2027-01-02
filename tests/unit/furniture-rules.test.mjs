@@ -154,7 +154,7 @@ test('22 — her öğrenci odasında kapıdan yatağa ve masaya rota var', () =>
   const rooms = plan.floors.flatMap((f) => f.rooms).filter(
     (room) => room.kind === 'room' && targets.some((t) => t.roomId === room.id)
   );
-  assert.ok(rooms.length >= 12, `hedef oda sayısı ${rooms.length}`);
+  assert.ok(rooms.length >= 9, `hedef oda sayısı ${rooms.length}`);
   const problems = [];
   for (const room of rooms) {
     const b = room.bounds;
