@@ -65,8 +65,8 @@ sapma**dır (bkz. §8).
 | Doğu | `l1-room-107` | 5.45 … 8.7 | Boş Oda (eşyasız) |
 | Doğu | `l1-wet-c` | 8.7 … 14.0 | TUVALET (duş ağırlıklı) |
 
-Doğrulama: 1. kat **17 hücre / 16 oda**, **33 kapı**, **36 pencere**;
-mobilya yerleşimi **0 uyarı**.
+Ölçülen (1. kat): **17 hücre / 16 oda**, **15 kapı**, **15 pencere**
+(tüm bina: 4 kat, 33 kapı, 36 pencere); mobilya yerleşimi **0 uyarı**.
 
 ## 4. Oda içi donanım
 
@@ -134,7 +134,8 @@ bağımlılık).
 
 Plan testleri (`tests/unit/upper-floor.test.mjs`) r23 beklentilerine göre
 yeniden yazıldı: batı/doğu bant sırası, üç ıslak hacim bloğu, boş oda, etüdün
-2. kata taşınması, oda alanı eşitliği (20.31 m² × 7 + 20.83 → hepsi 20.31).
+2. kata taşınması, oda alanı eşitliği (2. kat odası 3.33 m → 3.25 m derinlik;
+artık bütün öğrenci odaları 20.31 m²).
 
 ## 8. Sınırlar ve sapmalar (dürüst rapor)
 

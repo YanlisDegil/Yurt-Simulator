@@ -22,7 +22,7 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 07 | Zemin kat ana koridoru | TAMAM | uzun-dar oran, yemekhane doğu/yönetim batı, çift kanat kapı, 2 yön levhası |
 | 08 | Zemin kat yemekhane | KISMEN | 8 masa / 48 sandalye / 16 sofra donanımı / tepsi kızağı / sebil; mağaza paneli 40+50 açık |
 | 09 | Zemin kat müdür ve personel odaları | TAMAM | iki oda ayrı kimlik: isimlik/askılık/saat + kapı yayı testi |
-| 10 | Birinci kat oda planı | TAMAM | **r23**: referans plana göre yeniden kuruldu — batı: tuvalet A → tenis/çamaşır → öğretmen → 101 → 102 → 103 → mescit; doğu: sahanlık → tuvalet B → 106 → 105 → 104 → boş oda (107) → tuvalet C; 33 kapı, 36 pencere, 0 mobilya uyarısı; `docs/r23-kat1-referans-plani.md` + `docs/onizleme/kat1-plan-r23.png` |
+| 10 | Birinci kat oda planı | TAMAM | **r23**: referans plana göre yeniden kuruldu — batı: tuvalet A → tenis/çamaşır → öğretmen → 101 → 102 → 103 → mescit; doğu: sahanlık → tuvalet B → 106 → 105 → 104 → boş oda (107) → tuvalet C; 1. kat 15 kapı / 15 pencere (bina 33/36), 0 mobilya uyarısı; `docs/r23-kat1-referans-plani.md` + `docs/onizleme/kat1-plan-r23.png` |
 | 11 | İkinci kat oda sıralaması | TAMAM | banyo→etüt→bir oda (batı), 12. sınıf odası (doğu); **r23**: oda derinliği 1. katla eşitlendi (3.25 m → 20.31 m²), koridor Z 5.53'te biter + test |
 | 12 | 102 numaralı oda - oyuncunun ana odası | TAMAM | l1-room-102 (1. kat), spawn içinde, yastık/battaniye/kitap/defter/şarj + test |
 | 13 | Tenis odası | KISMEN | oda + masa/file/raket/sepet/skor/pano; top fiziği tennis.js (3000 tik); 3B top ve HUD 47/48 açık |
