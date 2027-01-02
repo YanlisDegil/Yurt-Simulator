@@ -11,6 +11,8 @@ export function createHud() {
   const fpsEl = document.getElementById('hud-fps');
   const clockTimeEl = document.getElementById('hud-clock-time');
   const clockPhaseEl = document.getElementById('hud-clock-phase');
+  const moneyEl = document.getElementById('hud-money');
+  const questChipEl = document.getElementById('hud-quest-chip');
   const debugEl = document.getElementById('debug-panel');
   let toastTimer = 0;
   let hintTimer = 0;
@@ -18,6 +20,24 @@ export function createHud() {
   function setLocation(floorLabel, roomLabel) {
     if (floorEl) floorEl.textContent = floorLabel || '—';
     if (roomEl) roomEl.textContent = roomLabel || 'Koridor';
+  }
+
+  /**
+   * Para ve aktif görev özeti (r20 · Aşama 2). Değer değişmediyse DOM'a
+   * dokunulmaz: her karede yazmak gereksiz yeniden düzenlemeye yol açardı.
+   */
+  let lastMoney = null;
+  let lastQuest = null;
+  function setWallet(value, questLabel = '') {
+    if (moneyEl && value !== lastMoney) {
+      lastMoney = value;
+      moneyEl.textContent = `${value} ₺`;
+      moneyEl.classList.toggle('is-low', value < 50);
+    }
+    if (questChipEl && questLabel !== lastQuest) {
+      lastQuest = questLabel;
+      questChipEl.textContent = questLabel || 'Görev yok';
+    }
   }
 
   function setHint(text) {
@@ -61,5 +81,6 @@ export function createHud() {
     if (text) debugEl.textContent = text;
   }
 
-  return { setLocation, setHint, toast, setFps, setDebug, setClock };
+  return {
+    setWallet, setLocation, setHint, toast, setFps, setDebug, setClock };
 }

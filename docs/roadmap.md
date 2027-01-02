@@ -49,23 +49,23 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 34 | Diyalog sistemi ve Türkçe metin standardı | KISMEN | diyalog ağacı + TR metin |
 | 35 | Semih - işlevsel etüt başkanı ve yoklama | AÇIK | yoklama mekaniği yok |
 | 36 | Gün döngüsü ve zaman yöneticisi | TAMAM | clock.js + npc-clock.test.mjs |
-| 37 | Görev yöneticisi ve görev veri modeli | AÇIK | — |
-| 38 | Ana hikâye, bölümler ve ilerleme | AÇIK | — |
-| 39 | Yurt Parası ekonomisi ve denge | AÇIK | — |
-| 40 | Sefa mağazası - tek tüccar kuralı | KISMEN | Sefa satış diyaloğu var, mağaza yok |
-| 41 | Envanter, slotlar ve eşya durumu | AÇIK | — |
+| 37 | Görev yöneticisi ve görev veri modeli | TAMAM | **r21**: `src/data/quests.js` (27 görev, 7 tür) + `src/game/quests.js` (teklif/kabul/red, adım takibi, ön koşullar, tek seferlik ödül, günlük tazeleme); 11 birim + 4 entegrasyon testi |
+| 38 | Ana hikâye, bölümler ve ilerleme | KISMEN | **r21**: `docs/hikaye-tasarimi.md` onaylandı; a1→g3 ana zinciri görev verisi olarak oynanabilir (uçtan uca test); denetim/final sahneleri ve sonlar yok |
+| 39 | Yurt Parası ekonomisi ve denge | KISMEN | **r21**: `src/game/trade.js` — güven/saat/toplu alım fiyatı, 3 hamleli pazarlık, alış-satış; para kayıtta; günlük piyasa simülasyonu yok |
+| 40 | Sefa mağazası - tek tüccar kuralı | KISMEN | **r21**: satın alma gerçek para/envanterle (`purchaseFromVendor`, `VENDOR_MENUS`); mağaza paneli ve pazarlık diyaloğu yok |
+| 41 | Envanter, slotlar ve eşya durumu | KISMEN | **r21**: `state.inventory` + `ITEM_DEFINITIONS` (18 eşya) + günlük çanta sekmesi; slot/kapasite ve eşya kullanımı yok |
 | 42 | Yiyecekler, gofret ve tüketim davranışı | AÇIK | — |
-| 43 | Eşya ödülleri, koleksiyon ve görev objeleri | AÇIK | — |
-| 44 | Kemal ve diğer arkadaş NPC görevleri | AÇIK | — |
+| 43 | Eşya ödülleri, koleksiyon ve görev objeleri | KISMEN | **r21**: görev ödülleri envantere düşüyor (6 kanıt eşyası) ve satılabiliyor; koleksiyon/parça birleştirme yok |
+| 44 | Kemal ve diğer arkadaş NPC görevleri | KISMEN | **r21**: 16 NPC’nin 13’ü görev veriyor (b1–b6, e1–e5, f1–f3, g1–g3); diyalog metinleri görev durumuna göre henüz dallanmıyor |
 | 45 | Gece modu ve soyut risk göstergesi | AÇIK | — |
 | 46 | Ses sistemi ve ortam akustiği | AÇIK | — |
 | 47 | Görsel efektler, ambiyans ve hava | KISMEN | **r19: parçacıklar** — pencere huzmesinde toz, sebil buharı, avluda kar (`src/render/particles.js`); kaynaklar plan verisinden, bütçe profillere bağlı (0/220/420), deterministik, 9 test; yağmur, zemin sıçraması, günün saatine bağlı hava durumu yok |
-| 48 | Quest HUD ve bildirim mimarisi | AÇIK | — |
+| 48 | Quest HUD ve bildirim mimarisi | KISMEN | **r21**: HUD para + aktif görev çipi, görev bildirimleri, günlük paneli; ses/animasyon geri bildirimi yok |
 | 49 | Harita, kat seçimi ve navigasyon | KISMEN | harita var; navigasyon yok |
-| 50 | Mağaza, envanter ve görev panelleri UX | AÇIK | — |
+| 50 | Mağaza, envanter ve görev panelleri UX | KISMEN | **r21**: görev günlüğü (Aktif/Teklifler/Bitti/Çanta) + teklif paneli + dokunmatik düğmeler; mağaza paneli yok |
 | 51 | Mobil yatay kontrol sistemi | KISMEN | joystick/E |
 | 52 | Masaüstü kontroller ve erişilebilirlik | KISMEN | fare+klavye |
-| 53 | Kayıt sistemi ve sürüm migrasyonu | AÇIK | — |
+| 53 | Kayıt sistemi ve sürüm migrasyonu | KISMEN | **r21**: `src/game/state.js` — `yurt-save`, sürüm 1, ileri sürüm reddi, bozuk kayıt temizleme, bellek içi yedek; çoklu slot ve bulut kayıt yok |
 | 54 | Kalite profilleri ve cihaz uyarlaması | KISMEN | 3 kalite profili + otomatik |
 | 55 | Bellek yönetimi ve kaynak temizliği | KISMEN | dispose yolları var |
 | 56 | CI, E2E, görsel regresyon ve sürüm yayını | KISMEN | CI verify+deploy; E2E yok |

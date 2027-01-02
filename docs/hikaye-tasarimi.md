@@ -1,8 +1,10 @@
 # Yurt Simulator — Hikâye ve Oyun Sistemi Tasarımı (r20 · Aşama 2)
 
-> Durum: **TASLAK — ONAY BEKLİYOR.** Bu belge onaylanmadan hikâye, görev veya
-> mevcut oynanış kodu değiştirilmez. Onaydan sonra uygulama sırası belgenin
-> sonundaki "Uygulama sırası" bölümündedir.
+> Durum: **ONAYLANDI (r21).** Kullanıcı 2026-12-31'de onayladı; "Uygulama
+> sırası" bölümündeki 1.–5. adımlar kodlandı (ortak durum, görev verisi +
+> durum makinesi, günlük/HUD arayüzü, ticaret/pazarlık çekirdeği, NPC tepki
+> metinleri). Kalan dilimler için `docs/known-gaps.md` → "r21 — Aşama 2
+> uygulama durumu" bölümüne bakın.
 >
 > Dünya verisi (oda numaraları, karakterler, katlar, eşyalar) r20 Aşama 1'de
 > uygulanmış hâliyle **birebir** uyumludur: 102 = oyuncu + Ali + Hasan,

@@ -240,3 +240,42 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
   (TD-11). Doğrulama: 396 birim/entegrasyon testi, 220 statik kontrol, çevrimdışı
   plan denetimi ve canlı önizleme sunucusu. Mobil yatay + masaüstü kontrolü
   kullanıcı tarafında yapılmalı.
+
+## r21 — Aşama 2 uygulama durumu (görev / para / envanter / kayıt)
+
+Uygulanan çekirdek (onaylı tasarım belgesi `docs/hikaye-tasarimi.md`):
+
+- **Ortak durum** (`src/game/state.js`): para, envanter, ilişki (güven/saygı),
+  görev kayıtları, bayraklar, olay günlüğü, istatistikler. Para asla negatife
+  düşmez; envanter adetleri tutarlı; bilinmeyen eşya eklenmez.
+- **Kayıt**: `localStorage` anahtarı `yurt-save`, sürüm 1; bozuk/ileri sürüm
+  kaydı reddedilir (oyun yeni durumla açılır, çökmez); gizli modda bellek içi
+  yedek depoya düşer.
+- **Görev sistemi** (`src/game/quests.js` + `src/data/quests.js`): 27 görev,
+  yedi tür (ana/yan/günlük/ticaret/sosyal/komik/gizli), teklif → kabul/red,
+  adım takibi, ön koşullar (görev, saat penceresi, güven, para, eşya, bayrak),
+  tek seferlik ödüller, günlük tazeleme. Konuşma görev **başlatmaz**.
+- **Ticaret** (`src/game/trade.js`): güven/saat/toplu alım ile fiyat, üç hamleli
+  pazarlık, alış-satış; para ve envanter gerçekten değişir.
+- **Arayüz** (`src/ui/journal.js`, `index.html`, `styles.css`): görev günlüğü
+  (Aktif/Teklifler/Bitti/Çanta), teklif paneli (Kabul/Şimdi değil), HUD para +
+  aktif görev çipi, dokunmatik "Görevler"/"Çanta" düğmeleri (mobil yatay).
+- **Bütünleşme** (`src/app/main.js`): oda ziyareti, kapı/nesne etkileşimi,
+  konuşma ve alışveriş olayları görev adımlarını ilerletir; gece yarısı gün
+  döner (günlük görevler tazelenir); her değişimde kayıt düşülür.
+
+Henüz yapılmayanlar (bilinçli, sıradaki dilim):
+
+1. **Pazarlık arayüzü** oyunda açılmadı: pazarlık çekirdeği ve testleri hazır,
+   diyalogda "pazarlık" seçeneği henüz yok (Sefa ile alışveriş sabit fiyat).
+2. **Denetim/final sahnesi** (7.–8. bölüm sonları) ve farklı sonların oynanışı
+   yok; görev zinciri g3'e kadar açık, sonlar veri olarak tanımlı değil.
+3. **İlişki paneli** yok (güven/saygı yalnız HUD dışı veride ve diyalog
+   kilitlerinde kullanılıyor).
+4. **Bölüm geçişleri** otomatik değil: görevler ön koşulla açılıyor, anlatı
+   sahnesi (cutscene) yok.
+5. **Ses/animasyon geri bildirimi** yok: görev tamamlanınca yalnız toast.
+6. **Bargaining/AI fiyat dalgalanması** kayıtta tutulmuyor (günlük piyasa
+   simülasyonu yok).
+7. Gerçek tarayıcı/GPU testi yine yapılamadı (TD-11): arayüz mini DOM
+   taklidiyle test edildi, gerçek dokunma/düzen doğrulanmadı.

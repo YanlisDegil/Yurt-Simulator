@@ -51,7 +51,20 @@ import { createDialogueUi } from '../ui/dialogue.js';
 import { createGameClock } from '../game/clock.js';
 import { createNpcSystem } from '../game/npc-system.js';
 import { createNpcVisuals } from '../render/npc-render.js';
-import { resolveDialogueNode, npcById } from '../world/npc-spec.js';
+import { resolveDialogueNode, npcById, NPC_IDS } from '../world/npc-spec.js';
+import { createQuestSystem } from '../game/quests.js';
+import { createJournal } from '../ui/journal.js';
+import {
+  advanceDay,
+  canAfford,
+  changeTrust,
+  createGameState,
+  flagOf,
+  loadState,
+  saveState,
+  setFlag
+} from '../game/state.js';
+import { buy as buyFn, priceFor, sell } from '../game/trade.js';
 
 let canvas = document.getElementById('scene');
 const loading = document.getElementById('loading');
@@ -104,6 +117,14 @@ let npcs = null;
 let npcVisuals = null;
 let dialogue = null;
 let shadowTimer = 0;
+
+// r20 · Aşama 2 — ortak oyun durumu, görev sistemi ve günlük arayüzü.
+let gameState = null;
+let quests = null;
+let journal = null;
+let currentRoomId = null;
+let saveTimer = 0;
+let lastClockMinutes = null;
 
 let modelReady = false;
 let running = false;
@@ -317,6 +338,9 @@ async function boot() {
       },
       onChoice: (choice) => handleDialogueChoice(choice)
     });
+
+    // --- r20 · Aşama 2: ortak durum, görevler, günlük, kayıt ---------------
+    setupGameSystems();
 
     ensureInput();
     input?.setEnabled(false);
@@ -624,13 +648,176 @@ function ensureInput() {
   applyUserSettings();
 }
 
+/* ------------------------------------------------ r20 · Aşama 2 sistemleri */
+
+/**
+ * Ortak oyun durumu (kayıttan veya yeni), görev sistemi ve günlük arayüzünü
+ * kurar. Tek doğruluk kaynağı `gameState`'tir: para, envanter, ilişkiler ve
+ * görevler orada yaşar; arayüz yalnız çizer.
+ */
+function setupGameSystems() {
+  const storage = safeStorage();
+  gameState = loadState(storage, { npcIds: NPC_IDS }) ?? createGameState({ npcIds: NPC_IDS });
+
+  // NPC'lerin tanımlı başlangıç güveni (varsa) korunur; kayıt üstün gelir.
+  quests = createQuestSystem({
+    state: gameState,
+    clockMinutes: () => clock?.minutes ?? 0,
+    onChange: handleQuestChange
+  });
+
+  journal = createJournal({
+    root: document.getElementById('journal'),
+    offerRoot: document.getElementById('quest-offer'),
+    quests,
+    state: gameState,
+    onAccept: (id) => {
+      if (quests.accept(id)) {
+        const definition = quests.definitionOf(id);
+        hud.toast(`Görev kabul edildi: ${definition?.title ?? id}`, 3.2);
+        scheduleSave();
+      }
+      needsRender = true;
+    },
+    onDecline: (id) => {
+      quests.decline(id);
+      hud.toast('Görev şimdilik reddedildi — yarın tekrar sorabilirsin', 3);
+      scheduleSave();
+      needsRender = true;
+    },
+    onOpen: () => {
+      input?.setEnabled(false);
+      input?.releasePointer();
+      needsRender = true;
+    },
+    onClose: () => {
+      if (running && !map?.isOpen && !dialogue?.isOpen) {
+        input?.setEnabled(true);
+        if (!isCoarsePointer()) input?.requestPointerLock();
+      }
+      needsRender = true;
+    }
+  });
+
+  // Dokunmatik cihazda klavye yok: günlük ve çanta düğmeleri (mobil yatay).
+  document.getElementById('journal-button')?.addEventListener('click', () => {
+    if (dialogue?.isOpen) return;
+    journal?.toggle('active');
+    needsRender = true;
+  });
+  document.getElementById('bag-button')?.addEventListener('click', () => {
+    if (dialogue?.isOpen) return;
+    journal?.toggle('bag');
+    needsRender = true;
+  });
+
+  updateWallet();
+  window.addEventListener('beforeunload', saveGame);
+}
+
+function safeStorage() {
+  try {
+    // Erişim engelliyse (gizli mod) bellek içi yedek kullanılır: oyun çökmez.
+    const probe = '__yurt_probe__';
+    localStorage.setItem(probe, '1');
+    localStorage.removeItem(probe);
+    return localStorage;
+  } catch {
+    const memory = new Map();
+    return {
+      getItem: (key) => (memory.has(key) ? memory.get(key) : null),
+      setItem: (key, value) => memory.set(key, String(value)),
+      removeItem: (key) => memory.delete(key)
+    };
+  }
+}
+
+function saveGame() {
+  if (!gameState) return;
+  saveState(safeStorage(), gameState);
+}
+
+function scheduleSave() {
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(saveGame, 400);
+}
+
+/** Para ve aktif görev özetini HUD'a yazar. */
+function updateWallet() {
+  if (!gameState) return;
+  const activeQuest = quests?.active?.()[0] ?? null;
+  const label = activeQuest
+    ? `${activeQuest.title} · ${activeQuest.step}/${activeQuest.total}`
+    : 'Görev yok';
+  hud.setWallet(gameState.money, label);
+  journal?.refreshMoney?.();
+}
+
+/** Görev sistemi olayları → bildirim + kayıt + HUD. */
+function handleQuestChange(change) {
+  if (change.kind === 'progress') {
+    for (const id of change.completed ?? []) {
+      const definition = quests.definitionOf(id);
+      const reward = definition?.rewards?.money ?? 0;
+      hud.toast(
+        reward > 0
+          ? `Görev tamamlandı: ${definition?.title ?? id} · +${reward} ₺`
+          : `Görev tamamlandı: ${definition?.title ?? id}`,
+        3.6
+      );
+    }
+    for (const entry of change.progressed ?? []) {
+      if ((change.completed ?? []).includes(entry.id)) continue;
+      const definition = quests.definitionOf(entry.id);
+      hud.toast(`Görev güncellendi: ${definition?.title ?? entry.id} · ${entry.step}/${entry.total}`, 2.6);
+    }
+  }
+  updateWallet();
+  journal?.render?.();
+  scheduleSave();
+}
+
+/** Diyalog düğümüne görev tekliflerini ekler (görev kendiliğinden başlamaz). */
+function decorateNode(node, npcId) {
+  if (!node || !quests) return node;
+  const offers = quests.availableFor(npcId);
+  if (!offers.length) return node;
+  const choices = [...node.choices];
+  let nextKey = choices.length + 1;
+  for (const offer of offers.slice(0, 2)) {
+    choices.push({
+      index: choices.length,
+      key: String(nextKey++),
+      text: `Görev: ${offer.title}`,
+      next: null,
+      effect: null,
+      quest: offer.id
+    });
+  }
+  return { ...node, choices };
+}
+
 function startDialogue(npcId) {
   if (!npcs || !dialogue) return;
   npcs.beginTalk(npcId);
   const definition = npcById(npcId);
   const node = resolveDialogueNode(npcId, 'start', { clock: clock?.minutes ?? 0 });
   if (!node) return;
-  dialogue.open(node, { role: `${definition?.role ?? ''} · ${clock?.text() ?? ''}` });
+
+  // Konuşma bir olaydır: görev adımlarını ("X ile konuş") ilerletir ve günün
+  // ilk konuşmasında güveni biraz artırır (görev kilitleri böyle açılır).
+  if (gameState) {
+    quests?.notify({ kind: 'talk', target: npcId });
+    const talkFlag = `talked-${npcId}-${gameState.day}`;
+    if (!flagOf(gameState, talkFlag)) {
+      setFlag(gameState, talkFlag, true);
+      changeTrust(gameState, npcId, 2);
+      scheduleSave();
+    }
+    updateWallet();
+  }
+
+  dialogue.open(decorateNode(node, npcId), { role: `${definition?.role ?? ''} · ${clock?.text() ?? ''}` });
   needsRender = true;
 }
 
@@ -640,9 +827,21 @@ function handleDialogueChoice(choice) {
     dialogue?.close();
     return;
   }
+
+  // Görev teklifi: konuşma görevi başlatmaz; teklif paneli açılır, oyuncu karar verir.
+  if (choice.quest) {
+    const offered = quests?.offer(choice.quest);
+    dialogue?.close();
+    if (offered) journal?.showOffer(choice.quest);
+    needsRender = true;
+    return;
+  }
+
   if (choice.effect === 'buy') {
-    // Ekonomi Tur F'de gelecek; şimdilik yalnızca bilgi mesajı.
-    hud.toast('Simit + çay alındı — 9 ₺', 3);
+    purchaseFromVendor(npcId, [
+      { id: 'simit', count: 1 },
+      { id: 'cay', count: 1 }
+    ]);
   }
   if (!choice.next) {
     dialogue?.close();
@@ -657,9 +856,60 @@ function handleDialogueChoice(choice) {
   needsRender = true;
 }
 
+/**
+ * Satıcıdan alışveriş: fiyatlar ilişki + saat ile hesaplanır, para **kayıtlı
+ * durumdan** düşer, eşya envantere girer. Para yetmezse hiçbir şey değişmez.
+ */
+function purchaseFromVendor(npcId, items) {
+  if (!gameState) return { ok: false };
+  const minutes = clock?.minutes ?? 0;
+  const wants = items.map((item) => ({
+    ...item,
+    unit: priceFor(item.id, { state: gameState, vendor: npcId, minutes })
+  }));
+  const total = wants.reduce((sum, entry) => sum + (entry.unit ?? 0) * entry.count, 0);
+
+  if (!canAfford(gameState, total)) {
+    hud.toast(`Paran yetmiyor — ${total} ₺ gerekiyor, elinde ${gameState.money} ₺`, 3.4);
+    return { ok: false, reason: 'para' };
+  }
+  // Tek tek `buy` çağrısı: para, envanter ve ticaret istatistikleri tek yoldan güncellenir.
+  for (const entry of wants) {
+    const result = buyFn(gameState, { itemId: entry.id, vendor: npcId, price: entry.unit, count: entry.count });
+    if (!result.ok) {
+      hud.toast('Alışveriş tamamlanamadı', 2.8);
+      return result;
+    }
+    quests?.notify({ kind: 'trade', target: entry.id });
+    quests?.notify({ kind: 'item', target: entry.id });
+  }
+  hud.toast(`Alışveriş tamam — ${total} ₺ (kalan ${gameState.money} ₺)`, 3);
+  updateWallet();
+  journal?.render?.();
+  scheduleSave();
+  return { ok: true, total };
+}
+
+/** Envanterdeki bir eşyayı satıcıya satar (eşya çıkar, para girer). */
+function sellToVendor(npcId, itemId, count = 1) {
+  if (!gameState) return { ok: false };
+  const result = sell(gameState, { itemId, vendor: npcId, count, minutes: clock?.minutes ?? 0 });
+  if (result.ok) {
+    quests?.notify({ kind: 'trade', target: itemId });
+    hud.toast(`Satıldı: ${itemId} · +${result.price} ₺`, 2.6);
+    updateWallet();
+    journal?.render?.();
+    scheduleSave();
+  } else {
+    hud.toast('Satılamadı: envanterde yok ya da satılamaz', 2.8);
+  }
+  return result;
+}
+
 function interact() {
   if (!modelReady || !running || map?.isOpen) return;
   if (dialogue?.isOpen) return; // panel kendi 1–3/ESC tuşlarını yönetir
+  if (journal?.isOpen) return; // günlük açıkken dünya etkileşimi kapalı
   const forward = player.getForward(new THREE.Vector3());
 
   // 1) NPC konuşması (2.4 m ve bakış yönü)
@@ -681,6 +931,13 @@ function interact() {
     return;
   }
   hud.toast(closing ? `${door.label || 'Kapı'} kapatılıyor` : `${door.label || 'Kapı'} açılıyor`);
+  // Kapı/nesne etkileşimi görev adımı olabilir ("dolabı incele", "vanayı aç").
+  if (gameState && locator) {
+    const here = locator.locate(player.state.x, player.state.y, player.state.z);
+    const hereRoomId = here.room?.id ?? null;
+    quests?.notify({ kind: 'interact', target: hereRoomId, roomId: hereRoomId });
+    currentRoomId = hereRoomId;
+  }
   needsRender = true;
 }
 
@@ -834,6 +1091,25 @@ function loop(now) {
 
     const located = locator.locate(player.state.x, player.state.y, player.state.z);
     hud.setLocation(located.floorLabel, located.roomName);
+
+    // --- r20 · Aşama 2: oda ziyareti, gün dönümü, cüzdan ---------------
+    if (gameState) {
+      const roomId = located.room?.id ?? null;
+      if (roomId !== currentRoomId) {
+        currentRoomId = roomId;
+        if (roomId) quests?.notify({ kind: 'visit', target: roomId });
+      }
+      const minutesNow = clock?.minutes ?? 0;
+      if (lastClockMinutes !== null && minutesNow < lastClockMinutes) {
+        // Gece yarısı geçildi: günlük görevler tazelenir, kayıt düşülür.
+        advanceDay(gameState, 1);
+        scheduleSave();
+        hud.toast(`Gün ${gameState.day} — yeni günlük görevler açıldı`, 3);
+        journal?.render?.();
+      }
+      lastClockMinutes = minutesNow;
+      updateWallet();
+    }
 
     const forward = player.getForward(new THREE.Vector3());
     const nearNpc = dialogue?.isOpen ? null : npcs?.pick(player.position, forward);
