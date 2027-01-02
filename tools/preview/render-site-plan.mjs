@@ -28,6 +28,12 @@ const FIXTURE_FILE = 'data/osm/SAMPLE-fixture-r800.json';
 
 function loadSite() {
   const args = process.argv.slice(2);
+  const siteIndex = args.indexOf('--site');
+  if (siteIndex >= 0) {
+    // Hazır site modeli (ör. uydu görüntüsünden çıkarılmış komşuluk).
+    const site = JSON.parse(readFileSync(resolve(args[siteIndex + 1]), 'utf8'));
+    return { site, fixture: false, imagery: /satellite/.test(site?.meta?.source || '') };
+  }
   const fixtureIndex = args.indexOf('--fixture');
   if (fixtureIndex >= 0) {
     const raw = JSON.parse(readFileSync(resolve(FIXTURE_FILE), 'utf8'));
@@ -36,10 +42,18 @@ function loadSite() {
   return { site: SITE_DATA, fixture: false };
 }
 
-const positional = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
+// Bayrak değerlerini atlayarak ilk serbest argümanı çıktı yolu say.
+const argv = process.argv.slice(2);
+const VALUE_FLAGS = new Set(['--site', '--fixture']);
+const positional = [];
+for (let i = 0; i < argv.length; i += 1) {
+  if (VALUE_FLAGS.has(argv[i])) { i += 1; continue; }
+  if (argv[i].startsWith('--')) continue;
+  positional.push(argv[i]);
+}
 const OUT = positional[0] || 'docs/onizleme/site-plani.png';
 
-const { site, fixture } = loadSite();
+const { site, fixture, imagery } = loadSite();
 const world = buildExteriorWorld(site);
 
 /* ------------------------------------------------------------------ tuval */
@@ -110,6 +124,7 @@ const COLORS = {
   grass: [150, 190, 132],
   pitch: [126, 168, 196],
   park: [166, 200, 146],
+  road: [176, 176, 174],
   forest: [110, 156, 110],
   water: [120, 160, 200],
   wall: [86, 80, 74],
@@ -171,9 +186,13 @@ for (const b of world.buildings) {
   rect(toX(b.bounds.minX), toY(b.bounds.minZ), toX(b.bounds.maxX), toY(b.bounds.maxZ), tinted);
   // çatı çizgisi
   rect(toX(b.bounds.minX) + 1, toY(b.bounds.minZ) + 1, toX(b.bounds.maxX) - 1, toY(b.bounds.maxZ) - 1, [255, 255, 255], 0.12);
-  const label = `${b.height}M${b.provisional ? '*' : ''}`;
-  if (b.bounds.maxX - b.bounds.minX > 12) {
-    text(label, toX(b.bounds.minX) + 3, toY(b.bounds.minZ) + 3, [40, 38, 36], 1);
+  // Görüntüden çıkarılan veride yüzlerce bina var → etiket yerine yükseklik
+  // sınıfına göre kenar tonu kullanılır (okunabilirlik).
+  const widthM = b.bounds.maxX - b.bounds.minX;
+  if (imagery) {
+    if (b.height >= 15) rect(toX(b.bounds.minX), toY(b.bounds.minZ), toX(b.bounds.maxX), toY(b.bounds.maxZ), [90, 70, 120], 0.25);
+  } else if (widthM > 12) {
+    text(`${b.height}M${b.provisional ? '*' : ''}`, toX(b.bounds.minX) + 3, toY(b.bounds.minZ) + 3, [40, 38, 36], 1);
   }
 }
 
@@ -204,8 +223,10 @@ for (const poi of world.pois) {
 text('DIS DUNYA SITE PLANI', MARGIN, 24, [32, 30, 28], 3);
 const subtitle = fixture
   ? 'ORNEK VERI - GERCEK DEGIL (test fiksturu)'
-  : `OSM: ${world.status === 'ready' ? 'veri var' : 'VERI YOK'}`;
-text(subtitle, MARGIN, 58, fixture ? [168, 60, 40] : [90, 86, 80], 2);
+  : imagery
+    ? 'UYDU GORUNTUSUNDEN TURETILDI - YAKLASIK - OSM DEGIL'
+    : `OSM: ${world.status === 'ready' ? 'veri var' : 'VERI YOK'}`;
+text(subtitle, MARGIN, 58, fixture ? [168, 60, 40] : imagery ? [150, 90, 30] : [90, 86, 80], 2);
 
 if (world.status !== 'ready') {
   text('HARITA VERISI INDIRILEMEDI - GEOMETRI URETILMEDI', MARGIN, HEIGHT / 2 - 20, [150, 60, 40], 3);
@@ -226,8 +247,11 @@ hline(nx - 8, nx + 8, HEIGHT - 70, [70, 66, 60], 2);
 segment(nx, HEIGHT - 90, nx, HEIGHT - 60, [70, 66, 60], 2);
 text('K', nx - 3, HEIGHT - 46, [70, 66, 60], 1);
 
-// atıf
-text(SITE.attribution.text.replace('©', ''), MARGIN, HEIGHT - 26, [110, 106, 100], 1);
+// atıf — kaynağa göre (OSM verisi ile uydu türetimi karıştırılmaz)
+const attribution = imagery
+  ? 'UYDU GORUNTUSUNDEN TURETILMIS YAKLASIK AYAK IZLERI - OSM VERISI DEGIL'
+  : SITE.attribution.text.replace('©', '');
+text(attribution, MARGIN, HEIGHT - 26, imagery ? [150, 90, 30] : [110, 106, 100], 1);
 
 // özet
 const summary = world.status === 'ready'
