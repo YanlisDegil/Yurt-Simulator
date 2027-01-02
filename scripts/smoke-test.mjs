@@ -113,6 +113,8 @@ const REQUIRED = [
   'tools/preview/render-rt.mjs',
   'tools/preview/views-rt-r19.json',
   'docs/onizleme/rt-r19-yol-izleyici.png',
+  'docs/onizleme/npc-r22-dagilim.png',
+  'tools/preview/render-npc-poses-r22.mjs',
   'public/models/hdri/sky.hdr',
   'vendor/three/LICENSE',
   'denetim/index.html',

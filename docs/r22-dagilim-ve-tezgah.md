@@ -122,10 +122,27 @@ Sefa diyaloğunda iki giriş var: "Tezgâha bakayım (alışveriş)" ve "Fiyatla
 yüksek, pazarlık var mı?" → ikisi de tezgâhı açar. Diyalogdaki hızlı "simit + çay"
 seçeneği (tek tuşla alışveriş) korundu.
 
-## 6. Doğrulama
+## 6. Görsel kanıt
+
+`docs/onizleme/npc-r22-dagilim.png` — `node tools/preview/render-npc-poses-r22.mjs`
+ile üretilen yazılımsal rasterizer çıktısı (tarayıcı/GPU yok, gölge ve ton
+eşlemesi yok → **duruş/kıyafet kanıtı**, oyun içi görüntünün birebir kopyası değil):
+
+| Panel | Karakter | Ne gösteriyor |
+|---|---|---|
+| 1 | Sefa (12:00) | hafif uzun dalgalı saç (omuz hizası), önlük, sıvalı kol, kol saati |
+| 2 | Kemal (18:40) | kısa kollu tişört, kot pantolon, koridorda ayakta |
+| 3 | Bülent Kaya (07:00) | ceket + gözlük + kır saç, koridorda nöbette |
+| 4 | Semih (19:30) | **oturuyor** — sandalyede, ayaklar yerde, eller uyluk üstünde |
+| 5 | Kemal (23:45) | **yatıyor** — yatakta, şilte 0.55 m, gövde uzanmış |
+
+Panel 4–5'te sandalye/şilte kutuları yalnız önizleme dolgusudur; oyun içinde
+mobilyayı dünya çizer.
+
+## 7. Doğrulama
 
 ```
-npm test          # 472 test (26 yeni)
+npm test          # 467 test (21 yeni)
 npm run data:seats   # üretilmiş koltuk verisi güncel mi?
 npm run verify       # repo + plan + kanıt + veri + test + varlık + build + smoke
 ```
@@ -140,7 +157,7 @@ Yeni test dosyaları:
 - `tests/unit/trade.test.mjs` — taban fiyat, deterministik pazarlık, teklif,
   tezgâh görünümü.
 
-## 7. Bilinen sınırlar
+## 8. Bilinen sınırlar
 
 `docs/known-gaps.md` → "r22 — dağılım, oturma/yatma ve tezgâh" bölümü: elle tutma
 animasyonu yok, pazarlık hafızası günler arasında tutulmuyor, dinamik yeniden

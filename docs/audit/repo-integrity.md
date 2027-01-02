@@ -1,22 +1,24 @@
 # Depo bütünlüğü denetimi (ALAN 02)
 
-Üretim: 2027-01-02T07:40:17.647Z · betik: `scripts/repo-integrity.mjs`
+Üretim: 2027-01-02T07:46:25.966Z · betik: `scripts/repo-integrity.mjs`
 
 ## Git durumu
 
 ```
 branch: arena/81c11245-yurt-simulator
-head:   67a73d188684cf9750571e69f8e65334e0f179ad
+head:   8cc01d228761c73b717bfcdbe233983fa49a8680
 main:   d5c76abf1fc81da3fa81d52e1cab4d85ce4b96ae
 ```
 
 ### git status --porcelain
 
 ```
-M src/data/room-seats.js
- M src/game/npc-system.js
- M tests/unit/npc-seating.test.mjs
- M tools/data/build-room-seats.mjs
+M docs/audit/repo-integrity.md
+ M docs/r22-dagilim-ve-tezgah.md
+ M scripts/smoke-test.mjs
+ M src/world/npc-geometry.js
+?? docs/onizleme/npc-r22-dagilim.png
+?? tools/preview/render-npc-poses-r22.mjs
 ```
 
 ## Sürüm karşılaştırması
@@ -31,3 +33,4 @@ M src/data/room-seats.js
 ## Bulgular
 
 - ✔ hata yok
+- ⚠ izlenmeyen dosya var — commit öncesi gözden geçir

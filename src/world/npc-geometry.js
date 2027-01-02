@@ -1010,9 +1010,13 @@ function hairShapeParts(style, headSize, hair, skin) {
       return [
         cap,
         { shape: 'ellipsoid', mat: hair, c: [0, Hh * 0.66, -D * 0.34], r: [W * 0.5, Hh * 0.3, D * 0.26] },
-        { shape: 'ellipsoid', mat: hair, c: [0, Hh * 0.3, -D * 0.42], r: [W * 0.46, Hh * 0.3, D * 0.22] },
-        { shape: 'ellipsoid', mat: hair, c: [-W * 0.3, Hh * 0.36, -D * 0.3], r: [W * 0.16, Hh * 0.28, D * 0.22] },
-        { shape: 'ellipsoid', mat: hair, c: [W * 0.3, Hh * 0.36, -D * 0.3], r: [W * 0.16, Hh * 0.28, D * 0.22] },
+        // Ense kütlesi omuz hizasına iner (çene altı ≈ 0.55·Hh aşağı)
+        { shape: 'ellipsoid', mat: hair, c: [0, Hh * 0.12, -D * 0.44], r: [W * 0.5, Hh * 0.36, D * 0.24] },
+        { shape: 'ellipsoid', mat: hair, c: [-W * 0.34, Hh * 0.16, -D * 0.26], r: [W * 0.14, Hh * 0.34, D * 0.2] },
+        { shape: 'ellipsoid', mat: hair, c: [W * 0.34, Hh * 0.16, -D * 0.26], r: [W * 0.14, Hh * 0.34, D * 0.2] },
+        // Dalgalı uçlar: iki yanda hafif kıvrık tutamlar (asimetrik)
+        { shape: 'ellipsoid', mat: hair, c: [-W * 0.42, Hh * 0.02, -D * 0.12], r: [W * 0.1, Hh * 0.16, D * 0.13], rot: [0, 0, 0.22] },
+        { shape: 'ellipsoid', mat: hair, c: [W * 0.4, Hh * 0.06, -D * 0.2], r: [W * 0.1, Hh * 0.14, D * 0.12], rot: [0, 0, -0.18] },
         // Kakül: alından yana savrulan ince tabaka (göz hattının üstünde kalır)
         { shape: 'ellipsoid', mat: hair, c: [-W * 0.12, Hh * 0.78, D * 0.26], r: [W * 0.34, Hh * 0.1, D * 0.16], rot: [0, 0, 0.3] },
         { shape: 'ellipsoid', mat: hair, c: [W * 0.2, Hh * 0.8, D * 0.2], r: [W * 0.2, Hh * 0.08, D * 0.14] },
