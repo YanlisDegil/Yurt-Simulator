@@ -73,6 +73,18 @@ node tools/preview/render-site-plan.mjs --site data/imagery/neighborhood.site.js
   docs/onizleme/mahalle-plani-r30.png
 ```
 
+## 4b. Motor tarafından tüketim kontrolü
+
+Veri r29'da yazılan dünya kurucusuna verildi (sahneye bağlanmadı, yalnız kurulum testi):
+
+```
+buildExteriorWorld(neighborhood.site.json)
+  → chunk 98 · bina 389 · collider 389 · yürünebilir yüzey 3221 · alan 3221
+```
+
+Yani ayak izleri ve yol şeritleri mevcut chunk/LOD/collider hattından geçiyor. Eksik olan tek
+şey bunun oynanabilir sahneye bağlanması.
+
 ## 5. Testler
 
 `tests/unit/imagery-extract.test.mjs` — 3 test: gri asfalt şeride dönüşür, kiremit çatı yola
