@@ -13,12 +13,14 @@ import assert from 'node:assert/strict';
 
 import { addItem, createGameState, itemCount, money } from '../../src/game/state.js';
 import {
+  bargainFloor,
   bargainTurn,
   basePrice,
   buy,
   createBargain,
   menuFor,
   priceFor,
+  shopFor,
   sell,
   sellableItems
 } from '../../src/game/trade.js';
@@ -148,4 +150,81 @@ test('menü: kantin eşyaları ve güncel fiyatlar', () => {
     assert.ok(entry.price >= 1);
   }
   assert.deepEqual(menuFor('bilinmeyen', { state, minutes: 0 }), []);
+});
+
+/* ------------------------------------------------- r22: pazarlık ve tezgâh */
+
+test('pazarlık tabanı: liste fiyatının altında, güven arttıkça düşer', () => {
+  const poor = stateWith(500, 0);
+  const friendly = stateWith(500, 100);
+  const list = priceFor('ingiliz-anahtari', { state: poor, vendor: 'sefa', minutes: 12 * 60 });
+  const lowFloor = bargainFloor('ingiliz-anahtari', { state: poor, vendor: 'sefa', minutes: 12 * 60 });
+  const highFloor = bargainFloor('ingiliz-anahtari', { state: friendly, vendor: 'sefa', minutes: 12 * 60 });
+  assert.ok(lowFloor < list, 'taban liste fiyatından düşük değil');
+  assert.ok(lowFloor >= 1);
+  assert.ok(highFloor < lowFloor, 'güven artınca taban düşmüyor');
+  assert.equal(bargainFloor('yok', { state: poor, vendor: 'sefa' }), null);
+});
+
+test('pazarlık: deterministik — yumuşak satıcı tabanın altına inmez', () => {
+  const state = stateWith(500, 40);
+  const session = createBargain({ itemId: 'el-feneri', state, vendor: 'sefa', minutes: 12 * 60 });
+  const soft = () => 0.01; // her ısrar başarılı
+  const first = bargainTurn(session, 'push', { state, minutes: 12 * 60, random: soft });
+  assert.equal(first.ok, true);
+  assert.ok(first.price < session.asked);
+  assert.ok(first.price >= session.floor, 'tabanın altına indi');
+  const second = bargainTurn(session, 'push', { state, minutes: 12 * 60, random: soft });
+  assert.ok(second.price >= session.floor);
+  // Israr güveni artırır (pazarlık muhabbeti), ısrar bitince oturum kapanır.
+  assert.equal(state.relationships.sefa.trust, 40 + 2);
+});
+
+test('pazarlık: başarısız ısrar fiyatı artırır ve güveni düşürür', () => {
+  const state = stateWith(500, 10);
+  const session = createBargain({ itemId: 'el-feneri', state, vendor: 'sefa', minutes: 12 * 60 });
+  const hard = () => 0.99; // ısrar tutmaz
+  const before = session.current;
+  const turn = bargainTurn(session, 'push', { state, minutes: 12 * 60, random: hard });
+  assert.equal(turn.ok, false);
+  assert.ok(turn.price > before, 'başarısız ısrar fiyatı artırmadı');
+  assert.equal(state.relationships.sefa.trust, 9);
+});
+
+test('pazarlık: kendi fiyatını söyleme — taban üstü kabul, altı karşı teklif', () => {
+  const state = stateWith(500, 40);
+  const session = createBargain({ itemId: 'ingiliz-anahtari', state, vendor: 'sefa', minutes: 12 * 60 });
+  const low = bargainTurn(session, 'offer', { state, minutes: 12 * 60, offer: 1 });
+  assert.equal(low.ok, false);
+  assert.equal(low.reason, 'karşı teklif');
+  assert.ok(session.current >= session.floor);
+  const accepted = bargainTurn(session, 'offer', { state, minutes: 12 * 60, offer: session.floor });
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.accepted, true);
+  assert.equal(session.state, 'settled');
+});
+
+test('pazarlık: iki tekliften sonra satıcı kararını verir', () => {
+  const state = stateWith(500, 0);
+  const session = createBargain({ itemId: 'ingiliz-anahtari', state, vendor: 'sefa', minutes: 12 * 60 });
+  bargainTurn(session, 'offer', { state, minutes: 12 * 60, offer: 1 });
+  const second = bargainTurn(session, 'offer', { state, minutes: 12 * 60, offer: 2 });
+  assert.equal(second.reason, 'teklif hakkı bitti');
+  assert.equal(session.state, 'settled');
+});
+
+test('tezgâh görünümü: menü, taban fiyat, satılabilirler, cüzdan ve güven', () => {
+  const state = stateWith(180, 60);
+  state.inventory = { pil: 2 };
+  const view = shopFor('sefa', { state, minutes: 12 * 60 });
+  assert.ok(view.items.length >= 3);
+  for (const item of view.items) {
+    assert.ok(item.price >= 1);
+    assert.ok(item.floor >= 1 && item.floor <= item.price);
+    assert.ok(item.note !== undefined);
+  }
+  assert.deepEqual(view.sellables.map((entry) => entry.id), ['pil']);
+  assert.equal(view.money, 180);
+  assert.equal(view.trust, 60);
+  assert.equal(shopFor('bilinmeyen', { state, minutes: 0 }).items.length, 0);
 });

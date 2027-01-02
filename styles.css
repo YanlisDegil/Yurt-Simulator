@@ -1150,6 +1150,71 @@ kbd,
   font-weight: 500;
 }
 
+/* --- r22: Sefa'nın tezgâhı (pazarlık paneli) ------------------------------- */
+
+.shop-card {
+  width: min(620px, 100%);
+}
+
+.shop-trust {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.shop-actions .journal-action {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.shop-bargain {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--panel-border);
+}
+
+.shop-bargain[hidden] {
+  display: none;
+}
+
+.shop-bargain-text {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text, #eef1f4);
+}
+
+.shop-bargain-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.shop-bargain-actions .journal-action {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.shop-offer-input {
+  width: 74px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text, #eef1f4);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (orientation: landscape) and (max-height: 460px) {
   .journal-card {
     max-height: 92vh;

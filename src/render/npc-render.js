@@ -263,6 +263,7 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       girth: definition.girth,
       colors: definition.colors,
       hairStyle: definition.hairStyle || 'short',
+      outfit: definition.outfit || {},
       headSize: head.dimensions
     });
 
@@ -370,7 +371,12 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       rotY: null,
       talking: 0,
       smile: definition.face?.smile ?? 0.2,
-      state: 'idle'
+      state: 'idle',
+      // r22 — kot karışımı: 0 = ayakta, 1 = tam oturuyor/yatıyor. Geçişler
+      // yumuşatılır; aksi hâlde sandalyeye ışınlanmış gibi görünür.
+      sitMix: 0,
+      lieMix: 0,
+      seat: null
     });
     group.add(root);
   }
@@ -398,6 +404,86 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
     }
   }
 
+  /**
+   * KOT — OTURMA VE YATMA (r22).
+   *
+   * Simülasyon yalnız "oturuyor" der; gövdeyi burada kurulur. Kalça, koltuğun
+   * yüzey yüksekliğine iner; uyluk yatay, baldır dikey kırılır, ayak yere basar.
+   * Yatakta ise **pelvis** −90° döner: gövde, bacaklar ve baş aynı düzlemde
+   * yatağa yayılır; temas gölgesi kapanır (gövde havada değil, yatakta).
+   *
+   * Geçişler `sitMix`/`lieMix` ile yumuşatılır: sandalyeye oturmak ~0.3 s sürer,
+   * ışınlanma yok. Ayakta dururken hiçbir şey değiştirilmez (IK sonucu korunur).
+   */
+  function applyPose(human, joints, { walking = false } = {}) {
+    const sit = human.sitMix;
+    const lie = human.lieMix;
+    const seat = human.seat;
+    const pelvis = human.pelvis;
+    const mixTo = (joint, target, mix) => {
+      if (joint) joint.rotation.x += (target - joint.rotation.x) * mix;
+    };
+
+    if (!seat || (sit < 0.002 && lie < 0.002)) {
+      if (pelvis) pelvis.rotation.x = 0;
+      human.contact.visible = true;
+      return;
+    }
+
+    const thighL = joints.get('thighLeft');
+    const thighR = joints.get('thighRight');
+    const shinL = joints.get('shinLeft');
+    const shinR = joints.get('shinRight');
+    const footL = joints.get('footLeft');
+    const footR = joints.get('footRight');
+    const armL = joints.get('armLeft');
+    const armR = joints.get('armRight');
+    const foreL = joints.get('forearmLeft');
+    const foreR = joints.get('forearmRight');
+    const torso = joints.get('torso');
+
+    if (pelvis) {
+      // Yatarken gövde yatağa yayılır; otururken kalça koltuk yüksekliğinde.
+      const hipY = lie > sit ? seat.y + 0.13 : seat.y + 0.035;
+      const hipMix = walking ? 0 : Math.max(sit, lie);
+      pelvis.position.y += (hipY - pelvis.position.y) * hipMix;
+      pelvis.rotation.x = -Math.PI / 2 * lie;
+    }
+
+    // Bacaklar
+    const sitting = sit >= lie;
+    if (sitting) {
+      mixTo(thighL, -1.48, sit);
+      mixTo(thighR, -1.48, sit);
+      mixTo(shinL, 1.46, sit);
+      mixTo(shinR, 1.46, sit);
+      mixTo(footL, -0.02, sit);
+      mixTo(footR, -0.02, sit);
+      // Eller uyluk üstünde
+      mixTo(armL, -0.42, sit);
+      mixTo(armR, -0.42, sit);
+      mixTo(foreL, -0.62, sit);
+      mixTo(foreR, -0.62, sit);
+      if (torso) torso.rotation.x += (0.06 - torso.rotation.x) * sit;
+    } else {
+      // Sırtüstü: bacaklar düz, kollar gövde yanında
+      mixTo(thighL, 0.04, lie);
+      mixTo(thighR, 0.04, lie);
+      mixTo(shinL, 0.08, lie);
+      mixTo(shinR, 0.08, lie);
+      mixTo(footL, 0, lie);
+      mixTo(footR, 0, lie);
+      mixTo(armL, 0.12, lie);
+      mixTo(armR, 0.12, lie);
+      mixTo(foreL, 0, lie);
+      mixTo(foreR, 0, lie);
+      if (torso) torso.rotation.x += (0 - torso.rotation.x) * lie;
+    }
+
+    // Temas gölgesi: yatan gövdenin altında disk görünmez.
+    human.contact.visible = lie < 0.5;
+  }
+
   function update(dt, { talkId = null, playerPosition = null } = {}) {
     const snapshots = system.list();
     let anyWalking = false;
@@ -405,16 +491,47 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       const snapshot = snapshots.find((entry) => entry.id === human.definition.id);
       if (!snapshot) continue;
       const { root, joints } = human;
-      root.position.set(snapshot.x, snapshot.y, snapshot.z);
+      // --- KOT (r22): oturan/yatan gövde sandalyeye/yatağa taşınır ------------
+      // Simülasyon konumu mobilyanın dışındaki boş noktadır; gövde burada, çizim
+      // katmanında koltuğa oturur. Yürürken hedef anında izlenir (kayma yok),
+      // otururken ~0.3 s'lik yumuşak geçişle taşınır.
+      const seat = snapshot.seat || null;
+      const seatPose = snapshot.pose === 'sit' || snapshot.pose === 'lie' ? snapshot.pose : 'stand';
+      const sitTarget = seatPose === 'sit' && seat ? 1 : 0;
+      const lieTarget = seatPose === 'lie' && seat ? 1 : 0;
+      const poseStep = dt * 3.4;
+      human.sitMix += clamp(sitTarget - human.sitMix, -poseStep, poseStep);
+      human.lieMix += clamp(lieTarget - human.lieMix, -poseStep, poseStep);
+      human.seat = seat;
+      const seated = Boolean(seat) && (sitTarget || lieTarget);
+      if (seated) {
+        if (human.seatX === undefined || human.lastSeatId !== snapshot.seatId) {
+          human.seatX = root.position.x;
+          human.seatZ = root.position.z;
+          human.lastSeatId = snapshot.seatId;
+        }
+        const blend = Math.min(1, Math.max(human.sitMix, human.lieMix) * 1.25);
+        root.position.set(
+          human.seatX + (seat.x - human.seatX) * blend,
+          snapshot.y,
+          human.seatZ + (seat.z - human.seatZ) * blend
+        );
+      } else {
+        root.position.set(snapshot.x, snapshot.y, snapshot.z);
+        human.seatX = snapshot.x;
+        human.seatZ = snapshot.z;
+        human.lastSeatId = null;
+      }
       // Yön yumuşatması (r15): `npc-system` rotY'yi anında atıyordu; 180°'lik bir
       // dönüş tek karede gövdeyi sıçratıyor, yerdeki ayakları da ~0.3 m savuruyordu.
       // Açısal hız π rad/s (180°/s) ile sınırlanır → dönüş ~1 s, ayak kayması
       // kare başına ≤ 3 cm. Bacaklar yalnız sagittal düzlemde döndüğü için ayak
       // dönüşe karşı bükülemez; kalan kayma gerçek bir insanın "adım dönüşü"dür.
+      const yawTarget = seated && seat && Math.max(human.sitMix, human.lieMix) > 0.55 ? seat.rotY : snapshot.rotY || 0;
       if (human.rotY === null || !Number.isFinite(human.rotY)) {
-        human.rotY = snapshot.rotY || 0;
+        human.rotY = yawTarget;
       } else {
-        const delta = normalizeAngle((snapshot.rotY || 0) - human.rotY);
+        const delta = normalizeAngle(yawTarget - human.rotY);
         const maxStep = IK_LIMITS.turnRate * dt;
         human.rotY = normalizeAngle(human.rotY + clamp(delta, -maxStep, maxStep));
       }
@@ -576,6 +693,9 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
         if (hairJoint) hairJoint.rotation.set(0, 0, 0);
       }
 
+      // --- KOT UYGULAMASI: oturma / yatma -----------------------------------
+      applyPose(human, joints, { walking });
+
       // Konuşma + ifade
       const isTalking = talkId === human.definition.id;
       human.talking += ((isTalking ? 1 : 0) - human.talking) * Math.min(1, dt * 8);
@@ -583,7 +703,7 @@ export function createNpcVisuals({ scene, materials, system, quality }) {
       if (playerPosition) {
         distance = Math.hypot(playerPosition.x - snapshot.x, playerPosition.z - snapshot.z);
       }
-      if (isTalking && playerPosition) {
+      if (isTalking && playerPosition && !seated) {
         root.rotation.y = Math.atan2(playerPosition.x - snapshot.x, playerPosition.z - snapshot.z);
       }
 

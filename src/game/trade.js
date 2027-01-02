@@ -53,6 +53,21 @@ export function priceFor(itemId, { state = null, vendor = null, side = 'buy', mi
   return Math.max(1, Math.round(raw));
 }
 
+/**
+ * Pazarlığın taban fiyatı: satıcının **kabul edebileceği en düşük** tutar.
+ * Taban; güven arttıkça düşer, teneffüste (kalabalık) yükselir. Hiçbir pazarlık
+ * bu tutarın altına inemez — Sefa kurnazdır, zararına satmaz.
+ */
+export function bargainFloor(itemId, { state = null, vendor = null, minutes = 0, count = 1 } = {}) {
+  const list = priceFor(itemId, { state, vendor, side: 'buy', minutes, count });
+  if (list === null) return null;
+  if (list === 0) return 0;
+  const trust = vendor && state ? trustOf(state, vendor) : 0;
+  // Güven 0 → liste fiyatının %82'si, güven 100 → %68'i.
+  const ratio = 0.82 - (trust / 100) * 0.14;
+  return Math.max(1, Math.round(list * ratio));
+}
+
 /** Pazarlık oturumu: 2 tur sonuç üretir, 3. turda karar kesinleşir. */
 export function createBargain({ itemId, state, vendor, minutes = 0, count = 1 } = {}) {
   const start = priceFor(itemId, { state, vendor, side: 'buy', minutes, count });
@@ -63,65 +78,147 @@ export function createBargain({ itemId, state, vendor, minutes = 0, count = 1 } 
     count,
     asked: start,
     current: start,
+    floor: bargainFloor(itemId, { state, vendor, minutes, count }),
     round: 0,
     state: 'open', // open | settled | walked
-    history: [start]
+    mood: 'neutral', // neutral | soft | annoyed
+    offers: 0,
+    history: [start],
+    lastMessage: 'Fiyat bu. Pazarlık var mı?'
   };
 }
 
 /**
  * Pazarlık hamlesi.
- * - `push`: "biraz indir" — 2 turda en fazla %12 indirim; başarısızsa +%6 zam.
- * - `walk`: çekip gitme tehdidi — risk; satıcı yumuşarsa −%15, sertleşirse
- *   oturum kapanır (`walked`) ve fiyat artar.
+ * - `push`: "biraz indir" — 2 turda en fazla %14 indirim; başarısızsa +%5 zam.
+ *   Taban fiyatın altına inilmez. Üçüncü ısrar oturumu kapatır (settled).
+ * - `walk`: çekip gitme tehdidi — satıcı yumuşarsa −%15, sertleşirse `walked`.
+ * - `offer`: oyuncu **kendi fiyatını** söyler (₺). Tabanın altındaysa satıcı
+ *   karşı teklif verir; iki tekliften sonra oturum kapanır.
  * - `accept`: mevcut fiyatı kabul et (satın alma çağıran tarafta yapılır).
+ *
+ * `random` enjekte edilebilir: testler deterministik çalışır.
  */
-export function bargainTurn(session, move, { state, minutes = 0 } = {}) {
-  if (!session || session.state !== 'open') return { ok: false, reason: 'kapalı', session };
+export function bargainTurn(session, move, { state, minutes = 0, random = Math.random, offer = null } = {}) {
+  if (!session || session.state !== 'open') {
+    return { ok: false, reason: 'kapalı', message: 'Bu pazarlık kapandı.', session };
+  }
   const trust = trustOf(state, session.vendor);
   // Pazarlık yeteneği: güven + saat. 0…1 arası.
   const skill = Math.max(0.05, Math.min(0.95, trust / 120 + (windowAt(minutes).id === 'break' ? 0.05 : 0.2)));
+  const floor = session.floor ?? 1;
+  const clampPrice = (value) => Math.max(floor, Math.max(1, Math.round(value)));
 
   if (move === 'accept') {
     session.state = 'settled';
-    return { ok: true, accepted: true, price: session.current, session };
+    session.lastMessage = `${session.current} ₺'ye anlaştık.`;
+    return { ok: true, accepted: true, price: session.current, message: session.lastMessage, session };
   }
 
   if (move === 'push') {
     session.round += 1;
-    const discount = 0.06 + skill * 0.08; // %6…%14
     if (session.round > 2) {
       // Israr fiyatı yükseltir.
-      session.current = Math.round(session.current * 1.04);
+      session.current = clampPrice(session.current * 1.04);
       session.state = 'settled';
-      return { ok: false, reason: 'sıkıldı', price: session.current, session };
+      session.mood = 'annoyed';
+      session.lastMessage = `Israr ettin, fiyat ${session.current} ₺. Başka bir şey?`;
+      return { ok: false, reason: 'sıkıldı', price: session.current, message: session.lastMessage, session };
     }
-    if (Math.random() < 0.25 + skill * 0.5) {
-      session.current = Math.max(1, Math.round(session.current * (1 - discount)));
+    if (random() < 0.3 + skill * 0.5) {
+      const discount = 0.05 + skill * 0.09;
+      session.current = clampPrice(session.current * (1 - discount));
+      session.mood = 'soft';
       session.history.push(session.current);
-      return { ok: true, price: session.current, session };
+      if (state) changeTrust(state, session.vendor, 1);
+      session.lastMessage = `Tamam, ${session.current} ₺ olsun.`;
+      return { ok: true, price: session.current, message: session.lastMessage, session };
     }
-    session.current = Math.round(session.current * 1.05);
+    session.current = clampPrice(session.current * 1.05);
+    session.mood = 'annoyed';
     session.history.push(session.current);
-    return { ok: false, reason: 'pazarlık tutmadı', price: session.current, session };
+    if (state) changeTrust(state, session.vendor, -1);
+    session.lastMessage = `Yok kardeşim, ${session.current} ₺. Maliyet bu.`;
+    return { ok: false, reason: 'pazarlık tutmadı', price: session.current, message: session.lastMessage, session };
   }
 
   if (move === 'walk') {
     session.round += 1;
-    const softens = Math.random() < 0.35 + skill * 0.4;
-    if (softens) {
-      session.current = Math.max(1, Math.round(session.current * 0.85));
+    if (random() < 0.35 + skill * 0.4) {
+      session.current = clampPrice(session.current * 0.87);
       session.state = 'settled';
+      session.mood = 'soft';
       session.history.push(session.current);
-      return { ok: true, reason: 'satıcı yumuşadı', price: session.current, session };
+      if (state) changeTrust(state, session.vendor, 1);
+      session.lastMessage = `Dur, gitme. ${session.current} ₺ — son.`;
+      return { ok: true, reason: 'satıcı yumuşadı', price: session.current, message: session.lastMessage, session };
     }
-    session.current = Math.round(session.current * 1.02);
+    session.current = clampPrice(session.current * 1.02);
     session.state = 'walked';
+    session.mood = 'annoyed';
     session.history.push(session.current);
-    return { ok: false, reason: 'satıcı bırakmadı', price: session.current, session };
+    if (state) changeTrust(state, session.vendor, -1);
+    session.lastMessage = 'Buyur, kapı orada. Fiyat değişmedi.';
+    return { ok: false, reason: 'satıcı bırakmadı', price: session.current, message: session.lastMessage, session };
   }
 
-  return { ok: false, reason: 'bilinmeyen hamle', session };
+  if (move === 'offer') {
+    const wanted = Math.round(Number(offer));
+    if (!Number.isFinite(wanted) || wanted < 1) {
+      session.lastMessage = 'Kaç lira vereceksin? Bir sayı söyle.';
+      return { ok: false, reason: 'geçersiz teklif', price: session.current, message: session.lastMessage, session };
+    }
+    session.offers += 1;
+    session.history.push(wanted);
+    if (wanted >= floor && wanted <= session.current) {
+      session.current = wanted;
+      session.state = 'settled';
+      session.mood = 'soft';
+      if (state) changeTrust(state, session.vendor, 1);
+      session.lastMessage = `${wanted} ₺'ye tamam, al bakalım.`;
+      return { ok: true, accepted: true, price: session.current, message: session.lastMessage, session };
+    }
+    if (session.offers >= 2) {
+      session.state = 'settled';
+      session.mood = 'annoyed';
+      session.lastMessage = `Bu kadar teklif yeter. ${session.current} ₺, alırsan al.`;
+      return { ok: false, reason: 'teklif hakkı bitti', price: session.current, message: session.lastMessage, session };
+    }
+    // Karşı teklif: oyuncunun teklifi ile mevcut fiyatın ortası (taban korunur).
+    const counter = clampPrice((Math.max(wanted, floor) + session.current) / 2);
+    session.current = counter;
+    if (state) changeTrust(state, session.vendor, -1);
+    session.lastMessage = wanted < floor
+      ? `O fiyata olmaz. ${counter} ₺ yapayım, son.`
+      : `${wanted} ₺ az. ${counter} ₺ olsun.`;
+    return { ok: false, reason: 'karşı teklif', price: session.current, message: session.lastMessage, session };
+  }
+
+  return { ok: false, reason: 'bilinmeyen hamle', message: 'Ne yapmak istediğini anlamadım.', session };
+}
+
+/**
+ * MAĞAZA PANELİ için tek çağrı: satıcının menüsü, oyuncunun satabilecekleri,
+ * para ve güven. Arayüz bu nesneyi çizer; fiyat mantığı burada kalır.
+ */
+export function shopFor(vendorId, { state, minutes = 0 } = {}) {
+  if (!state) return null;
+  const menu = menuFor(vendorId, { state, minutes });
+  return {
+    vendorId,
+    money: state.money,
+    trust: Math.round(trustOf(state, vendorId)),
+    phase: windowAt(minutes).id,
+    items: menu.map((entry) => ({
+      ...entry,
+      floor: bargainFloor(entry.id, { state, vendor: vendorId, minutes }),
+      note: ITEM_DEFINITIONS[entry.id]?.note ?? ''
+    })),
+    sellables: sellableItems(state).map((entry) => ({
+      ...entry,
+      name: ITEM_DEFINITIONS[entry.id]?.name ?? entry.id
+    }))
+  };
 }
 
 /**

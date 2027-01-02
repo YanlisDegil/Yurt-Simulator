@@ -54,6 +54,7 @@ import { createNpcVisuals } from '../render/npc-render.js';
 import { resolveDialogueNode, npcById, NPC_IDS } from '../world/npc-spec.js';
 import { createQuestSystem } from '../game/quests.js';
 import { createJournal } from '../ui/journal.js';
+import { createShop } from '../ui/shop.js';
 import {
   advanceDay,
   canAfford,
@@ -122,6 +123,7 @@ let shadowTimer = 0;
 let gameState = null;
 let quests = null;
 let journal = null;
+let shop = null;
 let currentRoomId = null;
 let saveTimer = 0;
 let lastClockMinutes = null;
@@ -699,6 +701,28 @@ function setupGameSystems() {
     }
   });
 
+  // r22 — Sefa'nın tezgâhı: pazarlık + alışveriş paneli.
+  shop = createShop({
+    root: document.getElementById('shop'),
+    state: gameState,
+    vendor: 'sefa',
+    clockMinutes: () => clock?.minutes ?? 0,
+    onBuy: (itemId, price) => purchaseFromVendor('sefa', [{ id: itemId, count: 1 }], { unit: price }),
+    onSell: (itemId) => sellToVendor('sefa', itemId, 1),
+    onOpen: () => {
+      input?.setEnabled(false);
+      input?.releasePointer();
+      needsRender = true;
+    },
+    onClose: () => {
+      if (running && !map?.isOpen && !dialogue?.isOpen && !journal?.isOpen) {
+        input?.setEnabled(true);
+        if (!isCoarsePointer()) input?.requestPointerLock();
+      }
+      needsRender = true;
+    }
+  });
+
   // Dokunmatik cihazda klavye yok: günlük ve çanta düğmeleri (mobil yatay).
   document.getElementById('journal-button')?.addEventListener('click', () => {
     if (dialogue?.isOpen) return;
@@ -837,6 +861,12 @@ function handleDialogueChoice(choice) {
     return;
   }
 
+  if (choice.effect === 'shop') {
+    dialogue?.close();
+    openShop(npcId);
+    needsRender = true;
+    return;
+  }
   if (choice.effect === 'buy') {
     purchaseFromVendor(npcId, [
       { id: 'simit', count: 1 },
@@ -860,12 +890,13 @@ function handleDialogueChoice(choice) {
  * Satıcıdan alışveriş: fiyatlar ilişki + saat ile hesaplanır, para **kayıtlı
  * durumdan** düşer, eşya envantere girer. Para yetmezse hiçbir şey değişmez.
  */
-function purchaseFromVendor(npcId, items) {
+function purchaseFromVendor(npcId, items, { unit = null } = {}) {
   if (!gameState) return { ok: false };
   const minutes = clock?.minutes ?? 0;
   const wants = items.map((item) => ({
     ...item,
-    unit: priceFor(item.id, { state: gameState, vendor: npcId, minutes })
+    // `unit` verilirse (pazarlıkta anlaşılan fiyat) liste fiyatı yerine o kullanılır.
+    unit: Number.isFinite(unit) ? unit : priceFor(item.id, { state: gameState, vendor: npcId, minutes })
   }));
   const total = wants.reduce((sum, entry) => sum + (entry.unit ?? 0) * entry.count, 0);
 
@@ -906,10 +937,20 @@ function sellToVendor(npcId, itemId, count = 1) {
   return result;
 }
 
+/** Tezgâhı açar: diyalogdan ya da tezgâhın önünde E'ye basınca. */
+function openShop(vendorId = 'sefa') {
+  if (!shop || !gameState) return false;
+  shop.open(vendorId);
+  hud.toast('Tezgâh açık — pazarlık yapabilirsin', 2.6);
+  needsRender = true;
+  return true;
+}
+
 function interact() {
   if (!modelReady || !running || map?.isOpen) return;
   if (dialogue?.isOpen) return; // panel kendi 1–3/ESC tuşlarını yönetir
   if (journal?.isOpen) return; // günlük açıkken dünya etkileşimi kapalı
+  if (shop?.isOpen) return; // tezgâh açıkken dünya etkileşimi kapalı
   const forward = player.getForward(new THREE.Vector3());
 
   // 1) NPC konuşması (2.4 m ve bakış yönü)

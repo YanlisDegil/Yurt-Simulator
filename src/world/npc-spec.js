@@ -1,70 +1,216 @@
 /**
- * NPC TANIMLARI — Tur D.
+ * NPC TANIMLARI — Tur D + r22 (rota, kıyafet, kot).
  *
  * Master prompt kuralları:
- *   • **Sefa** tek tüccar (kantin/satış).
+ *   • **Sefa** tek tüccar (kantin/satış), hafif uzun saçlı.
  *   • **Semih** etüt başkanı (etüt salonu, 19:00–21:30 programı).
  *   • **Kemal** öğrenci (oda ↔ etüt ↔ koridor).
  *
  * Bu dosya **veri**dir: görünüş, program durakları ve diyalog ağacı. Davranış
  * `src/game/npc-system.js`, çizim `src/render/npc-render.js` içinde.
+ *
+ * r22 değişiklikleri (kullanıcı isteği):
+ *   1. **Dağılım** — herkes aynı anda aynı yere gitmiyor: oda, etüt salonu,
+ *      koridor, çamaşır odası, sınıf arasında kişiye özel rota var
+ *      (`src/data/npc-rota.js`).
+ *   2. **Kot** — duraklar `otur` / `yat` / `ayakta` taşır; koordinatlar gerçek
+ *      mobilyadan türetilir, gövde havada durmaz.
+ *   3. **Kıyafet** — her karakterin kol boyu, yakası, katmanı, deseni ve
+ *      aksesuarı ayrı (`outfit`); Sefa'nın saçı `medium` (hafif uzun).
  */
 
 import { formatClock, windowAt } from '../game/clock.js';
+import { buildStations } from '../data/npc-rota.js';
 
 /**
- * Öğrenci kalıbı: odasında başlar, gün içinde odası ↔ koridor ↔ etüt arasında
- * dolaşır. Duraklar `homeRoomId` çevresinde türetilir; tek tek yazılmaz.
+ * Öğrenci rotası: faz → yer tarifi (`'oda:otur'`, `'etut:3'`, `'koridor:2'`…).
+ * Yer tarifleri ve kota çevrimi `src/data/npc-rota.js` içinde.
+ *
+ * Kural: aynı fazda iki öğrenci aynı koltuğa/pencereye düşmez. Bu yüzden
+ * etüt salonunun 10 sandalyesi, koridorun 12 penceresi ayrı ayrı dağıtılır.
+ */
+const STUDENT_ROTA = Object.freeze({
+  ali: {
+    _default: 'oda:otur',
+    morning: 'oda:otur',
+    breakfast: 'koridor:0',
+    school: 'oda:otur',
+    free: 'oda:otur',
+    'study-1': 'etut:1',
+    break: 'koridor:1',
+    'study-2': 'etut:3',
+    evening: 'oda:otur',
+    'lights-out': 'oda:yat'
+  },
+  hasan: {
+    _default: 'oda:otur',
+    morning: 'koridor:2',
+    breakfast: 'koridor:10',
+    school: 'etut:2',
+    free: 'oda:yat',
+    'study-1': 'etut:2',
+    break: 'etut:0',
+    'study-2': 'etut:4',
+    evening: 'oda:yat',
+    'lights-out': 'oda:yat'
+  },
+  'muhammet-talha': {
+    _default: 'oda:otur',
+    morning: 'koridor:3',
+    breakfast: 'koridor:7',
+    school: 'oda:otur',
+    free: 'etut:4',
+    'study-1': 'etut:4',
+    break: 'koridor:8',
+    'study-2': 'etut:1',
+    evening: 'oda:otur',
+    'lights-out': 'oda:yat'
+  },
+  omer: {
+    _default: 'oda:otur',
+    morning: 'oda:otur',
+    breakfast: 'koridor:6',
+    school: 'etut:0',
+    free: 'etut:0',
+    'study-1': 'etut:0',
+    break: 'koridor:2',
+    'study-2': 'etut:6',
+    evening: 'oda:otur',
+    'lights-out': 'oda:yat'
+  },
+  bayram: {
+    _default: 'oda:otur',
+    morning: 'oda:yat',
+    breakfast: 'koridor:4',
+    school: 'oda:yat',
+    free: 'camasir:otur',
+    'study-1': 'oda:otur',
+    break: 'koridor:3',
+    'study-2': 'oda:otur',
+    evening: 'oda:yat',
+    'lights-out': 'oda:yat'
+  },
+  suleyman: {
+    _default: 'oda:otur',
+    morning: 'oda:otur',
+    breakfast: 'koridor:2',
+    school: 'koridor:1',
+    free: 'koridor:1',
+    'study-1': 'etut:7',
+    break: 'koridor:11',
+    'study-2': 'etut:0',
+    evening: 'oda:otur',
+    'lights-out': 'oda:yat'
+  },
+  mahir: {
+    _default: 'oda:otur',
+    morning: 'koridor:4',
+    breakfast: 'koridor:1',
+    school: 'oda:otur',
+    free: 'koridor:8',
+    'study-1': 'oda:otur',
+    break: 'koridor:9',
+    'study-2': 'koridor:5',
+    evening: 'oda:yat',
+    'lights-out': 'oda:yat'
+  },
+  dogukan: {
+    _default: 'oda:otur',
+    morning: 'oda:otur',
+    breakfast: 'oda:otur',
+    school: 'etut:6',
+    free: 'etut:6',
+    'study-1': 'etut:6',
+    break: 'etut:4',
+    'study-2': 'etut:8',
+    evening: 'oda:otur',
+    'lights-out': 'oda:yat'
+  },
+  zekeriya: {
+    _default: 'oda:otur',
+    morning: 'oda:yat',
+    breakfast: 'oda:otur',
+    school: 'oda:yat',
+    free: 'oda:yat',
+    'study-1': 'etut:8',
+    break: 'etut:6',
+    'study-2': 'etut:7',
+    evening: 'oda:yat',
+    'lights-out': 'oda:yat'
+  },
+  efe: {
+    _default: 'oda:otur',
+    morning: 'koridor:6',
+    breakfast: 'koridor:3',
+    school: 'koridor:5',
+    free: 'etut:2',
+    'study-1': 'etut:9',
+    break: 'koridor:7',
+    'study-2': 'etut:9',
+    evening: 'oda:otur',
+    'lights-out': 'oda:yat'
+  },
+  rifat: {
+    _default: 'oda:otur',
+    morning: 'oda:otur',
+    breakfast: 'koridor:8',
+    school: 'etut:8',
+    free: 'oda:otur',
+    'study-1': 'oda:otur',
+    break: 'oda:otur',
+    'study-2': 'etut:5',
+    evening: 'oda:otur',
+    'lights-out': 'oda:yat'
+  }
+});
+
+/**
+ * Öğrenci kalıbı: rota tablosundan duraklarını alır, kişisel görünüşünü taşır.
+ * `bedIndex` odadaki yatağı belirler (aynı odada iki kişi aynı yatağa yatmaz).
  */
 function student({
   id,
   name,
   role = 'Öğrenci',
+  tag = 'ÖĞRENCİ',
   homeRoomId,
-  x,
-  z,
+  bedIndex = 0,
   height,
   girth,
   colors,
   face,
   hairStyle,
+  outfit,
   speed = 1.05,
   floorId = 'level-1',
   studyRoomId = 'l1-study',
   corridorId = 'level-1-corridor',
-  slot = 0
+  rota
 }) {
-  // Etüt salonunda herkes aynı noktaya yığılmasın: sıra hâlinde koridor boyunca
-  // dizilirler (masa sıralarının arasındaki boş şerit).
-  const studyZ = -5.9 + slot * 0.5;
   return {
     id,
     name,
     role,
-    tag: 'ÖĞRENCİ',
+    tag,
     height,
     girth,
     colors,
     face,
     hairStyle,
+    outfit,
     floorId,
     homeRoomId,
+    bedIndex,
     speed,
-    stations: {
-      _default: { roomId: homeRoomId, x, z, rotY: Math.PI / 2, label: 'odasında' },
-      morning: { roomId: homeRoomId, x, z, rotY: Math.PI / 2, label: 'odasında' },
-      breakfast: { roomId: corridorId, x: 0, z: 6.0, rotY: 0, label: 'kahvaltıya giderken' },
-      school: { roomId: homeRoomId, x, z, rotY: Math.PI / 2, label: 'odasında' },
-      free: { roomId: corridorId, x: 0, z: 2.0, rotY: Math.PI, label: 'koridorda' },
-      'study-1': { roomId: studyRoomId, x: 4.05, z: studyZ, rotY: Math.PI, label: 'etütte' },
-      break: { roomId: corridorId, x: 0, z: -1.0 + slot * 0.35, rotY: 0, label: 'koridorda' },
-      'study-2': { roomId: studyRoomId, x: 4.05, z: studyZ, rotY: Math.PI, label: 'etütte' },
-      evening: { roomId: homeRoomId, x, z, rotY: Math.PI / 2, label: 'odasında' },
-      'lights-out': { roomId: homeRoomId, x, z, rotY: Math.PI / 2, label: 'odasında' }
-    }
+    stations: buildStations(rota || STUDENT_ROTA[id] || { _default: 'oda:otur' }, {
+      homeRoomId,
+      floorId,
+      bedIndex,
+      studyRoomId,
+      corridorId
+    })
   };
 }
-
 
 /** Tüm duraklar aynı katta kalır: yürüyüş yolu koridordan geçer. */
 export const NPC_DEFINITIONS = Object.freeze([
@@ -76,29 +222,49 @@ export const NPC_DEFINITIONS = Object.freeze([
     height: 1.79,
     girth: 1.06,
     colors: {
-      skin: 'skinAlt',
-      hair: 'hair',
-      shirt: 'accent',
-      trousers: 'black',
+      skin: 'skinWarm',
+      hair: 'hairChestnut',
+      shirt: 'teeSand',
+      trousers: 'trousersBlack',
       shoes: 'shoes',
-      apron: 'paper'
+      apron: 'apronGreen'
     },
     face: { brow: 1.1, smile: 0.35, eye: 1.0 },
-    hairStyle: 'cap',
+    // KULLANICI (r22): "Sefa'nın saçları hafif uzun." Kep gitti, yerine ense ve
+    // şakaklarda hafif uzayan dalgalı saç geldi.
+    hairStyle: 'medium',
+    outfit: {
+      sleeve: 'rolled',
+      collar: 'polo',
+      layer: null,
+      pattern: 'plain',
+      accessories: ['watch', 'badge'],
+      shoeColor: 'shoes',
+      socks: 'sockBlack'
+    },
     floorId: 'ground',
     // KULLANICI YERLEŞİMİ (r20): 103 numaralı odada kalır (Sefa, Kemal, Semih,
     // Muhammet Talha). Gündüz kantinde çalışır — `stations` ground katta kalır.
     homeRoomId: 'l1-room-103',
+    bedIndex: 3,
     speed: 1.15,
-    /** program kimliği → durak */
-    stations: {
-      // ALAN 08: tezgâhın servis tarafı (kuzey), masa sıralarının dışında.
-      // Önceki koordinat (5.6, 1.6) bir masanın tam içine düşüyordu.
-      _default: { roomId: 'g-dining', x: 5.2, z: -6.2, rotY: 0, label: 'tezgâhın arkasında' },
-      break: { roomId: 'g-dining', x: 3.1, z: 3.0, rotY: Math.PI, label: 'tezgâhın önünde' },
-      evening: { roomId: 'g-dining', x: 3.1, z: 3.0, rotY: Math.PI, label: 'tezgâhın önünde' },
-      'lights-out': { roomId: 'g-dining', x: 5.2, z: -6.2, rotY: 0, label: 'kasada' }
-    }
+    /** program kimliği → durak (kantin tezgâhı; ground kat) */
+    stations: (() => {
+      const counter = { roomId: 'g-dining', x: 5.2, z: -6.2, rotY: 0, pose: 'stand', seat: null, label: 'tezgâhın arkasında' };
+      const front = { roomId: 'g-dining', x: 3.1, z: 3.0, rotY: Math.PI, pose: 'stand', seat: null, label: 'tezgâhın önünde' };
+      return {
+        _default: counter,
+        morning: counter,
+        breakfast: counter,
+        school: counter,
+        free: counter,
+        'study-1': counter,
+        break: front,
+        'study-2': counter,
+        evening: front,
+        'lights-out': counter
+      };
+    })()
   },
   {
     id: 'semih',
@@ -109,27 +275,43 @@ export const NPC_DEFINITIONS = Object.freeze([
     girth: 0.98,
     colors: {
       skin: 'skin',
-      hair: 'hairWarm',
-      shirt: 'shirt',
+      hair: 'hairDark',
+      shirt: 'shirtBlue',
       trousers: 'uniform',
       shoes: 'shoes',
       apron: 'uniformAlt'
     },
     face: { brow: 0.85, smile: 0.15, eye: 1.05 },
     hairStyle: 'buzz',
+    outfit: {
+      sleeve: 'long',
+      collar: 'shirt',
+      layer: 'sweater',
+      layerColor: 'uniformAlt',
+      pattern: 'plain',
+      accessories: ['watch', 'lanyard'],
+      socks: 'sockBlack'
+    },
     floorId: 'level-1',
     // 103 numaralı oda (kullanıcı yerleşimi); gündüz etüt salonunda görevli.
     homeRoomId: 'l1-room-103',
+    bedIndex: 1,
     speed: 1.0,
-    stations: {
-      // Etüt salonu 1. katta, merdivenin karşısında (kullanıcı tarifi).
-      _default: { roomId: 'l1-study', x: 4.2, z: -1.6, rotY: Math.PI / 2, label: 'etüt masasında' },
-      'study-1': { roomId: 'l1-study', x: 4.2, z: -1.6, rotY: Math.PI / 2, label: 'etüt masasında' },
-      break: { roomId: 'l1-study', x: 2.2, z: -3.0, rotY: 0, label: 'kapının yanında' },
-      'study-2': { roomId: 'l1-study', x: 4.2, z: -1.6, rotY: Math.PI / 2, label: 'etüt masasında' },
-      morning: { roomId: 'l1-stair-head', x: 2.0, z: -8.6, rotY: Math.PI, label: 'merdiven sahanlığında' },
-      'lights-out': { roomId: 'l1-room-103', x: -2.2, z: 8.4, rotY: Math.PI / 2, label: 'odasında (103)' }
-    }
+    stations: buildStations(
+      {
+        _default: 'etut:5',
+        morning: 'koridor:11',
+        breakfast: 'koridor:11',
+        school: 'etut:5',
+        free: 'etut:5',
+        'study-1': 'etut:5',
+        break: 'etut:9',
+        'study-2': 'etut:ayak2',
+        evening: 'oda:otur',
+        'lights-out': 'oda:yat'
+      },
+      { homeRoomId: 'l1-room-103', floorId: 'level-1', bedIndex: 1 }
+    )
   },
   {
     id: 'kemal',
@@ -140,27 +322,42 @@ export const NPC_DEFINITIONS = Object.freeze([
     girth: 0.92,
     colors: {
       skin: 'skinPale',
-      hair: 'hair',
-      shirt: 'uniformAlt',
-      trousers: 'black',
+      hair: 'hairBlack',
+      shirt: 'teeWhite',
+      trousers: 'trousersDenim',
       shoes: 'shoes',
       apron: 'shirt'
     },
     face: { brow: 1.0, smile: 0.5, eye: 1.0 },
     hairStyle: 'ponytail',
+    outfit: {
+      sleeve: 'short',
+      collar: 'tee',
+      layer: null,
+      pattern: 'plain',
+      accessories: ['earring'],
+      socks: 'socksWhite'
+    },
     floorId: 'level-1',
     // KULLANICI YERLEŞİMİ (r20): Kemal 101'den 103'e taşındı.
     homeRoomId: 'l1-room-103',
+    bedIndex: 0,
     speed: 1.25,
-    stations: {
-      _default: { roomId: 'l1-room-101', x: -5.4, z: 2.37, rotY: Math.PI, label: 'odasında' },
-      free: { roomId: 'level-1-corridor', x: 0, z: 3.2, rotY: Math.PI, label: 'koridorda' },
-      'study-1': { roomId: 'l1-study', x: 3.2, z: -0.4, rotY: Math.PI, label: 'etütte' },
-      'study-2': { roomId: 'l1-study', x: 1.65, z: -2.6, rotY: Math.PI / 2, label: 'etütte' },
-      break: { roomId: 'level-1-corridor', x: 0, z: 1.2, rotY: 0, label: 'koridorda' },
-      evening: { roomId: 'l1-room-101', x: -5.4, z: 2.37, rotY: Math.PI, label: 'odasında' },
-      'lights-out': { roomId: 'l1-room-101', x: -5.4, z: 2.37, rotY: Math.PI, label: 'odasında' }
-    }
+    stations: buildStations(
+      {
+        _default: 'etut:3',
+        morning: 'oda:otur',
+        breakfast: 'koridor:5',
+        school: 'oda:otur',
+        free: 'koridor:5',
+        'study-1': 'etut:3',
+        break: 'koridor:6',
+        'study-2': 'etut:2',
+        evening: 'oda:otur',
+        'lights-out': 'oda:yat'
+      },
+      { homeRoomId: 'l1-room-103', floorId: 'level-1', bedIndex: 0 }
+    )
   },
 
   // ---------------------------------------------------------------- r20: oda yerleşimi
@@ -178,12 +375,21 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Ali',
     role: 'Oda Arkadaşı',
     homeRoomId: 'l1-room-102',
-    x: -4.6, z: 5.6,
-    height: 1.76, girth: 1.0,
-    colors: { skin: 'skin', hair: 'hair', shirt: 'fabricBlue', trousers: 'uniform', shoes: 'shoes', apron: 'uniformAlt' },
+    bedIndex: 0,
+    height: 1.76,
+    girth: 1.0,
+    colors: { skin: 'skinWarm', hair: 'hairDark', shirt: 'teeGrey', trousers: 'trousersKhaki', shoes: 'shoes', apron: 'uniformAlt' },
     face: { brow: 0.95, smile: 0.6, eye: 1.0 },
     hairStyle: 'short',
-    slot: 0,
+    outfit: {
+      sleeve: 'short',
+      collar: 'tee',
+      pattern: 'stripe',
+      patternColor: 'teeWhite',
+      accessories: ['backpack'],
+      layerColor: 'jacketOlive',
+      socks: 'socksWhite'
+    },
     speed: 1.1
   }),
   student({
@@ -191,12 +397,20 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Hasan',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-102',
-    x: -3.4, z: 5.6,
-    height: 1.81, girth: 1.08,
-    colors: { skin: 'skinAlt', hair: 'hair', shirt: 'shirt', trousers: 'black', shoes: 'shoes', apron: 'accent' },
+    bedIndex: 1,
+    height: 1.81,
+    girth: 1.08,
+    colors: { skin: 'skin', hair: 'hairBlack', shirt: 'trackNavy', trousers: 'trousersBlack', shoes: 'shoes', apron: 'accent' },
     face: { brow: 1.15, smile: 0.25, eye: 1.0 },
     hairStyle: 'buzz',
-    slot: 1,
+    outfit: {
+      sleeve: 'long',
+      collar: 'tee',
+      pattern: 'stripe',
+      patternColor: 'teeWhite',
+      accessories: ['headphones'],
+      socks: 'sockBlack'
+    },
     speed: 0.95
   }),
   student({
@@ -204,12 +418,20 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Muhammet Talha',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-103',
-    x: -4.0, z: 8.95,
-    height: 1.74, girth: 0.94,
-    colors: { skin: 'skinPale', hair: 'hairWarm', shirt: 'uniform', trousers: 'black', shoes: 'shoes', apron: 'paper' },
+    bedIndex: 2,
+    height: 1.74,
+    girth: 0.94,
+    colors: { skin: 'skinPale', hair: 'hairChestnut', shirt: 'shirt', trousers: 'trousersBlack', shoes: 'shoes', apron: 'paper' },
     face: { brow: 0.9, smile: 0.45, eye: 1.05 },
     hairStyle: 'short',
-    slot: 2,
+    outfit: {
+      sleeve: 'long',
+      collar: 'shirt',
+      layer: 'cardigan',
+      layerColor: 'knitBeige',
+      accessories: ['glasses'],
+      socks: 'socksGrey'
+    },
     speed: 1.15
   }),
   student({
@@ -217,12 +439,20 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Ömer',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-101',
-    x: -5.9, z: 2.35,
-    height: 1.85, girth: 1.02,
-    colors: { skin: 'skin', hair: 'hair', shirt: 'uniformAlt', trousers: 'uniform', shoes: 'shoes', apron: 'shirt' },
+    bedIndex: 0,
+    height: 1.85,
+    girth: 1.02,
+    colors: { skin: 'skin', hair: 'hairDark', shirt: 'teeSand', trousers: 'trousersGrey', shoes: 'shoes', apron: 'shirt' },
     face: { brow: 1.05, smile: 0.4, eye: 0.95 },
     hairStyle: 'short',
-    slot: 3,
+    outfit: {
+      sleeve: 'short',
+      collar: 'tee',
+      layer: 'vest',
+      layerColor: 'jacketOlive',
+      accessories: ['watch', 'badge'],
+      socks: 'socksWhite'
+    },
     speed: 1.0
   }),
   student({
@@ -230,12 +460,19 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Bayram',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-101',
-    x: -5.0, z: 2.35,
-    height: 1.7, girth: 0.9,
-    colors: { skin: 'skinAlt', hair: 'hairWarm', shirt: 'paper', trousers: 'black', shoes: 'shoes', apron: 'uniform' },
+    bedIndex: 1,
+    height: 1.7,
+    girth: 0.9,
+    colors: { skin: 'skinAlt', hair: 'hairWarm', shirt: 'knitBeige', trousers: 'trousersBlack', shoes: 'shoes', apron: 'uniform' },
     face: { brow: 0.85, smile: 0.7, eye: 1.1 },
     hairStyle: 'buzz',
-    slot: 4,
+    outfit: {
+      sleeve: 'long',
+      collar: 'turtleneck',
+      pattern: 'plain',
+      accessories: [],
+      socks: 'socksGrey'
+    },
     speed: 1.2
   }),
   student({
@@ -243,12 +480,20 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Süleyman',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-101',
-    x: -4.1, z: 2.35,
-    height: 1.79, girth: 1.12,
-    colors: { skin: 'skinPale', hair: 'hair', shirt: 'uniform', trousers: 'black', shoes: 'shoes', apron: 'fabricBlue' },
+    bedIndex: 2,
+    height: 1.79,
+    girth: 1.12,
+    colors: { skin: 'skinPale', hair: 'hairGrey', shirt: 'hoodieGrey', trousers: 'trousersBlack', shoes: 'shoes', apron: 'fabricBlue' },
     face: { brow: 1.1, smile: 0.3, eye: 1.0 },
     hairStyle: 'short',
-    slot: 5,
+    outfit: {
+      sleeve: 'long',
+      collar: 'hoodie',
+      patternColor: 'teeGrey',
+      accessories: ['backpack'],
+      layerColor: 'hoodieGrey',
+      socks: 'sockBlack'
+    },
     speed: 0.9
   }),
   student({
@@ -256,12 +501,20 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Mahir',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-101',
-    x: -3.2, z: 2.35,
-    height: 1.68, girth: 0.88,
-    colors: { skin: 'skin', hair: 'hairWarm', shirt: 'accent', trousers: 'uniform', shoes: 'shoes', apron: 'paper' },
+    bedIndex: 3,
+    height: 1.68,
+    girth: 0.88,
+    colors: { skin: 'skinWarm', hair: 'hairAuburn', shirt: 'teeWhite', trousers: 'trousersDenim', shoes: 'shoes', apron: 'paper' },
     face: { brow: 0.95, smile: 0.55, eye: 1.0 },
     hairStyle: 'ponytail',
-    slot: 6,
+    outfit: {
+      sleeve: 'short',
+      collar: 'tee',
+      layer: 'jacket',
+      layerColor: 'jacketDenim',
+      accessories: ['earring'],
+      socks: 'socksWhite'
+    },
     speed: 1.25
   }),
   student({
@@ -269,12 +522,20 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Doğukan',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-106',
-    x: 2.1, z: 8.95,
-    height: 1.77, girth: 0.96,
-    colors: { skin: 'skinPale', hair: 'hair', shirt: 'shirt', trousers: 'black', shoes: 'shoes', apron: 'fabricBlue' },
+    bedIndex: 0,
+    height: 1.77,
+    girth: 0.96,
+    colors: { skin: 'skinPale', hair: 'hairBlack', shirt: 'trackRed', trousers: 'sweatGrey', shoes: 'shoes', apron: 'fabricBlue' },
     face: { brow: 1.0, smile: 0.5, eye: 1.0 },
     hairStyle: 'short',
-    slot: 7,
+    outfit: {
+      sleeve: 'long',
+      collar: 'tee',
+      pattern: 'stripe',
+      patternColor: 'teeWhite',
+      accessories: ['watch'],
+      socks: 'socksWhite'
+    },
     speed: 1.1
   }),
   student({
@@ -282,12 +543,19 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Zekeriya',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-106',
-    x: 3.1, z: 8.95,
-    height: 1.83, girth: 1.05,
-    colors: { skin: 'skinAlt', hair: 'hair', shirt: 'uniform', trousers: 'uniformAlt', shoes: 'shoes', apron: 'black' },
+    bedIndex: 1,
+    height: 1.83,
+    girth: 1.05,
+    colors: { skin: 'skinAlt', hair: 'hairAsh', shirt: 'knitGreen', trousers: 'trousersGrey', shoes: 'shoes', apron: 'black' },
     face: { brow: 1.2, smile: 0.2, eye: 0.95 },
     hairStyle: 'buzz',
-    slot: 8,
+    outfit: {
+      sleeve: 'long',
+      collar: 'turtleneck',
+      pattern: 'plain',
+      accessories: [],
+      socks: 'sockBlack'
+    },
     speed: 0.95
   }),
   student({
@@ -295,12 +563,20 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Efe',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-106',
-    x: 4.1, z: 8.95,
-    height: 1.72, girth: 0.91,
-    colors: { skin: 'skin', hair: 'hairWarm', shirt: 'fabricBlue', trousers: 'black', shoes: 'shoes', apron: 'paper' },
+    bedIndex: 2,
+    height: 1.72,
+    girth: 0.91,
+    colors: { skin: 'skin', hair: 'hairDark', shirt: 'shirtStripe', trousers: 'trousersDenim', shoes: 'shoes', apron: 'paper' },
     face: { brow: 0.9, smile: 0.65, eye: 1.05 },
     hairStyle: 'short',
-    slot: 9,
+    outfit: {
+      sleeve: 'long',
+      collar: 'shirt',
+      pattern: 'check',
+      patternColor: 'shirtBlue',
+      accessories: ['glasses'],
+      socks: 'socksGrey'
+    },
     speed: 1.2
   }),
   student({
@@ -308,12 +584,20 @@ export const NPC_DEFINITIONS = Object.freeze([
     name: 'Rıfat',
     role: 'Öğrenci',
     homeRoomId: 'l1-room-106',
-    x: 5.1, z: 8.95,
-    height: 1.75, girth: 0.99,
-    colors: { skin: 'skinPale', hair: 'hair', shirt: 'paper', trousers: 'uniform', shoes: 'shoes', apron: 'accent' },
+    bedIndex: 3,
+    height: 1.75,
+    girth: 0.99,
+    colors: { skin: 'skinPale', hair: 'hairChestnut', shirt: 'teeGrey', trousers: 'trousersKhaki', shoes: 'shoes', apron: 'accent' },
     face: { brow: 1.0, smile: 0.45, eye: 1.0 },
     hairStyle: 'bun',
-    slot: 10,
+    outfit: {
+      sleeve: 'long',
+      collar: 'tee',
+      layer: 'cardigan',
+      layerColor: 'cardiganBrown',
+      accessories: ['bracelet', 'badge'],
+      socks: 'socksWhite'
+    },
     speed: 1.05
   }),
   /**
@@ -321,6 +605,7 @@ export const NPC_DEFINITIONS = Object.freeze([
    *
    * Öğrenci kalıbıyla üretilmez: öğretmen odasında kalır, gündüz koridorda nöbet
    * tutar, etütte gözetmenlik yapar. Görev/diyalog tonu öğrencilerden farklıdır.
+   * r22: ceket + gözlük + kol düğmesi; saçı kırlaşmış, kotu ağırbaşlı.
    */
   {
     id: 'bulent-kaya',
@@ -332,33 +617,48 @@ export const NPC_DEFINITIONS = Object.freeze([
     girth: 1.0,
     colors: {
       skin: 'skin',
-      hair: 'hair',
+      hair: 'hairGrey',
       shirt: 'shirt',
-      trousers: 'black',
+      trousers: 'trousersBlack',
       shoes: 'shoes',
       apron: 'uniformAlt'
     },
     face: { brow: 1.2, smile: 0.15, eye: 1.0 },
     hairStyle: 'short',
+    outfit: {
+      sleeve: 'long',
+      collar: 'shirt',
+      layer: 'jacket',
+      layerColor: 'jacketNavy',
+      pattern: 'plain',
+      accessories: ['glasses', 'watch'],
+      shoeColor: 'shoes',
+      socks: 'sockBlack'
+    },
     floorId: 'level-1',
     homeRoomId: 'l1-teacher',
+    bedIndex: 0,
     speed: 0.9,
-    stations: {
-      _default: { roomId: 'l1-teacher', x: 1.8, z: 2.2, rotY: -Math.PI / 2, label: 'öğretmen odasında' },
-      morning: { roomId: 'level-1-corridor', x: 0, z: -2.4, rotY: Math.PI, label: 'koridorda nöbette' },
-      breakfast: { roomId: 'level-1-corridor', x: 0, z: 6.0, rotY: 0, label: 'kahvaltıya inerken' },
-      school: { roomId: 'l1-teacher', x: 1.8, z: 2.2, rotY: -Math.PI / 2, label: 'öğretmen odasında' },
-      free: { roomId: 'level-1-corridor', x: 0, z: 4.0, rotY: 0, label: 'koridorda nöbette' },
-      'study-1': { roomId: 'l1-study', x: 2.0, z: -3.0, rotY: 0, label: 'etütte gözetmen' },
-      break: { roomId: 'l1-teacher', x: 1.8, z: 2.2, rotY: -Math.PI / 2, label: 'öğretmen odasında' },
-      'study-2': { roomId: 'l1-study', x: 2.0, z: -3.0, rotY: 0, label: 'etütte gözetmen' },
-      evening: { roomId: 'l1-teacher', x: 1.8, z: 2.2, rotY: -Math.PI / 2, label: 'öğretmen odasında' },
-      'lights-out': { roomId: 'l1-teacher', x: 1.8, z: 2.2, rotY: -Math.PI / 2, label: 'öğretmen odasında' }
-    }
+    stations: buildStations(
+      {
+        _default: 'hoca:otur',
+        morning: 'koridor:0',
+        breakfast: 'koridor:9',
+        school: 'hoca:otur',
+        free: 'koridor:7',
+        'study-1': 'etut:ayak',
+        break: 'hoca:otur',
+        'study-2': 'etut:ayak',
+        evening: 'hoca:otur',
+        'lights-out': 'hoca:yat'
+      },
+      { homeRoomId: 'l1-teacher', floorId: 'level-1', bedIndex: 0 }
+    )
   },
   /**
    * SİNEM KURUTMAN — 12-A öğrencisi, yurt gazetesi/nöbet çizelgesi işleri (r20).
    * 2. katta kalır; görev ve hikâye bağlantısı `docs/hikaye-tasarimi.md`'de.
+   * r22: kardigan + yaka kartı; sınıfta masasında oturur.
    */
   {
     id: 'sinem-kurutman',
@@ -369,29 +669,42 @@ export const NPC_DEFINITIONS = Object.freeze([
     girth: 0.88,
     colors: {
       skin: 'skinPale',
-      hair: 'hairWarm',
-      shirt: 'fabricBlue',
-      trousers: 'black',
+      hair: 'hairAuburn',
+      shirt: 'shirtBlue',
+      trousers: 'trousersGrey',
       shoes: 'shoes',
       apron: 'paper'
     },
     face: { brow: 0.9, smile: 0.55, eye: 1.1 },
     hairStyle: 'ponytail',
+    outfit: {
+      sleeve: 'long',
+      collar: 'shirt',
+      layer: 'cardigan',
+      layerColor: 'knitBrown',
+      pattern: 'plain',
+      accessories: ['lanyard', 'badge', 'earring'],
+      socks: 'socksWhite'
+    },
     floorId: 'level-2',
     homeRoomId: 'l2-g12',
+    bedIndex: 0,
     speed: 1.1,
-    stations: {
-      _default: { roomId: 'l2-g12', x: 2.0, z: 3.0, rotY: -Math.PI / 2, label: '12-A’da masasında' },
-      morning: { roomId: 'l2-g12', x: 2.0, z: 3.0, rotY: -Math.PI / 2, label: '12-A’da' },
-      breakfast: { roomId: 'l2-g12', x: 2.0, z: 3.0, rotY: -Math.PI / 2, label: '12-A’da' },
-      school: { roomId: 'l2-g12', x: 2.0, z: 3.0, rotY: -Math.PI / 2, label: '12-A’da' },
-      free: { roomId: 'l2-study', x: -4.4, z: -2.9, rotY: Math.PI, label: 'etüt salonunda' },
-      'study-1': { roomId: 'l2-study', x: -4.4, z: -2.9, rotY: Math.PI, label: 'etütte' },
-      break: { roomId: 'l2-study', x: -3.5, z: -0.9, rotY: 0, label: 'etüt kapısında' },
-      'study-2': { roomId: 'l2-study', x: -4.4, z: -2.9, rotY: Math.PI, label: 'etütte' },
-      evening: { roomId: 'l2-g12', x: 2.0, z: 3.0, rotY: -Math.PI / 2, label: '12-A’da' },
-      'lights-out': { roomId: 'l2-g12', x: 2.0, z: 3.0, rotY: -Math.PI / 2, label: '12-A’da' }
-    }
+    stations: buildStations(
+      {
+        _default: 'sinif:0',
+        morning: 'sinif:0',
+        breakfast: 'sinif:2',
+        school: 'sinif:0',
+        free: 'etut:2',
+        'study-1': 'etut:3',
+        break: 'etut:5',
+        'study-2': 'etut:6',
+        evening: 'sinif:0',
+        'lights-out': 'sinif:0'
+      },
+      { homeRoomId: 'l2-g12', floorId: 'level-2', bedIndex: 0, studyRoomId: 'l2-study', corridorId: 'level-2-corridor' }
+    )
   }
 ]);
 
@@ -421,8 +734,10 @@ export const DIALOGUES = Object.freeze({
         return 'Hoş geldin. Kantin açık ama etüt saati, acele et.';
       },
       choices: [
+        { text: 'Tezgâha bakayım (alışveriş)', next: null, effect: 'shop' },
         { text: 'Bir simit + çay', next: 'satis', effect: 'buy' },
         { text: 'Bugün etüt nasıl geçiyor?', next: 'durum' },
+        { text: 'Fiyatlar biraz yüksek, pazarlık var mı?', next: 'pazarlik' },
         { text: 'Sonra uğrarım', next: null }
       ]
     },
@@ -445,6 +760,17 @@ export const DIALOGUES = Object.freeze({
       choices: [
         { text: 'Sağ ol Sefa', next: null },
         { text: 'Bir simit + çay', next: 'satis', effect: 'buy' }
+      ]
+    },
+    pazarlik: {
+      text: ({ clock }) => {
+        const phase = windowAt(clock).id;
+        if (phase === 'break') return 'Teneffüste herkes sırada, indirim yok. Sakin bir saatte gel, o zaman konuşuruz.';
+        return 'Pazarlık mala değil, muhabbete bağlı. Tezgâhı aç, fiyat söyle; kârıma bakmadan verecek değilim.';
+      },
+      choices: [
+        { text: 'Tezgâhı açalım', next: null, effect: 'shop' },
+        { text: 'Anladım, sağ ol', next: null }
       ]
     },
     semih: {

@@ -221,7 +221,8 @@ export function buildNpcGlb(npcId) {
   const segments = buildBodySegments({
     height: definition.height,
     girth: definition.girth,
-    colors: definition.colors
+    colors: definition.colors,
+    outfit: definition.outfit || {}
   });
   const body = mergeBody(segments);
   const writer = createWriter();

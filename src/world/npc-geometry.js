@@ -451,12 +451,55 @@ export function buildMorphTargets(positions, rx, ry, rz) {
  *
  * Bütçe: gövde < 6.000 üçgen (test: npc-face).
  */
+export const OUTFIT_SLEEVES = Object.freeze(['long', 'short', 'rolled']);
+export const OUTFIT_COLLARS = Object.freeze(['shirt', 'polo', 'tee', 'hoodie', 'turtleneck']);
+export const OUTFIT_LAYERS = Object.freeze([null, 'vest', 'cardigan', 'jacket', 'sweater']);
+export const OUTFIT_PATTERNS = Object.freeze(['plain', 'stripe', 'check']);
+export const OUTFIT_ACCESSORIES = Object.freeze([
+  'glasses',
+  'watch',
+  'lanyard',
+  'badge',
+  'headphones',
+  'backpack',
+  'headscarf',
+  'beanie',
+  'earring',
+  'bracelet'
+]);
+
+/**
+ * KIYAFET — her karakterin ayrı silueti (r22).
+ *
+ * Kullanıcı: "kişilere kıyafet detaylarını ekle, herkes farklı ve gerçekçi
+ * olsun." Kıyafet bir renk değil, **parça kümesi**dir: kol boyu, yaka biçimi,
+ * üstüne giyilen katman (yelek/kardigan/ceket), desen ve aksesuar (gözlük, saat,
+ * yaka kartı, sırt çantası, kulaklık). Burada tarif normalize edilir; bilinmeyen
+ * değer sessizce varsayılana düşer (kayıt/diyalog verisi çökertmez).
+ */
+export function normalizeOutfit(outfit = {}) {
+  const pick = (value, list, fallback) => (list.includes(value) ? value : fallback);
+  const accessories = Array.isArray(outfit.accessories) ? outfit.accessories : [];
+  return {
+    sleeve: pick(outfit.sleeve, OUTFIT_SLEEVES, 'long'),
+    collar: pick(outfit.collar, OUTFIT_COLLARS, 'shirt'),
+    layer: pick(outfit.layer ?? null, OUTFIT_LAYERS, null),
+    layerColor: typeof outfit.layerColor === 'string' ? outfit.layerColor : 'uniformAlt',
+    pattern: pick(outfit.pattern, OUTFIT_PATTERNS, 'plain'),
+    patternColor: typeof outfit.patternColor === 'string' ? outfit.patternColor : 'paper',
+    accessories: accessories.filter((entry) => OUTFIT_ACCESSORIES.includes(entry)),
+    shoeColor: typeof outfit.shoeColor === 'string' ? outfit.shoeColor : null,
+    socks: typeof outfit.socks === 'string' ? outfit.socks : 'socksWhite'
+  };
+}
+
 export function buildBodySegments({
   height = 1.78,
   girth = 1,
   colors = {},
   hairStyle = 'short',
-  headSize = { width: 0.19, height: 0.25, depth: 0.21 }
+  headSize = { width: 0.19, height: 0.25, depth: 0.21 },
+  outfit = {}
 } = {}) {
   const g = girth;
   const skin = colors.skin || 'skin';
@@ -466,6 +509,7 @@ export function buildBodySegments({
   const hair = colors.hair || 'hair';
   const apron = colors.apron || shirt;
   const style = HAIR_STYLES.includes(hairStyle) ? hairStyle : 'short';
+  const look = normalizeOutfit(outfit);
 
   // --- İskelet ölçüleri (insan oranları) ---
   const hipY = height * 0.52; // kalça eklemi
@@ -539,7 +583,18 @@ export function buildBodySegments({
         part('box', apron, [0, chestY - hipY - 0.02, 0.106 * g], { s: [0.14 * g, 0.26, 0.01] }),
         part('box', apron, [0, 0.01, 0.098 * g], { s: [0.185 * g, 0.26, 0.01] }),
         part('box', apron, [-0.058 * g, chestY - hipY + 0.115, 0.108 * g], { s: [0.022, 0.15, 0.008] }),
-        part('box', apron, [0.058 * g, chestY - hipY + 0.115, 0.108 * g], { s: [0.022, 0.15, 0.008] })
+        part('box', apron, [0.058 * g, chestY - hipY + 0.115, 0.108 * g], { s: [0.022, 0.15, 0.008] }),
+        // --- Kıyafet katmanı (r22): yelek / kardigan / ceket / kazak -----
+        ...outfitTorsoParts({
+          look,
+          shirt,
+          skin,
+          hipY,
+          shoulderY,
+          chestY,
+          waistY,
+          g
+        })
       ]
     },
     {
@@ -551,41 +606,31 @@ export function buildBodySegments({
     {
       name: 'hair',
       pivot: [0, headPivotY, 0],
-      parts: hairParts(style, hat, hair, skin)
+      parts: hairParts(style, hat, hair, skin, look.accessories)
     },
     {
       name: 'armLeft',
       pivot: [-shoulderX, shoulderY, 0],
-      parts: [
-        part('cyl', shirt, [0, -upperArm * 0.5, 0], { r: 0.045, rTop: 0.037, h: upperArm }),
-        // Kol ağzı
-        part('cyl', shirt, [0, -upperArm + 0.018, 0], { r: 0.038, rTop: 0.037, h: 0.026 })
-      ]
+      parts: sleeveParts({ look, shirt, skin, upperArm, side: -1 })
     },
     {
       name: 'forearmLeft',
       pivot: [-shoulderX, shoulderY - upperArm, 0],
       parts: [
-        part('sphere', skin, [0, 0, 0], { r: 0.036 }),
-        part('cyl', skin, [0, -foreArm * 0.5, 0], { r: 0.037, rTop: 0.028, h: foreArm }),
+        ...forearmParts({ look, shirt, skin, foreArm, side: -1 }),
         ...handParts(skin, -foreArm)
       ]
     },
     {
       name: 'armRight',
       pivot: [shoulderX, shoulderY, 0],
-      parts: [
-        part('cyl', shirt, [0, -upperArm * 0.5, 0], { r: 0.045, rTop: 0.037, h: upperArm }),
-        // Kol ağzı
-        part('cyl', shirt, [0, -upperArm + 0.018, 0], { r: 0.038, rTop: 0.037, h: 0.026 })
-      ]
+      parts: sleeveParts({ look, shirt, skin, upperArm, side: 1 })
     },
     {
       name: 'forearmRight',
       pivot: [shoulderX, shoulderY - upperArm, 0],
       parts: [
-        part('sphere', skin, [0, 0, 0], { r: 0.036 }),
-        part('cyl', skin, [0, -foreArm * 0.5, 0], { r: 0.037, rTop: 0.028, h: foreArm }),
+        ...forearmParts({ look, shirt, skin, foreArm, side: 1 }),
         ...handParts(skin, -foreArm)
       ]
     },
@@ -606,13 +651,15 @@ export function buildBodySegments({
         part('sphere', trousers, [0, 0.004, 0.046], { r: 0.036, squash: 0.72, seg: [3, 6] }),
         part('cyl', trousers, [0, -shinLen * 0.5, 0], { r: 0.054, rTop: 0.036, h: shinLen }),
         // Baldır hacmi
-        part('ellipsoid', trousers, [0, -shinLen * 0.3, -0.012], { r: [0.046, 0.075, 0.042] })
+        part('ellipsoid', trousers, [0, -shinLen * 0.3, -0.012], { r: [0.046, 0.075, 0.042] }),
+        // Çorap bileziği (pantolon paçası ile ayakkabı arasında)
+        part('cyl', look.socks, [0, -shinLen + 0.03, 0], { r: 0.034, rTop: 0.036, h: 0.06 })
       ]
     },
     {
       name: 'footLeft',
       pivot: [-hipX, ankleY, 0],
-      parts: shoeParts(shoes, ankleY)
+      parts: shoeParts(look.shoeColor || shoes, ankleY)
     },
     {
       name: 'thighRight',
@@ -629,13 +676,14 @@ export function buildBodySegments({
         part('sphere', trousers, [0, 0, 0], { r: 0.052 }),
         part('sphere', trousers, [0, 0.004, 0.046], { r: 0.036, squash: 0.72, seg: [3, 6] }),
         part('cyl', trousers, [0, -shinLen * 0.5, 0], { r: 0.054, rTop: 0.036, h: shinLen }),
-        part('ellipsoid', trousers, [0, -shinLen * 0.3, -0.012], { r: [0.046, 0.075, 0.042] })
+        part('ellipsoid', trousers, [0, -shinLen * 0.3, -0.012], { r: [0.046, 0.075, 0.042] }),
+        part('cyl', look.socks, [0, -shinLen + 0.03, 0], { r: 0.034, rTop: 0.036, h: 0.06 })
       ]
     },
     {
       name: 'footRight',
       pivot: [hipX, ankleY, 0],
-      parts: shoeParts(shoes, ankleY)
+      parts: shoeParts(look.shoeColor || shoes, ankleY)
     }
   ];
 
@@ -726,7 +774,197 @@ function shoeParts(shoes, ankleY = 0.1) {
  * Tüm saç/kep parçaları göz hattının ÜSTÜNDE başlar; böylece yüz (göz, kaş,
  * burun, ağız) hiçbir stilde kapanmaz.
  */
-function hairParts(style, headSize, hair, skin) {
+/* ------------------------------------------------------------------ kıyafet */
+
+/**
+ * Gövde üstü kıyafet katmanı: yaka biçimi, desen, yelek/kardigan/ceket/kazak
+ * ve gövde aksesuarları (yaka kartı, sırt çantası).
+ *
+ * Parçalar göğüs elipsoidinin **üstüne** oturur (z yönünde +0.005…0.02 m);
+ * böylece z-fighting yok, siluet kalınlaşır ve karakter iri/katmanlı görünür.
+ */
+function outfitTorsoParts({ look, shirt, skin, hipY, shoulderY, chestY, waistY, g }) {
+  const parts = [];
+  const chestLocal = chestY - hipY;
+  const waistLocal = waistY - hipY;
+
+  // 1) Yaka biçimi
+  if (look.collar === 'polo') {
+    parts.push({ shape: 'box', mat: shirt, c: [-0.032, chestLocal + 0.128, 0.082 * g], s: [0.052, 0.026, 0.02], rot: [0.12, 0, 0.22] });
+    parts.push({ shape: 'box', mat: shirt, c: [0.032, chestLocal + 0.128, 0.082 * g], s: [0.052, 0.026, 0.02], rot: [0.12, 0, -0.22] });
+    parts.push({ shape: 'box', mat: look.layerColor, c: [0, chestLocal + 0.09, 0.092 * g], s: [0.03, 0.06, 0.012] });
+  } else if (look.collar === 'tee') {
+    parts.push({ shape: 'cyl', mat: look.patternColor === 'paper' ? shirt : look.patternColor, c: [0, chestLocal + 0.135, -0.004], r: 0.062, rTop: 0.056, h: 0.018 });
+  } else if (look.collar === 'hoodie') {
+    // Kapüşon: ense arkasında yassı hacim + boyun çevresinde kalın yaka
+    parts.push({ shape: 'ellipsoid', mat: shirt, c: [0, chestLocal + 0.14, -0.085], r: [0.11, 0.075, 0.055] });
+    parts.push({ shape: 'cyl', mat: shirt, c: [0, chestLocal + 0.13, -0.005], r: 0.07, rTop: 0.062, h: 0.03 });
+    parts.push({ shape: 'box', mat: look.patternColor, c: [-0.035, chestLocal + 0.0, 0.098 * g], s: [0.008, 0.09, 0.006] });
+    parts.push({ shape: 'box', mat: look.patternColor, c: [0.035, chestLocal + 0.0, 0.098 * g], s: [0.008, 0.09, 0.006] });
+  } else if (look.collar === 'turtleneck') {
+    parts.push({ shape: 'cyl', mat: shirt, c: [0, chestLocal + 0.16, -0.004], r: 0.056, rTop: 0.05, h: 0.075 });
+  } else {
+    // Klasik gömlek yakası: iki uç + düğme patı
+    parts.push({ shape: 'box', mat: shirt, c: [-0.03, chestLocal + 0.13, 0.078 * g], s: [0.058, 0.03, 0.016], rot: [0, 0, 0.28] });
+    parts.push({ shape: 'box', mat: shirt, c: [0.03, chestLocal + 0.13, 0.078 * g], s: [0.058, 0.03, 0.016], rot: [0, 0, -0.28] });
+  }
+
+  // 2) Üst katman (yelek / kardigan / ceket / kazak)
+  if (look.layer) {
+    const layer = look.layerColor;
+    if (look.layer === 'vest') {
+      // Yelek: iki ön panel + sırt paneli, ortada gömlek görünür
+      parts.push({ shape: 'box', mat: layer, c: [-0.072 * g, chestLocal - 0.02, 0.088 * g], s: [0.09 * g, 0.3, 0.022] });
+      parts.push({ shape: 'box', mat: layer, c: [0.072 * g, chestLocal - 0.02, 0.088 * g], s: [0.09 * g, 0.3, 0.022] });
+      parts.push({ shape: 'box', mat: layer, c: [0, chestLocal - 0.02, -0.092 * g], s: [0.24 * g, 0.3, 0.02] });
+    } else if (look.layer === 'cardigan') {
+      parts.push({ shape: 'box', mat: layer, c: [-0.082 * g, chestLocal - 0.04, 0.086 * g], s: [0.1 * g, 0.36, 0.022] });
+      parts.push({ shape: 'box', mat: layer, c: [0.082 * g, chestLocal - 0.04, 0.086 * g], s: [0.1 * g, 0.36, 0.022] });
+      parts.push({ shape: 'ellipsoid', mat: layer, c: [0, chestLocal - 0.035, -0.03], r: [0.16 * g, 0.19, 0.075] });
+      // Düğmeler
+      for (const dy of [-0.06, -0.13, -0.2]) {
+        parts.push({ shape: 'sphere', mat: 'paper', c: [0.052 * g, chestLocal + dy, 0.098 * g], r: 0.008, seg: [3, 5] });
+      }
+    } else if (look.layer === 'jacket') {
+      parts.push({ shape: 'ellipsoid', mat: layer, c: [0, chestLocal - 0.02, -0.008], r: [0.168 * g, 0.24, 0.104 * g] });
+      parts.push({ shape: 'box', mat: layer, c: [-0.055 * g, chestLocal + 0.1, 0.085 * g], s: [0.1, 0.07, 0.03], rot: [0, 0, 0.5] });
+      parts.push({ shape: 'box', mat: layer, c: [0.055 * g, chestLocal + 0.1, 0.085 * g], s: [0.1, 0.07, 0.03], rot: [0, 0, -0.5] });
+      parts.push({ shape: 'box', mat: 'metal', c: [0, chestLocal - 0.18, 0.1 * g], s: [0.012, 0.012, 0.008] });
+    } else {
+      // Kazak: kalın gövde + kol ağzı hizası
+      parts.push({ shape: 'ellipsoid', mat: layer, c: [0, chestLocal - 0.01, 0], r: [0.162 * g, 0.255, 0.106 * g] });
+      parts.push({ shape: 'cyl', mat: layer, c: [0, waistLocal - 0.02, 0], r: 0.128 * g, rTop: 0.124 * g, h: 0.05 });
+    }
+  }
+
+  // 3) Desen
+  if (look.pattern === 'stripe') {
+    for (const dy of [-0.09, -0.02, 0.05]) {
+      parts.push({ shape: 'box', mat: look.patternColor, c: [0, chestLocal + dy, 0.099 * g], s: [0.19 * g, 0.012, 0.008] });
+    }
+  } else if (look.pattern === 'check') {
+    for (const dx of [-0.06, 0, 0.06]) {
+      parts.push({ shape: 'box', mat: look.patternColor, c: [dx * g, chestLocal - 0.02, 0.099 * g], s: [0.008, 0.24, 0.006] });
+    }
+    for (const dy of [-0.1, -0.02, 0.06]) {
+      parts.push({ shape: 'box', mat: look.patternColor, c: [0, chestLocal + dy, 0.099 * g], s: [0.2 * g, 0.007, 0.006] });
+    }
+  }
+
+  // 4) Gövde aksesuarları
+  if (look.accessories.includes('lanyard')) {
+    parts.push({ shape: 'box', mat: 'black', c: [-0.045, chestLocal + 0.03, 0.1 * g], s: [0.01, 0.2, 0.006], rot: [0, 0, -0.18] });
+    parts.push({ shape: 'box', mat: 'black', c: [0.03, chestLocal + 0.0, 0.1 * g], s: [0.012, 0.22, 0.006], rot: [0, 0, 0.16] });
+    parts.push({ shape: 'box', mat: 'paper', c: [0, chestLocal - 0.075, 0.104 * g], s: [0.06, 0.075, 0.006] });
+  }
+  if (look.accessories.includes('badge')) {
+    parts.push({ shape: 'box', mat: 'paper', c: [0.07, chestLocal - 0.05, 0.102 * g], s: [0.05, 0.03, 0.005] });
+  }
+  if (look.accessories.includes('backpack')) {
+    parts.push({ shape: 'box', mat: look.layerColor, c: [0, chestLocal - 0.03, -0.15], s: [0.19, 0.3, 0.1] });
+    parts.push({ shape: 'box', mat: 'black', c: [-0.075, chestLocal + 0.09, 0.05], s: [0.028, 0.2, 0.02] });
+    parts.push({ shape: 'box', mat: 'black', c: [0.075, chestLocal + 0.09, 0.05], s: [0.028, 0.2, 0.02] });
+  }
+  if (look.accessories.includes('bracelet')) {
+    parts.push({ shape: 'cyl', mat: 'metalWatch', c: [0.09, -0.02, 0.02], r: 0.036, rTop: 0.036, h: 0.012 });
+  }
+  void shoulderY;
+  void skin;
+  return parts;
+}
+
+/** Üst kol: kol boyu kıyafetin kolunu belirler (uzun / kısa / sıvalı). */
+function sleeveParts({ look, shirt, skin, upperArm, side }) {
+  const parts = [];
+  const sleeveLength = look.sleeve === 'short' ? upperArm * 0.42 : upperArm;
+  const sleeveColor = look.layer === 'jacket' ? look.layerColor : shirt;
+  parts.push({ shape: 'cyl', mat: sleeveColor, c: [0, -sleeveLength * 0.5, 0], r: 0.046, rTop: 0.038, h: sleeveLength });
+  if (look.sleeve === 'short') {
+    // Kısa kol: kolun geri kalanı ten rengi
+    parts.push({ shape: 'cyl', mat: skin, c: [0, -(sleeveLength + (upperArm - sleeveLength) * 0.5), 0], r: 0.038, rTop: 0.036, h: upperArm - sleeveLength });
+  }
+  if (look.sleeve === 'rolled') {
+    // Sıvalı kol: dirsekte kalın kat
+    parts.push({ shape: 'cyl', mat: shirt, c: [0, -upperArm + 0.03, 0], r: 0.042, rTop: 0.04, h: 0.055 });
+  } else {
+    parts.push({ shape: 'cyl', mat: sleeveColor, c: [0, -upperArm + 0.014, 0], r: 0.039, rTop: 0.038, h: 0.026 });
+  }
+  if (look.layer === 'jacket') {
+    parts.push({ shape: 'sphere', mat: look.layerColor, c: [0, -0.01, 0], r: 0.055, seg: [4, 8] });
+  }
+  void side;
+  return parts;
+}
+
+/** Ön kol: uzun kolda kumaş, kısa/sıvalı kolda ten + aksesuar. */
+function forearmParts({ look, shirt, skin, foreArm, side }) {
+  const covered = look.sleeve === 'long';
+  const cloth = covered ? (look.layer === 'jacket' ? look.layerColor : shirt) : skin;
+  const parts = [
+    { shape: 'sphere', mat: cloth, c: [0, 0, 0], r: 0.036 },
+    { shape: 'cyl', mat: cloth, c: [0, -foreArm * 0.5, 0], r: 0.037, rTop: 0.028, h: foreArm }
+  ];
+  if (covered) {
+    // Manşet
+    parts.push({ shape: 'cyl', mat: look.patternColor, c: [0, -foreArm + 0.02, 0], r: 0.029, rTop: 0.027, h: 0.022 });
+  }
+  if (look.accessories.includes('watch') && side < 0) {
+    parts.push({ shape: 'cyl', mat: 'metalWatch', c: [0, -foreArm + 0.05, 0], r: 0.031, rTop: 0.031, h: 0.014 });
+    parts.push({ shape: 'box', mat: 'metalWatch', c: [0, -foreArm + 0.05, 0.03], s: [0.018, 0.02, 0.008] });
+  }
+  return parts;
+}
+
+/** Kafa aksesuarları: gözlük, kulaklık, bone, başörtüsü, küpe. */
+function headAccessoryParts(accessories, headSize, hair, skin) {
+  const W = headSize.width;
+  const Hh = headSize.height;
+  const D = headSize.depth;
+  const parts = [];
+  if (accessories.includes('glasses')) {
+    const eyeY = Hh * 0.55;
+    const eyeZ = D * 0.43;
+    for (const side of [-1, 1]) {
+      parts.push({ shape: 'box', mat: 'glassesFrame', c: [side * W * 0.19, eyeY, eyeZ], s: [W * 0.34, Hh * 0.16, 0.006] });
+      parts.push({ shape: 'box', mat: 'glassesFrame', c: [side * W * 0.42, eyeY + Hh * 0.02, eyeZ - D * 0.16], s: [0.006, 0.008, D * 0.3] });
+      parts.push({ shape: 'box', mat: 'mirror', c: [side * W * 0.19, eyeY, eyeZ + 0.004], s: [W * 0.3, Hh * 0.12, 0.002] });
+    }
+    parts.push({ shape: 'box', mat: 'glassesFrame', c: [0, eyeY, eyeZ], s: [W * 0.1, 0.006, 0.006] });
+  }
+  if (accessories.includes('headphones')) {
+    parts.push({ shape: 'cyl', mat: 'black', c: [0, Hh * 0.95, -D * 0.02], r: W * 0.5, rTop: W * 0.5, h: Hh * 0.06, rot: [0, 0, Math.PI / 2] });
+    for (const side of [-1, 1]) {
+      parts.push({ shape: 'cyl', mat: 'hoodieGrey', c: [side * W * 0.5, Hh * 0.62, -D * 0.05], r: W * 0.16, rTop: W * 0.16, h: 0.03, rot: [0, 0, Math.PI / 2] });
+    }
+  }
+  if (accessories.includes('beanie')) {
+    parts.push({ shape: 'ellipsoid', mat: 'knitGreen', c: [0, Hh * 0.84, -D * 0.03], r: [W * 0.52, Hh * 0.24, D * 0.52] });
+    parts.push({ shape: 'cyl', mat: 'knitGreen', c: [0, Hh * 0.7, -D * 0.03], r: W * 0.52, rTop: W * 0.52, h: Hh * 0.08 });
+  }
+  if (accessories.includes('headscarf')) {
+    parts.push({ shape: 'ellipsoid', mat: 'paper', c: [0, Hh * 0.6, -D * 0.06], r: [W * 0.56, Hh * 0.42, D * 0.55] });
+  }
+  if (accessories.includes('earring')) {
+    for (const side of [-1, 1]) {
+      parts.push({ shape: 'sphere', mat: 'metal', c: [side * W * 0.5, Hh * 0.42, -D * 0.02], r: 0.008, seg: [3, 5] });
+    }
+  }
+  void hair;
+  void skin;
+  return parts;
+}
+
+/**
+ * Saç / kafa örtüsü. Ölçüler KAFA geometrisinden gelir.
+ *
+ * Kafa uzayı: y = 0 çene, y = height tepe; +z yüz tarafı; göz hattı ≈ 0.56·height.
+ * Tüm saç/kep parçaları göz hattının ÜSTÜNDE başlar; böylece yüz (göz, kaş,
+ * burun, ağız) hiçbir stilde kapanmaz.
+ *
+ * r22: `medium` stili eklendi — Sefa'nın hafif uzun, dalgalı saçı. Yüz çizgisi
+ * korunur: kaküller göz hattının üstünde, ense saçı omuz hizasında biter.
+ */
+function hairShapeParts(style, headSize, hair, skin) {
   const W = headSize.width;
   const Hh = headSize.height;
   const D = headSize.depth;
@@ -766,10 +1004,31 @@ function hairParts(style, headSize, hair, skin) {
         { shape: 'box', mat: 'paper', c: [0, Hh * 0.72, D * 0.44], s: [W * 0.66, Hh * 0.03, D * 0.32] },
         ...sides
       ];
+    case 'medium': {
+      // Hafif uzun, dalgalı saç (Sefa): kafatası + ense topuzu + omuz hizasında
+      // biten iki yan tutam + göz hattının üstünde yandan ayrılan kakül.
+      return [
+        cap,
+        { shape: 'ellipsoid', mat: hair, c: [0, Hh * 0.66, -D * 0.34], r: [W * 0.5, Hh * 0.3, D * 0.26] },
+        { shape: 'ellipsoid', mat: hair, c: [0, Hh * 0.3, -D * 0.42], r: [W * 0.46, Hh * 0.3, D * 0.22] },
+        { shape: 'ellipsoid', mat: hair, c: [-W * 0.3, Hh * 0.36, -D * 0.3], r: [W * 0.16, Hh * 0.28, D * 0.22] },
+        { shape: 'ellipsoid', mat: hair, c: [W * 0.3, Hh * 0.36, -D * 0.3], r: [W * 0.16, Hh * 0.28, D * 0.22] },
+        // Kakül: alından yana savrulan ince tabaka (göz hattının üstünde kalır)
+        { shape: 'ellipsoid', mat: hair, c: [-W * 0.12, Hh * 0.78, D * 0.26], r: [W * 0.34, Hh * 0.1, D * 0.16], rot: [0, 0, 0.3] },
+        { shape: 'ellipsoid', mat: hair, c: [W * 0.2, Hh * 0.8, D * 0.2], r: [W * 0.2, Hh * 0.08, D * 0.14] },
+        ...sides
+      ];
+    }
     case 'short':
     default:
       return [cap, back, ...sides];
   }
+}
+
+/** Saç biçimi + kafa aksesuarları (gözlük, kulaklık, bone…). */
+function hairParts(style, headSize, hair, skin, accessories = []) {
+  const base = hairShapeParts(style, headSize, hair, skin);
+  return [...base, ...headAccessoryParts(accessories, headSize, hair, skin)];
 }
 
 /** İfade hedef ağırlıkları: duruma göre 24 kanalın bir alt kümesi. */
@@ -790,4 +1049,4 @@ export function expressionWeights({ talking = false, smile = 0, brow = 0, blink 
 export const HEAD_BUDGET = Object.freeze({ maxTriangles: 2600, morphTargets: HEAD_MORPH_NAMES.length });
 export const NPC_COLORS = Object.freeze(['skin', 'lips', 'hair', 'uniform', 'shirt', 'shoes']);
 /** Desteklenen saç/kafa stilleri. Bilinmeyen stil 'short'a düşer. */
-export const HAIR_STYLES = Object.freeze(['short', 'buzz', 'ponytail', 'bun', 'cap']);
+export const HAIR_STYLES = Object.freeze(['short', 'buzz', 'ponytail', 'bun', 'cap', 'medium']);

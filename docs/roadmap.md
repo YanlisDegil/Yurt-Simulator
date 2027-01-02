@@ -43,26 +43,26 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight + **r17: CC0 HDRI ortam haritası** (PMREM, güneş hizası 0.7°) + **r19: ışın izlemeli fırınlanmış AO** (`ao-bake.js`, BVH, instance rengine çarpım; 8 test) + çevrimdışı yol izleyici kanıtı; gün 24 saat döngüsü ve tarayıcı doğrulaması yok |
 | 29 | Z-fighting, yüzey ofsetleri ve geometri temizliği | TAMAM | zfight.test.mjs — 0 çakışma |
 | 30 | Instancing, sector culling ve LOD | KISMEN | instancing + sektör; LOD yok |
-| 31 | NPC karakter görsel kimliği | KISMEN | prosedürel NPC görselleri |
-| 32 | NPC rig, animasyon ve yüz ifadeleri | KISMEN | 24 blendshape; rig yok |
-| 33 | NPC rota bulma ve engel kaçınma | KISMEN | koridor rotası; engel kaçınma yok |
-| 34 | Diyalog sistemi ve Türkçe metin standardı | KISMEN | diyalog ağacı + TR metin |
+| 31 | NPC karakter görsel kimliği | TAMAM | **r22**: 16 karakterin saç/ten/kıyafet imzası tekil — 6 saç stili (`medium` dahil), 5 yaka, 4 katman, 3 desen, 10 aksesuar, 40+ kişisel palet rengi; `npc-outfit.test.mjs` (5 test) + yeniden üretilmiş GLB'ler |
+| 32 | NPC rig, animasyon ve yüz ifadeleri | KISMEN | **r22**: 14 segmentlik hiyerarşi + iki kemikli IK + **oturma/yatma kotları** (`sit`/`lie`, pelvis −90°, yumuşak geçiş) + 24 blendshape; iskelet/skinning ve elle tutma animasyonu yok (TD-09) |
+| 33 | NPC rota bulma ve engel kaçınma | KISMEN | **r22**: kişiye özel rota (oda/etüt/koridor/çamaşır/sınıf), mobilyadan üretilmiş 69 koltuk noktası, boş yaklaşma noktaları ve faz başına çakışmasız dağılım (`npc-seating.test.mjs`, 8 test); dinamik engel kaçınma ve yeniden planlama yok |
+| 34 | Diyalog sistemi ve Türkçe metin standardı | KISMEN | diyalog ağacı + TR metin; **r22**: Sefa'da tezgâh ve pazarlık düğümleri, 1–9 tuş aralığı; metinlerin görev durumuna göre dallanması yok |
 | 35 | Semih - işlevsel etüt başkanı ve yoklama | AÇIK | yoklama mekaniği yok |
 | 36 | Gün döngüsü ve zaman yöneticisi | TAMAM | clock.js + npc-clock.test.mjs |
 | 37 | Görev yöneticisi ve görev veri modeli | TAMAM | **r21**: `src/data/quests.js` (27 görev, 7 tür) + `src/game/quests.js` (teklif/kabul/red, adım takibi, ön koşullar, tek seferlik ödül, günlük tazeleme); 11 birim + 4 entegrasyon testi |
 | 38 | Ana hikâye, bölümler ve ilerleme | KISMEN | **r21**: `docs/hikaye-tasarimi.md` onaylandı; a1→g3 ana zinciri görev verisi olarak oynanabilir (uçtan uca test); denetim/final sahneleri ve sonlar yok |
-| 39 | Yurt Parası ekonomisi ve denge | KISMEN | **r21**: `src/game/trade.js` — güven/saat/toplu alım fiyatı, 3 hamleli pazarlık, alış-satış; para kayıtta; günlük piyasa simülasyonu yok |
-| 40 | Sefa mağazası - tek tüccar kuralı | KISMEN | **r21**: satın alma gerçek para/envanterle (`purchaseFromVendor`, `VENDOR_MENUS`); mağaza paneli ve pazarlık diyaloğu yok |
+| 39 | Yurt Parası ekonomisi ve denge | KISMEN | **r21**: `src/game/trade.js` — güven/saat/toplu alım fiyatı, alış-satış; para kayıtta. **r22**: pazarlık taban fiyatı (`bargainFloor`), kendi fiyatını söyleme, ısrar/çekip gitme, güven değişimi kalıcı, deterministik test (18 trade testi); günlük piyasa simülasyonu yok |
+| 40 | Sefa mağazası - tek tüccar kuralı | TAMAM | **r22**: `src/ui/shop.js` tezgâh paneli (Al/Sat sekmeleri, taban fiyat, 1–9 hızlı alım) + tur tur pazarlık (ısrar/teklif/çekip gitme/kabul) + `shopFor` görünümü; anlaşılan fiyat satın almada kullanılıyor, güven kalıcı; 7 panel + 18 trade testi; tek tüccar kuralı korunuyor |
 | 41 | Envanter, slotlar ve eşya durumu | KISMEN | **r21**: `state.inventory` + `ITEM_DEFINITIONS` (18 eşya) + günlük çanta sekmesi; slot/kapasite ve eşya kullanımı yok |
 | 42 | Yiyecekler, gofret ve tüketim davranışı | AÇIK | — |
 | 43 | Eşya ödülleri, koleksiyon ve görev objeleri | KISMEN | **r21**: görev ödülleri envantere düşüyor (6 kanıt eşyası) ve satılabiliyor; koleksiyon/parça birleştirme yok |
-| 44 | Kemal ve diğer arkadaş NPC görevleri | KISMEN | **r21**: 16 NPC’nin 13’ü görev veriyor (b1–b6, e1–e5, f1–f3, g1–g3); diyalog metinleri görev durumuna göre henüz dallanmıyor |
+| 44 | Kemal ve diğer arkadaş NPC görevleri | KISMEN | **r21**: 16 NPC’nin 13’ü görev veriyor (b1–b6, e1–e5, f1–f3, g1–g3); **r22**: NPC'ler artık kendi odalarında/ettüde/koridorda farklı noktalarda bulunuyor (bulunabilirlik kolaylaştı); diyalog metinleri görev durumuna göre henüz dallanmıyor |
 | 45 | Gece modu ve soyut risk göstergesi | AÇIK | — |
 | 46 | Ses sistemi ve ortam akustiği | AÇIK | — |
 | 47 | Görsel efektler, ambiyans ve hava | KISMEN | **r19: parçacıklar** — pencere huzmesinde toz, sebil buharı, avluda kar (`src/render/particles.js`); kaynaklar plan verisinden, bütçe profillere bağlı (0/220/420), deterministik, 9 test; yağmur, zemin sıçraması, günün saatine bağlı hava durumu yok |
-| 48 | Quest HUD ve bildirim mimarisi | KISMEN | **r21**: HUD para + aktif görev çipi, görev bildirimleri, günlük paneli; ses/animasyon geri bildirimi yok |
+| 48 | Quest HUD ve bildirim mimarisi | KISMEN | **r21**: HUD para + aktif görev çipi, görev bildirimleri, günlük paneli; **r22**: tezgâh bildirimi ve pazarlık sonucu satırı; ses/animasyon geri bildirimi yok |
 | 49 | Harita, kat seçimi ve navigasyon | KISMEN | harita var; navigasyon yok |
-| 50 | Mağaza, envanter ve görev panelleri UX | KISMEN | **r21**: görev günlüğü (Aktif/Teklifler/Bitti/Çanta) + teklif paneli + dokunmatik düğmeler; mağaza paneli yok |
+| 50 | Mağaza, envanter ve görev panelleri UX | KISMEN | **r21**: görev günlüğü (Aktif/Teklifler/Bitti/Çanta) + teklif paneli + dokunmatik düğmeler. **r22**: mağaza paneli (Al/Sat + pazarlık girişi, sayı girişli teklif); panelin gerçek telefonda dokunmatik doğrulaması yok (TD-02) |
 | 51 | Mobil yatay kontrol sistemi | KISMEN | joystick/E |
 | 52 | Masaüstü kontroller ve erişilebilirlik | KISMEN | fare+klavye |
 | 53 | Kayıt sistemi ve sürüm migrasyonu | KISMEN | **r21**: `src/game/state.js` — `yurt-save`, sürüm 1, ileri sürüm reddi, bozuk kayıt temizleme, bellek içi yedek; çoklu slot ve bulut kayıt yok |

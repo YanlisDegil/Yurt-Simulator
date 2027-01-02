@@ -20,7 +20,9 @@ test('her NPC için başlangıç düğümü var ve metin üretiyor', () => {
       assert.ok(node.choices.length >= 1, `${definition.id}: seçenek yok`);
       for (const choice of node.choices) {
         assert.ok(choice.text.length > 3);
-        assert.ok(['1', '2', '3', '4'].includes(choice.key));
+        // Tuş aralığı panel ipucuyla aynı: 1–9 (r21'de görev teklifleri eklenince
+        // seçenek sayısı arttı, r22'de tezgâh seçeneği beşinci sıraya girdi).
+        assert.ok(['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(choice.key));
       }
     }
   }

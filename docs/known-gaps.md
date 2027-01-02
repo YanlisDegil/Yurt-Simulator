@@ -105,13 +105,17 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
 ## TD-09 — NPC'lerde iskelet/skinning yok
 
 - **Etki:** Üç NPC; `src/world/npc-geometry.js`, `src/render/npc-render.js`
-- **Risk:** Omuz/kalça dönüşü, oturma pozu ve elle tutma (çay bardağı) ifade edilemiyor;
+- **Risk:** Elle tutma (çay bardağı) ve parmak animasyonu ifade edilemiyor (oturma/yatma
+  pozu r22'de eklendi);
   yürüyüş, segment mesh'lerinin döndürülmesiyle taklit ediliyor. Kol uzuvları gövdeye
   sabit açıyla bağlı olduğu için hızlı dönüşlerde hafif "robotik" görünüm olabilir.
 - **Neden şimdi kapatılamıyor:** Sandbox'ta Blender yok; elle kemik/klip üretmek
   doğrulanamaz (bkz. TD-02, tarayıcı testi yok).
-- **Geçici çözüm:** 14 segmentlik hiyerarşi + sinüzoidal kol/bacak salınımı; kafa
-  24 blendshape ile ifade edilir. GLB'ler morph target taşır (skin yok).
+- **Geçici çözüm:** 14 segmentlik hiyerarşi + iki kemikli IK (bacak/kol) + sinüzoidal
+  salınım; kafa 24 blendshape ile ifade edilir. **r22:** `sit` ve `lie` kotları
+  eklendi — kalça koltuk/yatak yüksekliğine iner, uyluk-baldır kırılır, yatakta
+  pelvis −90° döner (ayrıntı: `docs/r22-dagilim-ve-tezgah.md`). GLB'ler morph target
+  taşır (skin yok).
 - **Gereken veri:** Tercihen bir kare emekleme (rig) + idle/walk konuşma klipleri
   veya Blender'lı CI imajı.
 - **Sahip / sonraki adım:** `tools/blender/` altına `rig_npc.py`; GLB'ye `skins`
@@ -128,9 +132,12 @@ kapatılamıyor, geçici çözüm, gereken veri, sahip/sonraki adım, kapatma te
   panelin kayması) gerçek telefonda denenmedi.
 - **Neden şimdi kapatılamıyor:** (a) NPC başına çarpışma sorgusu maliyeti ölçülmedi;
   (b) ortamda tarayıcı/cihaz yok.
-- **Geçici çözüm:** Duraklar mobilya yerleşiminden sonra elle seçildi (masa arkası,
-  oda ortası); panel `pointer-events: auto` yalnız kartta, arka plan oyunu engellemiyor
-  ve `safe-area-inset-bottom` kullanıyor.
+- **Geçici çözüm:** **r22:** oturma/yatma noktaları artık elle seçilmiyor —
+  `tools/data/build-room-seats.mjs` mobilya yerleşiminden üretiyor, yaklaşma noktası
+  `physics.isFree` ile doğrulanıyor ve `tests/unit/npc-seating.test.mjs` her noktayı
+  yeniden denetliyor; gövde koltuğa çizim katmanında taşınıyor. Kalan risk: dinamik
+  engel kaçınma (yürüyen NPC'nin anlık itmesi) yok. Panel `pointer-events: auto`
+  yalnız kartta, arka plan oyunu engellemiyor ve `safe-area-inset-bottom` kullanıyor.
 - **Gereken veri:** (a) kare süresi ölçümü, (b) en az bir Android/iOS cihaz testi.
 - **Sahip / sonraki adım:** (a) `pick` benzeri ızgara sorgusuyla 0.4 m yarıçap
   itmesi, (b) `docs/testing.md` M-10…M-13'ün gerçek cihazda işaretlenmesi.
@@ -266,7 +273,8 @@ Uygulanan çekirdek (onaylı tasarım belgesi `docs/hikaye-tasarimi.md`):
 
 Henüz yapılmayanlar (bilinçli, sıradaki dilim):
 
-1. **Pazarlık arayüzü** oyunda açılmadı: pazarlık çekirdeği ve testleri hazır,
+1. ~~**Pazarlık arayüzü** oyunda açılmadı~~ → **r22'de kapandı** (tezgâh paneli,
+   `src/ui/shop.js`). Eski not: pazarlık çekirdeği ve testleri hazır,
    diyalogda "pazarlık" seçeneği henüz yok (Sefa ile alışveriş sabit fiyat).
 2. **Denetim/final sahnesi** (7.–8. bölüm sonları) ve farklı sonların oynanışı
    yok; görev zinciri g3'e kadar açık, sonlar veri olarak tanımlı değil.
@@ -279,3 +287,45 @@ Henüz yapılmayanlar (bilinçli, sıradaki dilim):
    simülasyonu yok).
 7. Gerçek tarayıcı/GPU testi yine yapılamadı (TD-11): arayüz mini DOM
    taklidiyle test edildi, gerçek dokunma/düzen doğrulanmadı.
+
+## r22 — dağılım, oturma/yatma ve tezgâh (uygulama durumu)
+
+Kullanıcı isteği: "pazarlık + Sefa mağaza paneli; herkes kendi odasına veya başka bir
+yere gitsin, hepsi aynı anda aynı yere gitmesin; oturma/yatma gelsin; Sefa'nın saçı
+hafif uzun olsun; kişilere kıyafet detayları ekle, herkes farklı ve gerçekçi olsun."
+
+Uygulananlar:
+
+- **Kişiye özel rota** (`src/data/npc-rota.js`): faz → yer tarifi (`oda:otur`,
+  `etut:3`, `koridor:7`, `camasir:otur`, `sinif:0`, `hoca:otur`). Aynı fazda iki
+  kişi aynı koltuğa/pencereye düşmüyor; aynı odada 4'ten fazla kişi yığılmıyor
+  (`tests/unit/npc-seating.test.mjs`).
+- **Kot sistemi**: `sit` / `lie` / `stand`. Koltuk koordinatları mobilyadan üretilir
+  (`tools/data/build-room-seats.mjs` → `src/data/room-seats.js`, 69 nokta); yaklaşma
+  noktaları çarpışma dünyasında boş. Simülasyon boş noktada kalır, gövde çizimde
+  koltuğa/yatağa taşınır (kayma yok, ışınlanma yok).
+- **Görünüm**: 6 saç stili (`medium` eklendi — Sefa), 10 aksesuar (gözlük, saat,
+  yaka kartı, sırt çantası, kulaklık, bone, başörtüsü, küpe, bileklik), kol boyu
+  (uzun/kısa/sıvalı), 5 yaka, 4 katman (yelek/kardigan/ceket/kazak), 3 desen.
+  16 karakterin görünüm imzası tekil (`tests/unit/npc-outfit.test.mjs`).
+- **Tezgâh paneli** (`src/ui/shop.js` + `trade.js`): menü, taban fiyat ("pazarlık
+  payı"), satış sekmesi, tur tur pazarlık (ısrar / kendi fiyatını söyleme / çekip
+  gitme / kabul). Anlaşılan fiyat satın almada kullanılır; güven kalıcı etkilenir.
+  Sefa diyaloğuna "Tezgâha bakayım" ve pazarlık düğümü eklendi.
+- **Test**: `npc-seating` (8), `npc-outfit` (5), `shop-ui` (7), `trade` (+6) —
+  toplam `npm test` içinde 26 yeni test.
+
+Kalan boşluklar (bilinçli):
+
+1. **Elle tutma / tüketim animasyonu** yok: çay bardağı ele alınmıyor, simit yeme
+   animasyonu yok (madde 42 hâlâ açık).
+2. **Pazarlık hafızası günler arasında** tutulmuyor: güven kalıcı, ama "dün beni
+   sıkıştırdın" tepkisi yok.
+3. **Dinamik kalabalık**: rota dağılımı deterministik; oyuncu bir kapıyı kapatınca
+   NPC'nin alternatif güzergâh üretmesi (yeniden planlama) yok.
+4. **Görsel doğrulama**: oturma/yatma pozları ve yeni kıyafet parçaları tarayıcıda
+   gözle onaylanmadı (TD-02: tarayıcı testi yok). Sayısal doğrulama: koltuk
+   kotları, üçgen bütçesi ve parça sayıları testlerle sabit.
+5. **Çamaşır odası** tenis odasına dönüştüğü için (r20 kullanıcı isteği) "tenise
+   gitmek" fiilen çamaşır odası/bank molası olarak yorumlandı; gerçek tenis masası
+   ve top fiziği hâlâ 13 numaralı alanda kısmen açık.

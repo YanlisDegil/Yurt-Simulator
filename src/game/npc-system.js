@@ -98,6 +98,9 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
       talkPartner: false,
       clockLabel: '',
       lastDoorId: null,
+      pose: station.pose || 'stand',
+      seat: station.seat ? { ...station.seat } : null,
+      seatId: station.seatId || null,
       idlePhase: definition.id.charCodeAt(0) * 0.7
     };
   });
@@ -124,6 +127,11 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
     npc.arriveRotY = station.rotY || 0;
     npc.state = path.length ? 'walk' : 'idle';
     npc.stationLabel = station.label;
+    // r22 — kot: oturma/yatma. Durağın `seat` alanı gövdenin çizimde taşınacağı
+    // gerçek mobilya noktasıdır; simülasyon `x/z` boş yaklaşma noktasında kalır.
+    npc.pose = station.pose || 'stand';
+    npc.seat = station.seat ? { ...station.seat } : null;
+    npc.seatId = station.seatId || null;
   }
 
   /** Gövde bir katı kutunun içindeyse en yakın boş noktaya kaydır (spiral). */
@@ -157,7 +165,9 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
       // Konuşma sırasında yürümez; oyuncuya döner.
       if (talkingId === npc.id) {
         npc.state = 'talk';
-        if (playerPosition) {
+        // Oturan/yatan kişi gövdesini çevirmez (sandalyeden düşer); başını çevirir
+        // (`npc-render` bakış IK'sı zaten oyuncuyu izler).
+        if (playerPosition && npc.pose === 'stand') {
           npc.rotY = Math.atan2(playerPosition.x - npc.x, playerPosition.z - npc.z);
         }
         continue;
@@ -250,6 +260,9 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
       rotY: npc.rotY,
       state: npc.state,
       walking: npc.state === 'walk',
+      pose: npc.pose || 'stand',
+      seat: npc.seat ? { ...npc.seat } : null,
+      seatId: npc.seatId || null,
       stationLabel: npc.stationLabel || '',
       clockLabel: npc.clockLabel,
       idlePhase: npc.idlePhase
