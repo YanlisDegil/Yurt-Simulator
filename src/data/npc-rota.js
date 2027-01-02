@@ -47,7 +47,7 @@ export const STANDING_SPOTS = Object.freeze({
     { id: 'l2-study-stand-2', x: -3.4, z: -1.0, rotY: Math.PI, label: 'etüt salonunda ayakta' }
   ],
   'l1-teacher': [
-    { id: 'l1-teacher-stand-1', x: -4.6, z: -2.35, rotY: Math.PI, label: 'öğretmen odasında ayakta' }
+    { id: 'l1-teacher-stand-1', x: -5.0, z: -2.6, rotY: Math.PI, label: 'öğretmen odasında ayakta' }
   ],
   // r25: tenis odasında bank kaldırıldı (yalnız masa tenisi masası var) —
   // masanın kısa ucunda ayakta beklenir, oturulacak mobilya yoktur.

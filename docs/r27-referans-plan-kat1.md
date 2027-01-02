@@ -90,3 +90,44 @@ doğu `[−7.9, −4.7, −1.1, 2.15, 5.4, 8.65, 10.65]`, hol `[10.65, 14.0]`.
 - Plan çizimi dikey (bina ekseni kuzey–güney). Yatay koridor isteniyorsa bina
   iskeleti değişmeli (≈29.5 × 14.8 m) — `docs/denetim-r25.md` §5, P0.
 - Boş Oda 2.0 m derinliğe indi (referans planda da en dar oda).
+
+---
+
+## r28 — plan yeniden incelendi (kullanıcı: "şunu tekrar incele lütfen")
+
+Görsel 4 bölgede büyütülüp (batı ucu, doğu ucu, orta ıslak hacim, öğretmen
+odası, oda 102) modelle karşılaştırıldı.
+
+### Birebir tutanlar
+| # | Referans plan | Model |
+|---|---|---|
+| 1 | Koridor boydan boya, iki yanında iki sıra oda | ✅ aynı (bina ekseni kuzey–güney olduğu için 90° çevrili) |
+| 2 | Alt sıra: Tenis/Çamaşır · Öğretmen · 101 · 102 · 103 · Mescit | ✅ birebir |
+| 3 | Üst sıra sonu: 106 · 105 · 104 · Boş Oda (en dar oda) · Tuvalet | ✅ birebir |
+| 4 | Koridor, ıslak hacim bloğunun kapısıyla biter (görselin doğu ucu) | ✅ bitiş duvarında ortalanmış kapı → **Tuvalet Holü** |
+| 5 | Bütün oda kapıları koridora bakar, kanat içeri açılır | ✅ |
+| 6 | Boş Oda'nın en dar oda olması | ✅ 2.0 m |
+| 7 | Mescit: yeşil halı + kitaplık, alt sıranın ucunda | ✅ |
+
+### Bilinçli farklar (kullanıcı kuralı gereği)
+| # | Planda | Modelde | Neden |
+|---|---|---|---|
+| 8 | 101–103'te 6 yatak (3+3) | 4 yatak | Kullanıcı kuralı: "4 tek kişilik yatak, ranza yok" |
+| 9 | Islak hacimlerde program bloklara bölünmüş (bir blokta klozet, birinde 4 duş) | Her blokta 3 duş + 3 alaturka + 3 lavabo, klozet yok | Kullanıcı kuralı: "üç blok aynı program" |
+| 10 | Tenis/Çamaşır odasında 3 çamaşır makinesi + masa tenisi | Yalnız masa tenisi | Kullanıcı kuralı: "tenis odasında yalnız masa tenisi masası" → **karar bekliyor** |
+
+### r28'de düzeltilen
+- **Öğretmen odası** plana göre yeniden kuruldu: dış duvarda masa + sandalye,
+  iki yan duvarda dolap/raf. Planda yatak yok; ancak nöbetçi öğretmenin
+  (Bülent Kaya) gece durağı bu oda olduğu için karyola duvar dibinde **korundu**
+  (program ve testler buna bağlı) — istenirse kaldırılır, o zaman NPC gecesi
+  başka yere taşınır.
+- Plan çizimindeki etiketler referans plandaki adlarla eşitlendi
+  ("TUVALET VE BANYO", "MERDİVENLER", "ÖĞRETMEN ODASI", "TUVALET HOLÜ").
+- NPC ayakta durma noktası öğretmen odasında yeni mobilyaya göre kaydırıldı.
+
+### Yapısal fark (karar gerekiyor)
+| # | Planda | Modelde | Not |
+|---|---|---|---|
+| 11 | Merdiven sıranın ORTASINDA, iki ıslak hacim bloğunun arasında | Merdiven katın kuzey ucunda, sahanlık sıranın başında | Merdiven kuyusu dört kattan geçen taşıyıcı bir boşluktur; sıranın ortasına alınmak istenirse bina iskeleti (kuyu, döşeme delikleri, 4 kat) birlikte değişmeli |
+| 12 | Plan yatay (koridor doğu–batı) | Plan dikey (koridor kuzey–güney) | Bina gövdesi 14.8 × 23.2 m; yatay düzen ≈29.5 × 14.8 m gövde ister (`docs/denetim-r25.md` §5) |

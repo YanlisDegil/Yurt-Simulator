@@ -133,14 +133,16 @@ function roomColor(room) {
 
 function roomLabel(room) {
   if (/^l1-room-/.test(room.id)) return room.id.split('-').pop();
+  // r27: etiketler kullanıcının referans planındaki adlarla aynı yazılır.
   const map = {
-    'l1-wet-a': 'WC',
-    'l1-wet-b': 'WC',
-    'l1-wet-c': 'WC',
-    'l1-tennis': 'TENIS / CAMASIR',
-    'l1-teacher': 'HOCA',
+    'l1-wet-a': 'TUVALET VE BANYO',
+    'l1-wet-b': 'TUVALET VE BANYO',
+    'l1-wet-c': 'TUVALET HOLU',
+    'l1-tennis': 'TENIS / CAMASIR ODASI',
+    'l1-teacher': 'OGRETMEN ODASI',
     'l1-mescit': 'MESCIT',
-    'l1-stair-head': 'SAHANLIK'
+    'l1-stair-head': 'MERDIVENLER',
+    'level-1-corridor': 'KORIDOR'
   };
   return map[room.id] || room.label || '';
 }
@@ -222,8 +224,8 @@ for (const door of plan.doors.filter((d) => d.floorId === FLOOR_ID)) {
 }
 
 // Yön ve başlık
-text('1. KAT - r23 REFERANS DUZENI', MARGIN, 26, [32, 30, 28], 3);
-text('KORIDOR ORTADA, ODALAR IKI SIRADA', MARGIN, 60, [96, 92, 86], 1);
+text('1. KAT - r27 REFERANS PLANI', MARGIN, 26, [32, 30, 28], 3);
+text('KORIDOR BOYDAN BOYA: UST SIRA TUVALET A - MERDIVEN - TUVALET B - 106 - 105 - 104 - BOS ODA - TUVALET HOLU', MARGIN, 60, [96, 92, 86], 1);
 
 // Kuzey oku
 line(WIDTH - MARGIN - 10, 70, WIDTH - MARGIN - 10, 30, [70, 66, 60], 2);
@@ -235,10 +237,10 @@ text('K', WIDTH - MARGIN - 14, 74, [70, 66, 60], 2);
 const legendY = HEIGHT - 46;
 const legend = [
   ['ODA', COLORS.room],
-  ['WC', COLORS.wet],
+  ['TUVALET', COLORS.wet],
   ['TENIS / CAMASIR', COLORS.laundry],
   ['MESCIT', COLORS.prayer],
-  ['HOCA', COLORS.teacher],
+  ['OGRETMEN', COLORS.teacher],
   ['BOS ODA', COLORS.empty],
   ['KORIDOR', COLORS.corridor],
   ['MERDIVEN', COLORS.stair]

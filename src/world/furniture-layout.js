@@ -1067,33 +1067,45 @@ function layoutPrayer(layout, floor, room) {
 }
 
 function layoutTeacherRoom(layout, floor, room) {
-  // Nöbetçi öğretmen odası: tek kişilik yatak, komodin, masa + sandalye, dolap.
-  // Konumlar dış duvardan (pos) ölçülür; kapı yayı (koridor duvarı tarafı) boş kalır.
-  const { inner, isWest, centerZ } = layout.orient(floor, room);
-  const pos = (offset) => (isWest ? inner.minX + offset : inner.maxX - offset);
-  const depth = inner.maxZ - inner.minZ;
+  // r27 — REFERANS PLAN: dış duvarda masa (monitör/evrak) + sandalye, yan
+  // duvarlarda dolap/raf dizisi. Planda yatak çizilmemiştir; ancak nöbetçi
+  // öğretmenin (Bülent Kaya) gece durağı bu odadır, bu yüzden yatak duvar
+  // dibine alınmış küçük bir karyola olarak KORUNUR (NPC programı buna bağlı).
+  const { inner, isWest } = layout.orient(floor, room);
+  const outerX = isWest ? inner.minX : inner.maxX;
+  const towardRoom = isWest ? 1 : -1;
+  const pos = (offset) => outerX + towardRoom * offset;
+  const cz = (inner.minZ + inner.maxZ) / 2;
+  const faceDesk = isWest ? -Math.PI / 2 : Math.PI / 2;
 
-  layout.add(floor, room, 'bed', {
-    x: pos(1.2), z: centerZ, w: 1.9, d: 0.9, h: 0.55, rotY: 0
-  });
-  layout.add(floor, room, 'nightstand', {
-    x: pos(2.75), z: centerZ - 0.35, w: 0.42, d: 0.42, h: 0.55
-  });
+  // 1) Masa: dış duvara yaslı, odanın ortasında; uzun kenarı duvar boyunca.
   layout.add(floor, room, 'desk', {
-    x: pos(3.8), z: inner.minZ + 0.34, w: 1.3, d: 0.58, h: 0.78, rotY: 0
+    x: pos(0.34), z: cz, w: 1.5, d: 0.66, h: 0.78, rotY: Math.PI / 2
   });
   layout.add(floor, room, 'chair', {
-    x: pos(3.8), z: inner.minZ + 0.98, w: 0.5, d: 0.5, h: 0.95, rotY: 0
+    x: pos(1.05), z: cz, w: 0.5, d: 0.5, h: 0.95, rotY: faceDesk
   });
+
+  // 2) Karyola: kuzey duvarı boyunca, kapı yayının dışında.
+  layout.add(floor, room, 'bed', {
+    x: pos(2.2), z: inner.minZ + 0.45, w: 1.9, d: 0.9, h: 0.55, rotY: 0
+  });
+  layout.add(floor, room, 'nightstand', {
+    x: pos(3.62), z: inner.minZ + 0.45, w: 0.42, d: 0.42, h: 0.55
+  });
+
+  // 3) Dolap ve raf: güney duvarı + kapı yanı.
   layout.add(floor, room, 'wardrobe', {
-    x: pos(5.1), z: inner.maxZ - 0.32, w: 0.95, d: 0.55, h: 2.0, rotY: 0
+    x: pos(3.3), z: inner.maxZ - 0.3, w: 0.95, d: 0.55, h: 2.0, rotY: 0
+  });
+  layout.add(floor, room, 'bookshelf', {
+    x: pos(4.6), z: inner.minZ + 0.22, w: 1.2, d: 0.34, h: 1.9, rotY: 0
   });
   layout.add(floor, room, 'wallClock', {
-    x: pos(depth > 0 ? 0.04 : 0.04), z: inner.minZ + 1.2, w: 0.34, d: 0.06, h: 0.34,
+    x: pos(0.04), z: inner.minZ + 1.2, w: 0.34, d: 0.06, h: 0.34,
     rotY: isWest ? Math.PI / 2 : -Math.PI / 2, solid: false, mount: true
   });
 }
-
 
 function layoutClassroom(layout, floor, room) {
   const { inner, isWest } = layout.orient(floor, room);

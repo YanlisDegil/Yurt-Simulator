@@ -49,8 +49,8 @@ export const ROOM_SEATS = Object.freeze({
     { id: 'l1-room-106-bed-4', kind: 'bed', pose: 'lie', seat: { x: 6.06, z: 1.6, y: 0.55, rotY: -1.571 }, approach: { x: 5.94, z: 0.79 }, face: 0.147 },
   ],
   'l1-teacher': [
-    { id: 'l1-teacher-chair-1', kind: 'chair', pose: 'sit', seat: { x: -3.44, z: -3.76, y: 0.45, rotY: 0 }, approach: { x: -3.44, z: -3.14 }, face: 3.142 },
-    { id: 'l1-teacher-bed-2', kind: 'bed', pose: 'lie', seat: { x: -6.16, z: -3.35, y: 0.55, rotY: 1.571 }, approach: { x: -6.04, z: -2.55 }, face: -2.993 },
+    { id: 'l1-teacher-bed-1', kind: 'bed', pose: 'lie', seat: { x: -5.16, z: -4.29, y: 0.55, rotY: 1.571 }, approach: { x: -5.04, z: -3.49 }, face: -2.993 },
+    { id: 'l1-teacher-chair-2', kind: 'chair', pose: 'sit', seat: { x: -6.19, z: -3.35, y: 0.45, rotY: -1.571 }, approach: { x: -6.19, z: -2.73 }, face: 3.142 },
   ],
   'l2-g12': [
     { id: 'l2-g12-chair-1', kind: 'chair', pose: 'sit', seat: { x: 4.225, z: -5.99, y: 0.45, rotY: 3.142 }, approach: { x: 3.605, z: -5.99 }, face: 1.571 },
