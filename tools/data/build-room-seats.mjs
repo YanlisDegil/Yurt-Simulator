@@ -120,7 +120,7 @@ function buildSeats() {
     const isBed = item.type === 'bed';
     // Yatakta baş ucu kapıdan uzak (dış duvar) tarafta: gövde o eksene yatık.
     const seat = isBed
-      ? { x: item.x + (west ? 0.18 : -0.18), z: item.z, y: seatHeight(item), rotY: west ? Math.PI / 2 : -Math.PI / 2 }
+      ? { x: item.x + (west ? -0.12 : 0.12), z: item.z, y: seatHeight(item), rotY: west ? Math.PI / 2 : -Math.PI / 2 }
       : { x: item.x, z: item.z, y: seatHeight(item), rotY: item.rotY ?? 0 };
     table[item.roomId] ||= [];
     table[item.roomId].push({

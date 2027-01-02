@@ -174,3 +174,19 @@ test('sistem: oturan NPC konuşurken gövdesini çevirmiyor (sandalyeden düşm�
   }
   assert.ok(tick > 0, 'hiç oturan NPC bulunamadı');
 });
+
+test('yürürken kot uygulanmıyor: NPC havada oturmuyor', () => {
+  const system = createNpcSystem({ plan, physics });
+  system.update(0.016, { clockMinutes: 18 * 60 + 40 }); // ders→serbest geçişi: herkes yola çıkar
+  let walking = 0;
+  for (let tick = 0; tick < 90; tick += 1) {
+    system.update(0.1, { clockMinutes: 18 * 60 + 40 });
+    for (const npc of system.list()) {
+      if (npc.state !== 'walk') continue;
+      walking += 1;
+      assert.equal(npc.pose, 'stand', `${npc.id}: yürürken ${npc.pose}`);
+      assert.equal(npc.seat, null, `${npc.id}: yürürken koltuk hedefi taşıyor`);
+    }
+  }
+  assert.ok(walking > 0, 'hiç yürüyen NPC yok');
+});

@@ -101,6 +101,9 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
       pose: station.pose || 'stand',
       seat: station.seat ? { ...station.seat } : null,
       seatId: station.seatId || null,
+      stationPose: station.pose || 'stand',
+      stationSeat: station.seat ? { ...station.seat } : null,
+      stationSeatId: station.seatId || null,
       idlePhase: definition.id.charCodeAt(0) * 0.7
     };
   });
@@ -127,11 +130,20 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
     npc.arriveRotY = station.rotY || 0;
     npc.state = path.length ? 'walk' : 'idle';
     npc.stationLabel = station.label;
-    // r22 — kot: oturma/yatma. Durağın `seat` alanı gövdenin çizimde taşınacağı
-    // gerçek mobilya noktasıdır; simülasyon `x/z` boş yaklaşma noktasında kalır.
-    npc.pose = station.pose || 'stand';
-    npc.seat = station.seat ? { ...station.seat } : null;
-    npc.seatId = station.seatId || null;
+    // r22 — kot: oturma/yatma. Yürürken kot UYGULANMAZ (ayakta yürür); hedefe
+    // varınca oturur/yatar. Aksi hâlde uzaktaki sandalyeye doğru kayardı.
+    npc.stationPose = station.pose || 'stand';
+    npc.stationSeat = station.seat ? { ...station.seat } : null;
+    npc.stationSeatId = station.seatId || null;
+    applyStationPose(npc);
+  }
+
+  /** Yürüyüş durumuna göre kotu uygular: yalnız dururken/konuşurken. */
+  function applyStationPose(npc) {
+    const seated = npc.state !== 'walk';
+    npc.pose = seated ? npc.stationPose || 'stand' : 'stand';
+    npc.seat = seated && npc.stationSeat ? { ...npc.stationSeat } : null;
+    npc.seatId = seated ? npc.stationSeatId || null : null;
   }
 
   /** Gövde bir katı kutunun içindeyse en yakın boş noktaya kaydır (spiral). */
@@ -235,6 +247,7 @@ export function createNpcSystem({ plan, definitions = NPC_DEFINITIONS, onDoorApp
           npc.state = 'idle';
           npc.rotY = npc.arriveRotY ?? npc.rotY;
           npc.lastDoorId = null;
+          applyStationPose(npc);
         }
       } else {
         npc.walking = 0;
