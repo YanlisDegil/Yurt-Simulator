@@ -43,6 +43,15 @@ Aşağıdaki yedi görüntü, ALAN 03 kabul kapısıdır. Dosya adı sabittir; �
   kanıtıdır**, oyun içi ekran görüntüsü değildir.
 - **Açık:** klozet/duş modellerinin gözle onayı ve tarayıcı testi yok (TD-02).
 
+## r26 — koridorun sonu kapı (kanıt sınıfı)
+
+- **Sınıf:** `KOD-TESTLİ` (5 entegrasyon testi: geometri, çarpışma, etkileşim)
+  + `YAZILIMSAL-PERSPEKTİF` (CPU rasterizer, oyun kamerası yüksekliği).
+- **Görsel:** `docs/onizleme/koridor-ucu-r26.png` — üç panel; kapı her panelde
+  karşıda ve ortada.
+- **Açık:** gerçek tarayıcı ekran görüntüsü yok (TD-02). Canlı deneme linki
+  `npm run serve` ile verilir.
+
 ## Kanıt sınıfı beyanı (teslim paketleri)
 
 | Tarih | Paket | Sınıf | Kanıt | Sınır |

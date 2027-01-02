@@ -337,6 +337,9 @@ Kalan boşluklar (bilinçli):
   ve belgeden kaldırıldı. Onaylı sıra gövdeye sığmıyor (≈ 29.5 m cephe
   gerekir, gövde 14.8 × 23.2 m) → bina gövdesi doğu-batı yönünde büyütülmeli.
   Ayrıntı ve uygulama sırası: `docs/denetim-r25.md` §2 ve §5.
+- **Koridorun bitişi (r26'da kapandı)**: 1. ve 2. kat koridorları penceresiz/kör
+  duvarla bitiyordu. Artık bitiş duvarında ortalanmış kapı ve arkasında gerçek
+  alan var (Mescit Holü / Depo) — `docs/r26-koridor-ucu-kapisi.md`.
 - **Yatak sayısı**: referans 101–103'te duvar başına 3 yatak gösteriyor; oda/
   karakter tablosu 4 kişilik olduğu ve r20 kullanıcı kuralı "4 yatak + 2 dolap +
   1 masa + 1 çöp" dediği için 2+2 düzen korundu.

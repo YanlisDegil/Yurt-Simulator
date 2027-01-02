@@ -266,7 +266,10 @@ function normalizeRoomSpec(entry, floorId, side) {
     doorLabel: entry.doorLabel ?? entry.label ?? '',
     doorWidth: entry.doorWidth ?? 0.95,
     doorAt: entry.doorAt,
-    doorType: entry.doorType || 'single'
+    doorType: entry.doorType || 'single',
+    // Kapı hangi hücreden açılacak? (r25: koridor kısaldığında oda, koridorun
+    // sonundaki holün kapısından girilir.)
+    doorFrom: entry.doorFrom || null
   };
 }
 
@@ -351,7 +354,7 @@ function studentRoomFloor(config) {
       doors.push({
         id: `d-${spec.id}`,
         type: spec.doorType,
-        a: `${id}-corridor`,
+        a: spec.doorFrom || `${id}-corridor`,
         b: `c-${spec.id}`,
         at: spec.doorAt ?? 0.5,
         width: spec.doorWidth,
@@ -523,7 +526,9 @@ const LEVEL1 = studentRoomFloor({
       detail: 'Yeşil halı, kitaplık ve ayakkabılık; katın güney ucunda',
       doorType: 'single',
       doorWidth: 1.0,
-      doorLabel: 'MESCİT'
+      doorLabel: 'MESCİT',
+      // r25: koridor güney ucunda bittiği için mescide holün içinden girilir.
+      doorFrom: 'c-l1-mescit-hol'
     }
   ],
   rightRooms: [
@@ -566,6 +571,19 @@ const LEVEL1 = studentRoomFloor({
   // Merdiven çıkışı: doğrudan koridora (ara hol yok); sahanlıkta mobilya yok.
   extraRooms: [
     {
+      id: 'l1-mescit-hol',
+      name: 'Mescit Holü',
+      kind: 'corridor',
+      detail: 'Koridorun bittiği duvardaki kapının arkasındaki hol; mescide buradan girilir',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.5,
+      doorLabel: 'MESCİT HOLÜ',
+      x: [-HALF_CORRIDOR, HALF_CORRIDOR],
+      z: [11.8, Z_SOUTH],
+      windows: []
+    },
+    {
       id: 'l1-stair-head',
       name: 'Merdiven Çıkışı',
       kind: 'hall',
@@ -578,6 +596,14 @@ const LEVEL1 = studentRoomFloor({
       windows: [{ side: 'east', at: 0.5, width: 1.1, height: 1.45, sill: 1.05 }]
     }
   ],
+  // r25 — KORİDORUN SONU KAPIYLA BİTER (kullanıcı kuralı).
+  //
+  // Önce: koridor z 14.0'a kadar düz gidiyor ve dış duvarda pencereyle bitiyordu
+  // (`w-level-1-corridor-s`). Artık koridor z 11.8'de bitiyor; bitiş duvarında
+  // TAM KARŞIDAN görünen kapı var ve kapının arkasında gerçek bir alan
+  // (Mescit Holü) bulunuyor. Holün batı duvarından mescide geçilir. Pencere
+  // kaldırıldı (kapının arkasında pencere yok).
+  corridorEnd: 11.8,
   passages: [
     {
       id: 'p-level-1-stair-head',
@@ -608,7 +634,8 @@ const LEVEL1 = studentRoomFloor({
 // döşeme güneyde kesilecek (iskelet değişikliği).
 
 const L2_ROOM_DEPTH = 3.25; // 1. katla aynı oda derinliği (tek tip oda)
-const L2_CORRIDOR_END = 2.2 + L2_ROOM_DEPTH; // 5.533
+const L2_CORRIDOR_END = 2.2 + L2_ROOM_DEPTH; // 5.45
+const L2_DEPOT_END = L2_CORRIDOR_END + 2.75; // 8.2 — koridor sonundaki deponun derinliği
 
 const LEVEL2_LEFT_BANDS = [
   [Z_HALL_SOUTH, 2.2], // etüt salonu (8 m; banyo bloğu merdivenin yanına taşındı)
@@ -624,7 +651,13 @@ const LEVEL2 = studentRoomFloor({
   leftBands: LEVEL2_LEFT_BANDS,
   rightBands: [],
   corridorEnd: L2_CORRIDOR_END,
-  sealed: [{ minX: X_WEST, minZ: L2_CORRIDOR_END, maxX: X_EAST, maxZ: Z_SOUTH }],
+  // r25: koridorun bittiği duvarda kapı var (kullanıcı kuralı) → kapının
+  // arkasında gerçek bir alan olarak küçük depo; kalan alan mühürlü.
+  sealed: [
+    { minX: X_WEST, minZ: L2_DEPOT_END, maxX: X_EAST, maxZ: Z_SOUTH },
+    { minX: X_WEST, minZ: L2_CORRIDOR_END, maxX: -HALF_CORRIDOR, maxZ: L2_DEPOT_END },
+    { minX: HALF_CORRIDOR, minZ: L2_CORRIDOR_END, maxX: X_EAST, maxZ: L2_DEPOT_END }
+  ],
   leftRooms: [
     {
       id: 'l2-study',
@@ -648,6 +681,19 @@ const LEVEL2 = studentRoomFloor({
   ],
   rightRooms: [],
   extraRooms: [
+    {
+      id: 'l2-depot',
+      name: 'Depo',
+      kind: 'room',
+      detail: 'Koridorun bittiği duvardaki kapının arkasındaki depo — kat malzemesi',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.5,
+      doorLabel: 'DEPO',
+      x: [-HALF_CORRIDOR, HALF_CORRIDOR],
+      z: [L2_CORRIDOR_END, L2_DEPOT_END],
+      windows: []
+    },
     {
       id: 'l2-stair-head',
       name: 'Merdiven Sahanlığı',
