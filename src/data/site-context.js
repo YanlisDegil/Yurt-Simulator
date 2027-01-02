@@ -32,11 +32,12 @@ export const SITE = Object.freeze({
    *   'partial' → bir kısmı var (hangi kısmı olduğu `dataNote`ta)
    *   'ready'   → bina + yol + alan verisi tam
    */
-  dataStatus: 'missing',
+  dataStatus: 'partial',
   dataNote:
-    'Bu sandbox yalnızca npm/pypi/GitHub API’ye çıkabiliyor; overpass-api.de, ' +
-    'openstreetmap.org ve okulun resmî sitesi erişilemiyor. Bu yüzden OSM verisi ' +
-    'indirilemedi ve hiçbir bina/yol geometrisi uydurulmadı.',
+    'OSM/Overpass erişilemiyor (r31’de yeniden denendi: 000). Mahalle ayak izleri ve yol ' +
+    'yüzeyleri kullanıcının verdiği uydu görüntüsünden ÖLÇÜLEREK türetildi ' +
+    '(1.1428 m/px, ±30 m, provisional). Okul ve pansiyon parseli o kadrajın dışında ' +
+    'kaldığı için kampüs geometrisi YOK ve uydurulmadı — bkz. src/data/campus.js.',
   attribution: Object.freeze({
     text: '© OpenStreetMap contributors',
     url: 'https://www.openstreetmap.org/copyright',

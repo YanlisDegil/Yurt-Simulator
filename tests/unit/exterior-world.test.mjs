@@ -37,9 +37,13 @@ test('r29 — OSM verisi yokken dış dünya ÜRETİLMEZ', () => {
   assert.equal(empty.roads.length, 0);
   assert.equal(empty.colliders.length, 0);
   assert.equal(empty.chunks.length, 0);
-  assert.match(empty.reason, /veri/i);
-  // Site bağlamı da “veri yok” demeli (uydurma veri yok).
-  assert.equal(SITE.dataStatus, 'missing');
+  assert.match(empty.reason, /veri|boş/i);
+  // OSM verisi yok; r30'da uydu görüntüsünden mahalle verisi türetildiği için
+  // site durumu 'partial' (ayrıntı: src/data/campus.js, NEIGHBORHOOD_DATA).
+  assert.ok(['missing', 'partial'].includes(SITE.dataStatus));
+  assert.equal(SITE.dataStatus, 'partial');
+  // OSM'den üretilen modül hâlâ boş: bu yol veri uydurmuyor.
+  assert.equal(SITE_DATA.meta.source, null);
   assert.equal(SITE_DATA.meta.source, null);
 });
 

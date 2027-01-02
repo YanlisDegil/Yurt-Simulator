@@ -102,7 +102,9 @@ export function roadStrips({ width, height, data }, { cell = 4, metersPerPixel =
       if (hits / total > 0.45) grid[ry * cols + rx] = 1;
     }
   }
-  // Boşlukları kapat (3×3 genişletme): kesikli maske yolu tek parça göstersin.
+  // Kenar boşluklarını kapat (3×3 genişletme): kesikli maske yolu tek parça
+  // göstersin. Aşındırma denendi (closing) ama görüntü kenarında çerçeve
+  // artefaktı ve daha parçalı sonuç verdi — tek genişletme daha okunur.
   const grown = new Uint8Array(grid.length);
   for (let ry = 0; ry < rows; ry += 1) {
     for (let rx = 0; rx < cols; rx += 1) {
@@ -117,6 +119,7 @@ export function roadStrips({ width, height, data }, { cell = 4, metersPerPixel =
       }
     }
   }
+
   const strips = [];
   for (let ry = 0; ry < rows; ry += 1) {
     let start = -1;
