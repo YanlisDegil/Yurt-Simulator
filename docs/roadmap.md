@@ -40,7 +40,7 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 25 | GLB varlık hattı ve Quaternius modelleri | TAMAM | kit GLB hattı + `src/render/assets.js`: kapı, pencere, ayna, lavabo GLB'den; ranza/koltuk kullanılmıyor |
 | 26 | Blender kabuk ve varlık üretim hattı | KISMEN | shell JSON + bpy betikleri |
 | 27 | PBR malzemeler ve yüzey kimliği | TAMAM | 36 malzemelik `PBR_CATALOG` (renk dahil tek kaynak) + yüzey başına normal/ORM haritası (`surface-textures.js`, 10 yüzey) + `envMapIntensity` (r17 HDRI); 10 + 10 test; görsel: `docs/onizleme/pbr-r18-malzemeler.png` |
-| 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight + **r17: CC0 HDRI ortam haritası** (PMREM, güneş hizası 0.7°) + **r19: ışın izlemeli fırınlanmış AO** (`ao-bake.js`, BVH, instance rengine çarpım; 8 test) + çevrimdışı yol izleyici kanıtı; gün 24 saat döngüsü ve tarayıcı doğrulaması yok |
+| 28 | Aydınlatma, gölgeler ve iç mekân atmosferi | KISMEN | güneş/gölge/poollight + **r17: CC0 HDRI ortam haritası** (PMREM) + **r19: ışın izlemeli fırınlanmış AO** + **r24: saat döngüsüne bağlı renk derecelendirme** (ACES + lift/gamma/gain + kontrast/doygunluk + vinyet + grain, tek geçiş; `color-grade.js` + 15 test); gün 24 saat döngüsü ve tarayıcı doğrulaması yok |
 | 29 | Z-fighting, yüzey ofsetleri ve geometri temizliği | TAMAM | zfight.test.mjs — 0 çakışma |
 | 30 | Instancing, sector culling ve LOD | KISMEN | instancing + sektör; LOD yok |
 | 31 | NPC karakter görsel kimliği | TAMAM | **r22**: 16 karakterin saç/ten/kıyafet imzası tekil — 6 saç stili (`medium` dahil), 5 yaka, 4 katman, 3 desen, 10 aksesuar, 40+ kişisel palet rengi; `npc-outfit.test.mjs` (5 test) + yeniden üretilmiş GLB'ler |

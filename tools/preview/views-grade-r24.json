@@ -1,0 +1,7 @@
+{
+  "_note": "r24 renk derecelendirme kanıtı: (1) yemekhane içi — sıcak/soğuk ışık ve ahşap yüzeyler, (2) güneybatı dış görünüm — gökyüzü ve cephe. Kameralar plan odalarından türetildi.",
+  "panels": [
+    { "eye": [2.1, 1.6, 7.5], "target": [7.0, 0.9, -3.6], "fov": 76, "width": 480, "height": 340 },
+    { "eye": [-16.5, 7.5, -25.0], "target": [1.0, 4.6, -2.0], "fov": 60, "width": 480, "height": 340 }
+  ]
+}

@@ -35,6 +35,7 @@ import { createMaterials } from '../render/materials.js';
 import { buildScene } from '../render/scene.js';
 import { createAssetLibrary } from '../render/assets.js';
 import { createRenderer, createEnvironment, disposeEnvironment } from '../render/createRenderer.js';
+import { gradeAt } from '../render/color-grade.js';
 import { bakeAmbientOcclusion, AO_SAMPLES } from '../render/ao-bake.js';
 import { createParticleSystem } from '../render/particles.js';
 import { createLifecycle, LIFECYCLE_STATES } from '../render/lifecycle.js';
@@ -136,6 +137,8 @@ let lastTime = 0;
 let fpsSamples = 0;
 let fpsAverage = 0;
 let debugVisible = false;
+// r24 — HUD/debug için son uygulanan derecelendirme preseti.
+let gradeLabel = 'gunduz';
 
 const gate = createOrientationGate({
   coarsePointer: isCoarsePointer(),
@@ -267,7 +270,12 @@ async function ensureAssets() {
 async function boot() {
   try {
     showLoading('GPU hazırlanıyor…');
-    rendererApi = createRenderer({ canvas, profile: profileOf(quality.profileId) });
+    // r24 — renk derecelendirme: saat döngüsüne bağlı, varsayılan açık.
+    rendererApi = createRenderer({
+      canvas,
+      profile: profileOf(quality.profileId),
+      grade: { enabled: true, params: gradeAt(18 * 60 + 40).params }
+    });
     attachContextEvents();
 
     scene = new THREE.Scene();
@@ -1123,6 +1131,12 @@ function loop(now) {
       shadowTimer = 0;
     }
     hud.setClock(clock?.snapshot());
+    // r24 — saat → renk derecelendirme (yumuşak geçişli presetler).
+    if (clock) {
+      const grade = gradeAt(clock.minutes);
+      rendererApi.setGradeParams(grade.params);
+      gradeLabel = grade.preset;
+    }
 
     // Gölge haritası dondurulmuş (YS-05-12): yalnızca kapı hareket ettiğinde yenilenir.
     if (doors.update(dt, player.position) > 0) rendererApi.requestShadowUpdate();
@@ -1201,7 +1215,8 @@ function loop(now) {
             `konum ${player.state.x.toFixed(1)}, ${player.state.y.toFixed(1)}, ${player.state.z.toFixed(1)}\n` +
             `kat ${locator.floorAtHeight(player.state.y + 0.4)?.id || '—'} · parça ${world.stats.totalParts} · kalite ${quality.profileId}\n` +
             `öbek ${sceneApi?.instancing?.buckets ?? 0} (${sceneApi?.instancing?.granularity ?? '—'})\n` +
-            `AO ${aoStats ? `${aoStats.samples} ışın · ${aoStats.ms.toFixed(0)} ms` : '—'} · parçacık ${particles?.stats().total ?? 0}`
+            `AO ${aoStats ? `${aoStats.samples} ışın · ${aoStats.ms.toFixed(0)} ms` : '—'} · parçacık ${particles?.stats().total ?? 0}\n` +
+            `renk ${gradeLabel}${rendererApi.grade?.enabled ? '' : ' (kapalı)'}`
         );
       }
     }

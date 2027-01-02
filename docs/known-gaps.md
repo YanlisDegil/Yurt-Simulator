@@ -344,3 +344,16 @@ Kalan boşluklar (bilinçli):
   iki dolaba bağladığı için sandık eklenmedi.
 - **Görsel kanıt** yazılımsal üstten çizimdir (`docs/onizleme/kat1-plan-r23.png`);
   gölge/doku/perspektif yok — yerleşim kanıtı, oyun içi ekran görüntüsü değil.
+
+## r24 — renk derecelendirme (yeni sınırlar)
+
+- **GPU çıktısı gözle doğrulanmadı**: ortamda tarayıcı/WebGL yok. Kanıt, oyunun
+  kendi JS matematiğiyle üretilen yazılımsal önizlemedir
+  (`docs/onizleme/renk-r24-derecelendirme.png`); shader'ın aynı adımları
+  içerdiği testle denetlenir.
+- **ACES katsayıları three r188'den kopya**: three sürümü yükseltilirse geçiş
+  shader'ı ve `toneMapAces` birlikte güncellenmelidir.
+- **3B LUT / ölçüme dayalı kalibrasyon yok**; preset değerleri sanat yönetimi
+  kararıdır. Bölgesel (maske/power window) derecelendirme kapsam dışı.
+- **Maliyet ölçülmedi**: HalfFloat HDR hedef + tam ekran quad düşük profilde de
+  açık; gerçek cihazda FPS etkisi bilinmiyor (TD-02).
