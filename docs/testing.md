@@ -29,6 +29,9 @@ Ortam: Node v22.22.3, tarayıcı yok.
 | `tests/unit/npc-system.test.mjs` | NPC durak seçimi, rota, varış, konuşma, yakınlık, kapı kancası |
 | `tests/unit/npc-face.test.mjs` | Kafa üçgen bütçesi, 24 blendshape, bölgesellik, gövde segmentleri |
 | `tests/unit/npc-glb.test.mjs` | NPC GLB yazıcı/doğrulayıcı, isim eşliği, determinizm |
+| `tests/unit/ground-program.test.mjs` | Zemin kat tarifi: basamaklı giriş, çift kapı, yemekhane sağda, sol sıra (müdür→personel→lavabo→tuvalet) |
+| `tests/unit/npc-movement.test.mjs` | NPC durakları mobilya içinde değil, gün boyu katı kutu ihlali yok, gövde segmentli siluet |
+| `tests/unit/stair-collision.test.mjs` | Merdiven tırmanışında katıdan geçmeme, yan duvarların tutması, basamak başına >= 1.7 m baş üstü boşluğu |
 | `tests/unit/npc-dialogue.test.mjs` | Diyalog ağacı kapanması, saate duyarlı metin, tek tüccar |
 | `tests/unit/dialogue-ui.test.mjs` | Diyalog paneli (mini DOM taklidi): daktilo, tuşlar, düğmeler, dispose, HUD saat alanı |
 | `tests/unit/zfight.test.mjs` | Aynı düzlemde örtüşen yatay yüz = 0; dış zemin/duvar kotları; merdiven katmanları |
@@ -131,3 +134,33 @@ Diyalog panelinin daktilosu, seçenek düğmeleri, `1…9`/`Enter`/`Esc` yollar�
 ve HUD saat alanı bu taklit üzerinde test edilir (`tests/unit/dialogue-ui.test.mjs`).
 **Kapsam dışı:** CSS/düzen, gerçek dokunma, sanal klavye, erişilebilirlik ağacı —
 bunlar M-10…M-13 manuel adımlarına bırakılmıştır.
+
+## Dolaşım ve kanıt denetimleri (Tur F / ALAN 01–05)
+
+| Komut | Ne yapar | Test |
+|---|---|---|
+| `npm run plan` | `docs/roadmap.md` 56 alanı, durum kodlarını ve kanıt zorunluluğunu denetler | `tests/unit/product-vision.test.mjs` |
+| `npm run repo` | `main` SHA'sı, `VERSION`/`CACHE_TAG`, `vendor/three` revizyonu, `index.html` import map etiketi | `tests/unit/repo-integrity.test.mjs` |
+| `npm run evidence` | Kanıt sınıfları, 7 zorunlu ekran görüntüsü, sürüm kayıtları; "HTTP 200 ⇒ grafik doğrulandı" kestirmesini reddeder | `tests/unit/evidence.test.mjs` |
+| `npm test` (circulation) | Yürünebilirlik ızgarası: girişten her kata ve her kapıya yol, duvar bandı, oyuncu payı | `tests/unit/circulation.test.mjs` |
+
+`tests/unit/circulation.test.mjs` gerçek bir yapı hatasını yakaladı: duvar üretimi
+"aynı hücrenin iki yanı" durumunu duvar saydığı için koridor her oda bölmesinde
+boydan boya kapanıyordu. Düzeltme `src/world/plan.js` içinde; ayrıntı
+`docs/architecture-assumptions.md` → *Dolaşım omurgası denetimi (ALAN 05)*.
+
+**Kapsam dışı:** Bu testler oyuncunun gerçekten *yürüdüğünü* değil, ızgarada yol
+bulunduğunu kanıtlar; kapsül çarpışması ayrı test edilir (`player` testleri) ve
+cihazda yürüme hissi doğrulanmamıştır.
+
+| Komut / dosya | Kapsam | Test |
+|---|---|---|
+| `tests/unit/basement.test.mjs` | Bodrum: 4 geçici alan adı, nötr eşya, kısıtlı ışık profili, 3 yön levhası, dört alana yürüyüş | ALAN 06 |
+| `tests/unit/ground-floor.test.mjs` | Koridor oranı, yemekhane doğu/yönetim batı, çift kanat kapı, 8 masa/48 sandalye/16 donanım, Sefa tek tüccar ve masa dışı durak, iki ofisin ayrı kimliği, kapı yayı çakışması | ALAN 07–09 |
+
+| Dosya | Kapsam | Alan |
+|---|---|---|
+| `tests/unit/upper-floor.test.mjs` | 1. kat harf etiketleri + kayıt göçü, 2. kat sıralaması, oda 102 ve spawn, tenis odası ve mini oyun (3000 tik sınır testi), öğretmen odası, etüt salonu/Semih, 12. sınıf kanadı | 10–16 |
+| `tests/unit/plan-integrity.test.mjs` | ıslak hacim armatür ölçüleri ve kapı önü manevra alanı, kapı kanadı 0/25/50/75/100 görsel-collider uyumu, kapı seçim menzili/görüş engeli, pencere = duvarda boşluk, cam yüz politikası, plan doğrulama (kimlik, kapısız oda, alan toplamı), determinizm | 17–20 |
+| `tests/unit/player-safety.test.mjs` | güvenli duruş/kurtarma, dar kapı, köşede takılmama, eşya yüksekliği, sahanlıkta titreşim, NPC'nin itmemesi, döşeme boşluğu taraması | 21 |
+| `tests/unit/furniture-rules.test.mjs` | sıfır yerleşim uyarısı, kapı yayı-mobilya çakışması (0–100°), kapıdan yatak/masaya rota, oda yoğunluğu, tohum determinizmi, collider ayak izi | 22 |

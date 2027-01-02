@@ -3,7 +3,11 @@
  *
  * Plandan çizilir: odalar, koridor, merdiven boşlukları, kapılar ve oyuncu oku.
  * Kat değiştirme düğmeleri (bodrum / zemin / 1 / 2) haritayı yeniden çizer.
+ * Düğme listesi `src/data/floors.js` sözleşmesinden üretilir; böylece beşinci bir
+ * kat etiketi arayüze sızamaz (ALAN 04).
  */
+
+import { floorOptions, isKnownFloor, SUB_AREAS } from '../data/floors.js';
 
 const KIND_COLORS = {
   corridor: '#2b3137',
@@ -138,6 +142,46 @@ export function createMapOverlay({ plan, locator, onFloorChange }) {
 
     ctx.restore();
 
+    // ALAN 16: 12. sınıf kanadı haritada ayrı alt bölge olarak işaretlenir.
+    // Beşinci kat değildir; 2. katın içinde geçici konumlu bir kanattır.
+    for (const area of Object.values(SUB_AREAS)) {
+      if (area.floorId !== floorId) continue;
+      const rooms = (area.roomIds || [])
+        .map((id) => locator.floorById(floorId)?.rooms.find((r) => r.id === id))
+        .filter(Boolean);
+      if (!rooms.length) continue;
+      const box = rooms.reduce(
+        (acc, room) => ({
+          minX: Math.min(acc.minX, room.bounds.minX),
+          maxX: Math.max(acc.maxX, room.bounds.maxX),
+          minZ: Math.min(acc.minZ, room.bounds.minZ),
+          maxZ: Math.max(acc.maxZ, room.bounds.maxZ)
+        }),
+        { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }
+      );
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,196,90,0.75)';
+      ctx.setLineDash([6 * dpr, 4 * dpr]);
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.strokeRect(
+        offsetX + box.minX * scale,
+        offsetY + box.minZ * scale,
+        (box.maxX - box.minX) * scale,
+        (box.maxZ - box.minZ) * scale
+      );
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,214,140,0.9)';
+      ctx.font = `600 ${11 * dpr}px "Segoe UI", Roboto, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        area.mapLabel,
+        offsetX + ((box.minX + box.maxX) / 2) * scale,
+        offsetY + ((box.minZ + box.maxZ) / 2) * scale
+      );
+      ctx.restore();
+    }
+
     ctx.fillStyle = 'rgba(160,175,190,0.75)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
@@ -146,7 +190,8 @@ export function createMapOverlay({ plan, locator, onFloorChange }) {
   }
 
   function setFloor(nextId) {
-    floorId = nextId;
+    // Bilinmeyen kat kimliği gelirse varsayılana düş; harita çökmez.
+    floorId = isKnownFloor(nextId) ? nextId : plan.floors[1]?.id || plan.floors[0].id;
     if (title) title.textContent = locator.floorById(floorId)?.label || '';
     if (floorList) {
       for (const button of floorList.querySelectorAll('[data-floor]')) {
@@ -180,7 +225,21 @@ export function createMapOverlay({ plan, locator, onFloorChange }) {
     if (open) draw();
   }
 
+  /** Kat düğmelerini sözleşmeden yeniden üretir (statik HTML'e güvenmez). */
+  function renderFloorButtons() {
+    if (!floorList) return;
+    floorList.textContent = '';
+    for (const option of floorOptions()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.floor = option.id;
+      button.textContent = option.label;
+      floorList.append(button);
+    }
+  }
+
   if (floorList) {
+    renderFloorButtons();
     for (const button of floorList.querySelectorAll('[data-floor]')) {
       button.addEventListener('pointerdown', (event) => event.stopPropagation());
       button.addEventListener('click', (event) => {

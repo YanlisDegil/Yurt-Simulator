@@ -86,13 +86,13 @@ function addBox(group, size, offset, color, rot) {
   }
 }
 
-function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot) {
+function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot, segments = CYL_SEGMENTS) {
   const hy = height / 2;
   const ringBottom = [];
   const ringTop = [];
   const slope = (radiusBottom - radiusTop) / Math.max(height, 1e-6);
-  for (let i = 0; i <= CYL_SEGMENTS; i += 1) {
-    const a = (i / CYL_SEGMENTS) * Math.PI * 2;
+  for (let i = 0; i <= segments; i += 1) {
+    const a = (i / segments) * Math.PI * 2;
     const cx = Math.cos(a);
     const cz = Math.sin(a);
     const nx = cx;
@@ -107,7 +107,7 @@ function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot)
       pushVertex(group, applyEuler(cx * radiusTop, hy, cz * radiusTop, rot), normal, color, offset)
     );
   }
-  for (let i = 0; i < CYL_SEGMENTS; i += 1) {
+  for (let i = 0; i < segments; i += 1) {
     const b0 = ringBottom[i];
     const b1 = ringBottom[i + 1];
     const t0 = ringTop[i];
@@ -123,8 +123,8 @@ function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot)
     const normal = applyEuler(0, sign, 0, rot);
     const center = pushVertex(group, applyEuler(0, y, 0, rot), normal, color, offset);
     const ring = [];
-    for (let i = 0; i <= CYL_SEGMENTS; i += 1) {
-      const a = (i / CYL_SEGMENTS) * Math.PI * 2;
+    for (let i = 0; i <= segments; i += 1) {
+      const a = (i / segments) * Math.PI * 2;
       ring.push(
         pushVertex(
           group,
@@ -135,20 +135,66 @@ function addCylinder(group, radiusBottom, radiusTop, height, offset, color, rot)
         )
       );
     }
-    for (let i = 0; i < CYL_SEGMENTS; i += 1) {
+    for (let i = 0; i < segments; i += 1) {
       if (sign > 0) group.indices.push(center, ring[i + 1], ring[i]);
       else group.indices.push(center, ring[i], ring[i + 1]);
     }
   }
 }
 
-function addSphere(group, radius, offset, color, rot = null, squashY = 1) {
+function addEllipsoid(group, radii, offset, color, rot = null, seg = null) {
+  // Eksenlere göre ölçeklenmiş küre: göğüs, kalça, baldır gibi organik
+  // hacimler kutu/tek yarıçaplı küreyle ifade edilemiyordu.
+  const [rx, ry, rz] = radii;
   const ring = [];
-  for (let lat = 0; lat <= SPHERE_LAT; lat += 1) {
-    const phi = (lat / SPHERE_LAT) * Math.PI;
+  // Bölüntü sayısı parça başına ezilebilir (NPC gibi organik hacimler daha
+  // yumuşak; mobilya varsayılan 6×12'de kalır → üçgen bütçesi korunur).
+  const ELLIPSOID_LAT = seg ? seg[0] : 6;
+  const ELLIPSOID_LON = seg ? seg[1] : 12;
+  for (let lat = 0; lat <= ELLIPSOID_LAT; lat += 1) {
+    const phi = (lat / ELLIPSOID_LAT) * Math.PI;
     const row = [];
-    for (let lon = 0; lon <= SPHERE_LON; lon += 1) {
-      const theta = (lon / SPHERE_LON) * Math.PI * 2;
+    for (let lon = 0; lon < ELLIPSOID_LON; lon += 1) {
+      const theta = (lon / ELLIPSOID_LON) * Math.PI * 2;
+      const nx = Math.sin(phi) * Math.cos(theta);
+      const ny = Math.cos(phi);
+      const nz = Math.sin(phi) * Math.sin(theta);
+      row.push(
+        pushVertex(
+          group,
+          applyEuler(nx * rx, ny * ry, nz * rz, rot),
+          // Normal, elipsoidin yüzey normaliyle ölçeklenir (1/r²).
+          applyEuler(nx / Math.max(rx, 1e-6), ny / Math.max(ry, 1e-6), nz / Math.max(rz, 1e-6), rot),
+          color,
+          offset
+        )
+      );
+    }
+    ring.push(row);
+  }
+  const ringCount = ELLIPSOID_LAT;
+  const lonCount = ELLIPSOID_LON;
+  for (let lat = 0; lat < ringCount; lat += 1) {
+    for (let lon = 0; lon < lonCount; lon += 1) {
+      const a = ring[lat][lon];
+      const b = ring[lat + 1][lon];
+      const c = ring[lat + 1][(lon + 1) % lonCount];
+      const d = ring[lat][(lon + 1) % lonCount];
+      group.indices.push(a, b, c, a, c, d);
+    }
+  }
+  return group;
+}
+
+function addSphere(group, radius, offset, color, rot = null, squashY = 1, seg = null) {
+  const ring = [];
+  const latCount = seg ? seg[0] : SPHERE_LAT;
+  const lonCount = seg ? seg[1] : SPHERE_LON;
+  for (let lat = 0; lat <= latCount; lat += 1) {
+    const phi = (lat / latCount) * Math.PI;
+    const row = [];
+    for (let lon = 0; lon <= lonCount; lon += 1) {
+      const theta = (lon / lonCount) * Math.PI * 2;
       const nx = Math.sin(phi) * Math.cos(theta);
       const ny = Math.cos(phi);
       const nz = Math.sin(phi) * Math.sin(theta);
@@ -164,8 +210,8 @@ function addSphere(group, radius, offset, color, rot = null, squashY = 1) {
     }
     ring.push(row);
   }
-  for (let lat = 0; lat < SPHERE_LAT; lat += 1) {
-    for (let lon = 0; lon < SPHERE_LON; lon += 1) {
+  for (let lat = 0; lat < latCount; lat += 1) {
+    for (let lon = 0; lon < lonCount; lon += 1) {
       const a = ring[lat][lon];
       const b = ring[lat + 1][lon];
       const c = ring[lat + 1][lon + 1];
@@ -177,7 +223,7 @@ function addSphere(group, radius, offset, color, rot = null, squashY = 1) {
 
 /**
  * Kit parçalarını malzeme gruplarına göre tek geometriye çevirir.
- * @param {Array} parts [{shape:'box'|'cyl'|'sphere', mat, c:[x,y,z], s:[x,y,z]|[r,h], rot?}]
+ * @param {Array} parts [{shape:'box'|'cyl'|'sphere'|'ellipsoid', mat, c, s|r, rot?, seg?, squash?}]
  * @returns {{groups: Array<{name, positions, normals, colors, indices, triCount}>, triCount, bbox}}
  */
 export function buildKitGeometry(parts) {
@@ -190,9 +236,22 @@ export function buildKitGeometry(parts) {
     const offset = part.c || [0, 0, 0];
     const rot = part.rot || null;
     if (part.shape === 'cyl') {
-      addCylinder(group, part.r ?? 0.1, part.rTop ?? part.r ?? 0.1, part.h ?? 0.1, offset, color, rot);
+      // `cylSeg`: ince parçalarda (parmak, köprücük) çevre bölüntüsünü düşürür.
+      addCylinder(
+        group,
+        part.r ?? 0.1,
+        part.rTop ?? part.r ?? 0.1,
+        part.h ?? 0.1,
+        offset,
+        color,
+        rot,
+        part.cylSeg ?? CYL_SEGMENTS
+      );
     } else if (part.shape === 'sphere') {
-      addSphere(group, part.r ?? 0.1, offset, color, rot, part.squash ?? 1);
+      addSphere(group, part.r ?? 0.1, offset, color, rot, part.squash ?? 1, part.seg || null);
+    } else if (part.shape === 'ellipsoid') {
+      const r = part.r ?? [0.1, 0.1, 0.1];
+      addEllipsoid(group, Array.isArray(r) ? r : [r, r, r], offset, color, rot, part.seg || null);
     } else {
       addBox(group, part.s || [0.1, 0.1, 0.1], offset, color, rot);
     }

@@ -25,7 +25,9 @@ const EPS = 1e-6;
  *   • burun profilleri basamak kaplamasının içine gömülür.
  */
 const SURFACE_EPS = 0.021;
-const TERRAIN_TOP = -0.06;
+// Dış zemin, giriş basamaklarının indiği avlu kotundadır (giriş kapısı biraz
+// yüksekte — kullanıcı tarifi). Basamak sayısı/yüksekliği ENTRY verisinden gelir.
+const TERRAIN_TOP = -0.46;
 
 function box(mat, c, s, options = {}) {
   return {
@@ -78,6 +80,13 @@ function wallPiece(dir, line, a, b, y0, y1, thickness, mat, colliders, tag) {
 
 function addWindowFrame(parts, colliders, win, wallThickness, elevation) {
   const { wallDir, line, start, end, sill, height } = win;
+  // Çerçeve + cam, CC0 pencere modeliyle değiştirilebilir (r16). Parçalar
+  // `assetSwap` ile işaretlenir; denizlik (sill) her durumda prosedürel kalır.
+  const tagFrame = (part) => {
+    part.entityId = `window:${win.id}`;
+    part.assetSwap = 'window';
+    return part;
+  };
   const header = sill + height;
   const width = end - start;
   const center = (start + end) / 2;
@@ -87,9 +96,9 @@ function addWindowFrame(parts, colliders, win, wallThickness, elevation) {
 
   const mk = (alongCenter, alongSize, yCenter, ySize, depth, mat = 'trim') => {
     if (wallDir === 'x') {
-      parts.push(box(mat, [alongCenter, yCenter, line], [alongSize, ySize, depth]));
+      parts.push(tagFrame(box(mat, [alongCenter, yCenter, line], [alongSize, ySize, depth])));
     } else {
-      parts.push(box(mat, [line, yCenter, alongCenter], [depth, ySize, alongSize]));
+      parts.push(tagFrame(box(mat, [line, yCenter, alongCenter], [depth, ySize, alongSize])));
     }
   };
 
@@ -116,9 +125,9 @@ function addWindowFrame(parts, colliders, win, wallThickness, elevation) {
   // Cam
   const glassThickness = 0.018;
   if (wallDir === 'x') {
-    parts.push(box('glass', [center, yMid, line], [width - fw, height - fw, glassThickness], { shadow: 'none', solid: false }));
+    parts.push(tagFrame(box('windowGlass', [center, yMid, line], [width - fw, height - fw, glassThickness], { shadow: 'none', solid: false })));
   } else {
-    parts.push(box('glass', [line, yMid, center], [glassThickness, height - fw, width - fw], { shadow: 'none', solid: false }));
+    parts.push(tagFrame(box('windowGlass', [line, yMid, center], [glassThickness, height - fw, width - fw], { shadow: 'none', solid: false })));
   }
 
   // İç denizlik (duvarın iç yüzüne doğru)
@@ -316,13 +325,26 @@ function buildStairs(plan) {
 
       // Taşıyıcı gövde (beton): kaplama kalınlığı kadar alçak biter ve rıht
       // kaplamasına yer açmak için alçalan yüzden 1.4 cm içeride durur.
-      parts.push(
-        box(
-          'stone',
-          [cx, lower + (height - TREAD) / 2, cz - (descendSign * RISER) / 2],
-          [width, Math.max(0.02, height - TREAD), Math.max(0.02, depth - RISER)]
-        )
+      // Gövde aynı zamanda KATI kutudur: merdivenin içinden (alttan, yandan)
+      // geçilemez — yalnız yürüme yüzeyi tanımlamak yetmiyordu.
+      // Taşıyıcı gövde (beton): basamak kaplamasının ALTINDA ince bir eğimli
+      // plak. Eskiden gövde kat kotundan basamak kotuna kadar doluydu; bu dolgu
+      // üstteki kolun altında 1.6 m'lik bir tavan oluşturup merdiveni çıkarken
+      // kafanın/kameranın zeminden geçmesine yol açıyordu (ALAN 11/32).
+      const bodyThickness = 0.26;
+      const bodyCenterY = topY - TREAD - bodyThickness / 2;
+      const stepBody = box(
+        'stone',
+        [cx, bodyCenterY, cz - (descendSign * RISER) / 2],
+        [width, bodyThickness, Math.max(0.02, depth - RISER)]
       );
+      parts.push(stepBody);
+      // Katı kutu üst yüzü basamak kaplamasının hemen altında: tırmanırken
+      // kendi basamağı engele dönüşmüyor, alttan geçmek de mümkün değil.
+      // NOT: Basamaklar katı kutu YAPILMAZ. Oyuncu kapsülü (r = 0.30 m) basamak
+      // derinliğinden (0.28 m) büyük; iki basamak ilerideki rıht kapsüle değip
+      // tırmanışı kilitliyordu. Basamaklar yürüme yüzeyi (walkable) olarak
+      // çözülür; geçiş engeli yalnız sahanlık gövdeleridir.
       // Ahşap basamak kaplaması: 1 cm öne taşan burun payı ile.
       parts.push(
         box('stairTread', [cx, topY - TREAD / 2, cz], [width - 0.012, TREAD, depth + 0.01], {
@@ -363,6 +385,12 @@ function buildStairs(plan) {
       box('ceiling', [lcx, landing.topY - 0.21, lcz], [lw, 0.22, ld], { shadow: 'both' })
     );
     parts.push(box('stone', [lcx, landing.topY - 0.06, lcz], [lw, 0.08, ld], { shadow: 'receive' }));
+    // Sahanlık da katı: altından/üstünden slab içinden geçilmiyor.
+    addCollider(
+      colliders,
+      box('stone', [lcx, landing.topY - 0.16, lcz], [lw, 0.32, ld], { solid: false }),
+      `stair:${stair.id}:landing`
+    );
     parts.push(
       box('stairTread', [lcx, landing.topY - 0.01, lcz], [lw - 0.02, 0.02, ld - 0.02], { shadow: 'receive' })
     );
@@ -440,15 +468,16 @@ function buildStairs(plan) {
       }
     }
 
-    // Merdiven boşluğu aydınlatma ankrajı
+    // Merdiven boşluğu aydınlatma ankrajı — bodrumda kat profiliyle ölçeklenir.
+    const stairProfile = FLOOR_LIGHT_PROFILE[stair.lowerFloor] || FLOOR_LIGHT_PROFILE.default;
     lights.push({
       id: `light-${stair.id}`,
       floorId: stair.lowerFloor,
       roomId: null,
       position: [(stair.inner.minX + stair.inner.maxX) / 2, stair.landing.topY + 1.5, stair.landing.rect.maxZ + 0.5],
       color: 0xf4f7ff,
-      intensity: 9,
-      distance: 9,
+      intensity: 9 * stairProfile.intensityScale,
+      distance: 9 * stairProfile.distanceScale,
       kind: 'stair'
     });
   }
@@ -686,7 +715,7 @@ function buildExterior(plan) {
   const cz = (site.zMin + site.zMax) / 2;
   // Çim üst yüzü bina zemininin 6 cm altında: iç zemin kaplamasıyla aynı düzleme
   // gelirse (eski durum) tüm zemin kat boyunca z-fighting oluşuyordu.
-  parts.push(box('grass', [cx, TERRAIN_TOP - 0.6, cz], [spanZ, 1.2, spanX], { shadow: 'receive' }));
+  parts.push(box('grass', [cx, TERRAIN_TOP - 0.3, cz], [spanX, 0.6, spanZ], { shadow: 'receive' }));
 
   // Giriş önü asfalt/toprak yol — iki katman farklı kotlarda (üst üste binse de
   // aynı düzleme gelmez).
@@ -709,12 +738,82 @@ function buildExterior(plan) {
   return { parts };
 }
 
-/** Odalara ve koridorlara tavan armatürü + ışık ankrajı yerleştirir. */
+/**
+ * BODRUM YÖN LEVHALARI (ALAN 06)
+ *
+ * Kısıtlı aydınlatmada yön bulmayı sağlar: merdiven yönünü gösteren, ışıksız
+ * (basic materyal) levhalar. Metin uydurma işlev değil, yalnız fiziksel yön tarifidir.
+ */
+export function buildWayfindingSigns(plan) {
+  const signs = [];
+  // ALAN 07: girişten bakışta sağda yemekhane, solda yönetim olduğunu söyleyen
+  // iki levha. Metin yön tarifidir; işlev iddiası değildir.
+  const ground = plan.floorsById?.ground ?? plan.floors.find((f) => f.id === 'ground');
+  const groundCorridor = ground?.rooms.find((r) => r.kind === 'corridor');
+  if (ground && groundCorridor) {
+    const y = ground.elevation + 1.72;
+    const nearEntrance = Math.min(groundCorridor.bounds.maxZ - 1.6, 12.2);
+    signs.push({
+      text: 'YEMEKHANE →',
+      position: [groundCorridor.bounds.maxX - 0.02, y, nearEntrance],
+      normal: [-1, 0],
+      wayfinding: true
+    });
+    signs.push({
+      text: '← YÖNETİM',
+      position: [groundCorridor.bounds.minX + 0.02, y, nearEntrance - 2.0],
+      normal: [1, 0],
+      wayfinding: true
+    });
+  }
+  const basement = plan.floorsById?.basement ?? plan.floors.find((f) => f.id === 'basement');
+  if (!basement) return signs;
+  const hall = basement.rooms.find((r) => r.kind === 'hall');
+  const corridor = basement.rooms.find((r) => r.kind === 'corridor');
+  if (!hall) return signs;
+  const y = basement.elevation + 1.75;
+  signs.push({
+    text: 'MERDİVEN ↑',
+    position: [hall.bounds.maxX - 0.45, y, hall.bounds.maxZ - 0.02],
+    normal: [0, 1],
+    wayfinding: true
+  });
+  if (corridor) {
+    signs.push({
+      text: '↑ MERDİVEN',
+      position: [corridor.bounds.minX + 0.02, y, corridor.bounds.minZ + 0.9],
+      normal: [1, 0],
+      wayfinding: true
+    });
+    signs.push({
+      text: '↑ MERDİVEN',
+      position: [corridor.bounds.maxX - 0.02, y, corridor.bounds.maxZ - 1.2],
+      normal: [-1, 0],
+      wayfinding: true
+    });
+  }
+  return signs;
+}
+
+/**
+ * KAT IŞIK PROFİLİ (ALAN 06)
+ *
+ * Bodrum, üst katlardan daha kısıtlı aydınlatılır ama oynanabilir kalır: ışık
+ * şiddeti düşer, menzili biraz artar (tek noktada karanlık kalmaz). Yön okunabilirliği
+ * için bodrum koridoruna ek "MERDİVEN ↑" levhaları konur (levhalar ışıksız/basic
+ * materyal olduğu için karanlıkta da okunur).
+ */
+export const FLOOR_LIGHT_PROFILE = Object.freeze({
+  basement: Object.freeze({ intensityScale: 0.55, distanceScale: 1.15, color: 0xffdcae, wayfinding: true }),
+  default: Object.freeze({ intensityScale: 1, distanceScale: 1, color: 0xfff0d8, wayfinding: false })
+});
+
 function buildLighting(plan) {
   const parts = [];
   const lights = [];
 
   const addFixture = (floor, room, x, z, color, intensity, distance, kind = 'room') => {
+    const profile = FLOOR_LIGHT_PROFILE[floor.id] || FLOOR_LIGHT_PROFILE.default;
     const y = floor.elevation + floor.height - 0.19;
     parts.push(box('lightPanel', [x, y, z], [0.62, 0.06, 0.62], { shadow: 'none', solid: false }));
     parts.push(box('metal', [x, y + 0.05, z], [0.7, 0.05, 0.7], { shadow: 'none', solid: false }));
@@ -724,15 +823,17 @@ function buildLighting(plan) {
       roomId: room ? room.id : null,
       position: [x, y - 0.35, z],
       color,
-      intensity,
-      distance,
-      kind
+      intensity: intensity * profile.intensityScale,
+      distance: distance * profile.distanceScale,
+      kind,
+      provisionalProfile: profile.intensityScale !== 1
     });
   };
 
   for (const floor of plan.floors) {
+    const profile = FLOOR_LIGHT_PROFILE[floor.id] || FLOOR_LIGHT_PROFILE.default;
     const isBasement = floor.id === 'basement';
-    const warm = isBasement ? 0xffe3b8 : 0xfff0d8;
+    const warm = profile.color;
     const cool = 0xeef4ff;
 
     for (const room of floor.rooms) {
@@ -747,16 +848,22 @@ function buildLighting(plan) {
         continue;
       }
       if (room.kind === 'corridor') {
-        const count = Math.max(3, Math.round(depth / 4.2));
+        // Kısa koridorlarda (giriş holü 1.4 m) üç armatür üst üste biniyordu:
+        // armatür aralığı en az 0.9 m olacak şekilde sınırlanır.
+        const count = Math.max(1, Math.min(Math.round(depth / 4.2), Math.floor(depth / 0.9)));
         for (let i = 0; i < count; i += 1) {
           const z = bounds.minZ + depth * ((i + 0.5) / count);
           addFixture(floor, room, cx, z, warm, 7, 7.5, 'corridor');
         }
         continue;
       }
-      if (room.kind === 'hall' || width * depth > 55) {
+      // r27: tam genişlikteki ıslak hacim holü (14.8 m) tek armatürle karanlık
+      // kalıyordu; 8 m'den geniş mekânlar da iki kolon armatür alır.
+      if (room.kind === 'hall' || width * depth > 55 || width > 8) {
         const cols = width > 8 ? 2 : 1;
-        const rows = Math.max(2, Math.round(depth / 7));
+        // Armatür aralığı en az 1.1 m: sığ mekânlarda (merdiven sahanlığı 1.3 m)
+        // iki armatür üst üste binip z-fighting üretiyordu.
+        const rows = Math.max(1, Math.min(Math.max(2, Math.round(depth / 7)), Math.floor(depth / 1.1)));
         for (let i = 0; i < cols; i += 1) {
           for (let j = 0; j < rows; j += 1) {
             const x = cols === 1 ? cx : bounds.minX + width * (0.3 + i * 0.4);
@@ -773,6 +880,65 @@ function buildLighting(plan) {
   return { parts, lights };
 }
 
+
+/**
+ * GİRİŞ (ZEMİN KAT): avlu → 2 basamak → sahanlık → dış kapı.
+ *
+ * Kullanıcı tarifi "önce birkaç basamaklı merdivenle yukarı çıkılır, giriş kapısı
+ * biraz yüksektedir" maddesini karşılar. Basamak kotları ve avlu, `site.entry`
+ * verisinden (tek doğruluk kaynağı) üretilir; yürüme yüzeyleri fizik dünyasına
+ * eklenir, böylece oyuncu dışarıya çıkıp geri girebilir.
+ */
+function buildEntry(plan) {
+  const parts = [];
+  const walkables = [];
+  const entry = plan.site?.entry;
+  if (!entry) return { parts, walkables };
+
+  const landing = entry.landing;
+  const lw = landing.maxX - landing.minX;
+  const ld = landing.maxZ - landing.minZ;
+  const lcx = (landing.minX + landing.maxX) / 2;
+  const lcz = (landing.minZ + landing.maxZ) / 2;
+
+  // Sahanlık: dış kapının önündeki basamak platformu (kot: giriş katı = 0).
+  parts.push(box('stone', [lcx, -0.09, lcz], [lw, 0.18, ld], { shadow: 'both' }));
+  parts.push(box('tile', [lcx, -0.005, lcz], [lw - 0.04, 0.02, ld - 0.04], { shadow: 'receive' }));
+  walkables.push({ minX: landing.minX, maxX: landing.maxX, minZ: landing.minZ, maxZ: landing.maxZ, y: 0, tag: 'entry:landing' });
+
+  // Basamaklar: her biri avluya doğru bir rıht alçalır.
+  for (let index = 0; index < entry.steps.length; index += 1) {
+    const step = entry.steps[index];
+    const depth = step.maxZ - step.minZ;
+    const cz = (step.minZ + step.maxZ) / 2;
+    const top = step.y;
+    const below = index === entry.steps.length - 1 ? entry.yard.y : entry.steps[index + 1].y;
+    const height = Math.max(0.05, top - below);
+    parts.push(box('stone', [lcx, top - height / 2, cz], [lw, height, depth], { shadow: 'both' }));
+    walkables.push({ minX: lcx - lw / 2, maxX: lcx + lw / 2, minZ: step.minZ, maxZ: step.maxZ, y: top, tag: `entry:step:${index + 1}` });
+  }
+
+  // Avlu (yürünebilir dış zemin): oyuncu dışarı çıktığında boşluğa düşmez.
+  const yard = entry.yard;
+  const yw = yard.maxX - yard.minX;
+  const yd = yard.maxZ - yard.minZ;
+  walkables.push({
+    minX: yard.minX,
+    maxX: yard.maxX,
+    minZ: yard.minZ,
+    maxZ: yard.maxZ,
+    y: yard.y,
+    tag: 'entry:yard'
+  });
+  parts.push(
+    box('stone', [(yard.minX + yard.maxX) / 2, yard.y - 0.05, (yard.minZ + yard.maxZ) / 2], [yw, 0.1, yd], {
+      shadow: 'receive'
+    })
+  );
+
+  return { parts, walkables };
+}
+
 export function buildArchitecture(plan) {
   const walls = buildWalls(plan);
   const slabs = buildSlabs(plan);
@@ -782,6 +948,7 @@ export function buildArchitecture(plan) {
   const guards = buildGuards(plan);
   const skirting = buildSkirting(plan);
   const lighting = buildLighting(plan);
+  const entry = buildEntry(plan);
 
   return {
     parts: [
@@ -792,12 +959,13 @@ export function buildArchitecture(plan) {
       ...exterior.parts,
       ...guards.parts,
       ...skirting.parts,
-      ...lighting.parts
+      ...lighting.parts,
+      ...entry.parts
     ],
     colliders: [...walls.colliders, ...stairs.colliders, ...roof.colliders, ...guards.colliders],
-    walkables: [...slabs.walkables, ...stairs.walkables],
+    walkables: [...slabs.walkables, ...stairs.walkables, ...entry.walkables],
     lights: [...lighting.lights, ...stairs.lights],
-    signs: walls.signs,
+    signs: [...walls.signs, ...buildWayfindingSigns(plan)],
     roof: { y: roof.roofY, skylight: roof.skylight },
     stats: {
       partCount:
@@ -808,9 +976,10 @@ export function buildArchitecture(plan) {
         exterior.parts.length +
         guards.parts.length +
         skirting.parts.length +
-        lighting.parts.length,
+        lighting.parts.length +
+        entry.parts.length,
       colliderCount: walls.colliders.length + stairs.colliders.length + roof.colliders.length + guards.colliders.length,
-      walkableCount: slabs.walkables.length + stairs.walkables.length,
+      walkableCount: slabs.walkables.length + stairs.walkables.length + entry.walkables.length,
       lightCount: lighting.lights.length + stairs.lights.length
     }
   };

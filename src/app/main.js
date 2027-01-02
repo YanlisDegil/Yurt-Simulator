@@ -33,7 +33,11 @@ import { createLocator } from '../world/locate.js';
 import { createPhysicsWorld } from '../physics/collision.js';
 import { createMaterials } from '../render/materials.js';
 import { buildScene } from '../render/scene.js';
+import { createAssetLibrary } from '../render/assets.js';
 import { createRenderer, createEnvironment, disposeEnvironment } from '../render/createRenderer.js';
+import { gradeAt } from '../render/color-grade.js';
+import { bakeAmbientOcclusion, AO_SAMPLES } from '../render/ao-bake.js';
+import { createParticleSystem } from '../render/particles.js';
 import { createLifecycle, LIFECYCLE_STATES } from '../render/lifecycle.js';
 import { createQualityController } from '../game/quality-controller.js';
 import { normalizeSettings } from '../game/settings.js';
@@ -43,11 +47,26 @@ import { createPlayer } from '../game/player.js';
 import { createInput } from '../controls/input.js';
 import { createHud } from '../ui/hud.js';
 import { createMapOverlay } from '../ui/map.js';
+import { shouldPauseOnUnlock } from '../controls/look.js';
 import { createDialogueUi } from '../ui/dialogue.js';
 import { createGameClock } from '../game/clock.js';
 import { createNpcSystem } from '../game/npc-system.js';
 import { createNpcVisuals } from '../render/npc-render.js';
-import { resolveDialogueNode, npcById } from '../world/npc-spec.js';
+import { resolveDialogueNode, npcById, NPC_IDS } from '../world/npc-spec.js';
+import { createQuestSystem } from '../game/quests.js';
+import { createJournal } from '../ui/journal.js';
+import { createShop } from '../ui/shop.js';
+import {
+  advanceDay,
+  canAfford,
+  changeTrust,
+  createGameState,
+  flagOf,
+  loadState,
+  saveState,
+  setFlag
+} from '../game/state.js';
+import { buy as buyFn, priceFor, sell } from '../game/trade.js';
 
 let canvas = document.getElementById('scene');
 const loading = document.getElementById('loading');
@@ -84,6 +103,8 @@ let materials = null;
 let sceneApi = null;
 let doors = null;
 let environment = null;
+let aoStats = null;
+let particles = null;
 
 let plan = null;
 let locator = null;
@@ -99,6 +120,15 @@ let npcVisuals = null;
 let dialogue = null;
 let shadowTimer = 0;
 
+// r20 · Aşama 2 — ortak oyun durumu, görev sistemi ve günlük arayüzü.
+let gameState = null;
+let quests = null;
+let journal = null;
+let shop = null;
+let currentRoomId = null;
+let saveTimer = 0;
+let lastClockMinutes = null;
+
 let modelReady = false;
 let running = false;
 let pausedByOrientation = false;
@@ -107,6 +137,8 @@ let lastTime = 0;
 let fpsSamples = 0;
 let fpsAverage = 0;
 let debugVisible = false;
+// r24 — HUD/debug için son uygulanan derecelendirme preseti.
+let gradeLabel = 'gunduz';
 
 const gate = createOrientationGate({
   coarsePointer: isCoarsePointer(),
@@ -222,10 +254,28 @@ function fail(error) {
 
 // ------------------------------------------------------------------- açılış
 
+/** CC0 varlık kütüphanesi (r16): bir kez yüklenir, sahne yeniden kurulsa da paylaşılır. */
+let assets = null;
+
+async function ensureAssets() {
+  if (assets) return assets;
+  const library = createAssetLibrary({
+    onError: (id, error) => console.warn(`[varlık] ${id} yüklenemedi: ${error?.message || error}`)
+  });
+  await library.load();
+  assets = library;
+  return assets;
+}
+
 async function boot() {
   try {
     showLoading('GPU hazırlanıyor…');
-    rendererApi = createRenderer({ canvas, profile: profileOf(quality.profileId) });
+    // r24 — renk derecelendirme: saat döngüsüne bağlı, varsayılan açık.
+    rendererApi = createRenderer({
+      canvas,
+      profile: profileOf(quality.profileId),
+      grade: { enabled: true, params: gradeAt(18 * 60 + 40).params }
+    });
     attachContextEvents();
 
     scene = new THREE.Scene();
@@ -238,6 +288,11 @@ async function boot() {
     setLoading('Dünya kuruluyor…');
     world = assembleWorld(plan);
 
+    // r19: ışın izlemeli ortam örtülmesi (AO) — açılışta BİR kez, kare maliyeti yok.
+    // Profil değişiminde yeniden hesaplanmaz: `world` kalıcı, AO ona yazılır.
+    setLoading('Işın izleme (AO) fırınlanıyor…');
+    applyAmbientOcclusion(profileOf(quality.profileId));
+
     setLoading('Fizik hazırlanıyor…');
     physics = createPhysicsWorld({ colliders: world.colliders, walkables: world.walkables });
     camera = new THREE.PerspectiveCamera(userSettings.fov || CAMERA.fov, window.innerWidth / window.innerHeight, CAMERA.near, CAMERA.far);
@@ -247,6 +302,9 @@ async function boot() {
       camera
     });
 
+    setLoading('Varlıklar yükleniyor…');
+    await ensureAssets();
+
     setLoading('Sahne kuruluyor…');
     const visuals = buildVisuals(profileOf(quality.profileId));
     materials = visuals.materials;
@@ -254,12 +312,16 @@ async function boot() {
     doors = visuals.doors;
 
     environment = await createEnvironment(rendererApi.renderer, scene, profileOf(quality.profileId).environment);
+    particles = createParticleSystem({ scene, plan, world, quality: profileOf(quality.profileId), THREE });
     map = createMapOverlay({ plan, locator });
 
     // --- NPC katmanı (Tur D): saat, davranış, çizim, diyalog --------------
     clock = createGameClock({ startMinutes: 18 * 60 + 40, scale: 1 });
     npcs = createNpcSystem({
       plan,
+      // Kullanıcı geri bildirimi: NPC'ler masanın içinden geçiyordu. Çarpışma
+      // dünyası bağlanmadan ne kaçınma ne de oturma noktası denetimi çalışır.
+      physics,
       onDoorApproach: ({ doorId }) => {
         const door = doors?.state?.().find((entry) => entry.id === doorId);
         if (door && door.target < 0.5) {
@@ -287,6 +349,9 @@ async function boot() {
       onChoice: (choice) => handleDialogueChoice(choice)
     });
 
+    // --- r20 · Aşama 2: ortak durum, görevler, günlük, kayıt ---------------
+    setupGameSystems();
+
     ensureInput();
     input?.setEnabled(false);
 
@@ -310,13 +375,36 @@ async function boot() {
  * Profilden bağımsız olmayan görseller (materyal dokuları, ışıklar, kapı kanatları).
  * Hata olursa yarım kalan kaynaklar temizlenir; mevcut sahne bozulmaz.
  */
+/**
+ * AO fırınlaması: `world.parts[*].ao` ve `world.kitPlacements[*].ao` alanlarını
+ * doldurur. Düşük profilde örnek sayısı 0 → tüm çarpanlar 1 (r18 görünümü).
+ */
+function applyAmbientOcclusion(profile) {
+  const samples = AO_SAMPLES[profile.id] ?? AO_SAMPLES.medium;
+  try {
+    const baked = bakeAmbientOcclusion(world, { samples });
+    for (let i = 0; i < world.parts.length; i += 1) world.parts[i].ao = baked.parts[i];
+    const placements = world.kitPlacements || [];
+    for (let i = 0; i < placements.length; i += 1) placements[i].ao = baked.kit[i];
+    aoStats = baked.stats;
+    if (samples > 0) {
+      console.info(`[ao] ${baked.stats.parts} parça · ${baked.stats.kit} kit · ${baked.stats.samples} ışın · ${baked.stats.ms.toFixed(0)} ms`);
+    }
+  } catch (error) {
+    // Yedek: AO olmadan devam (görünüm r18 ile aynı).
+    console.warn('AO fırınlanamadı, parlaklıklar korunuyor:', error);
+    for (let i = 0; i < world.parts.length; i += 1) world.parts[i].ao = 1;
+    for (const placement of world.kitPlacements || []) placement.ao = 1;
+  }
+}
+
 function buildVisuals(profile) {
   const nextMaterials = createMaterials({ textureSize: profile.textureSize, anisotropy: profile.anisotropy });
   let nextSceneApi = null;
   let nextDoors = null;
   try {
-    nextSceneApi = buildScene(world, { materials: nextMaterials, quality: profile, scene });
-    nextDoors = createDoors({ plan, scene, materials: nextMaterials, physics });
+    nextSceneApi = buildScene(world, { materials: nextMaterials, quality: profile, scene, assets });
+    nextDoors = createDoors({ plan, scene, materials: nextMaterials, physics, assets });
     return { materials: nextMaterials, sceneApi: nextSceneApi, doors: nextDoors };
   } catch (error) {
     try {
@@ -355,6 +443,8 @@ async function applyVisualProfile(profile) {
   } catch (error) {
     console.warn('Eski sahne kapatılırken hata:', error);
   }
+  particles?.dispose();
+  particles = null;
   disposeEnvironment(environment, scene);
   environment = null;
   try {
@@ -389,6 +479,9 @@ async function applyVisualProfile(profile) {
 
   rendererApi.applyProfile(profile);
   environment = await createEnvironment(rendererApi.renderer, scene, profile.environment);
+  // Parçacık bütçesi profile bağlı: sistemi yeniden kur (eski nesneler dispose edilir).
+  particles?.dispose();
+  particles = createParticleSystem({ scene, plan, world, quality: profile, THREE });
   needsRender = true;
   return true;
 }
@@ -477,6 +570,8 @@ function resetRuntime() {
   try {
     sceneApi?.dispose?.();
   } catch { /* yoksay */ }
+  particles?.dispose();
+  particles = null;
   disposeEnvironment(environment, scene);
   try {
     materials?.dispose?.();
@@ -544,17 +639,194 @@ function ensureInput() {
     needsRender = true;
   });
   input.on('escape', () => {
-    if (map?.isOpen) {
-      toggleMap();
-      return;
-    }
+    // Konuşma paneli açıkken ESC yalnızca konuşmayı kapatır (panel kendi
+    // dinleyicisinde kapatır); oyun menüsü açılmaz.
+    if (dialogue?.isOpen) return;
+    if (map?.isOpen) return;
     if (running) pause('Duraklatıldı');
   });
   input.on('lockchange', (locked) => {
-    if (!locked && running && !map?.isOpen) pause('Fare kilidi kapandı');
+    // Konuşma/harita paneli fare kilidini bilerek bırakır; bu bir duraklama değildir.
+    const shouldPause = shouldPauseOnUnlock({
+      running,
+      dialogueOpen: Boolean(dialogue?.isOpen),
+      mapOpen: Boolean(map?.isOpen)
+    });
+    if (!locked && shouldPause) pause('Fare kilidi kapandı');
   });
   input.on('lockrefused', (message) => hud.toast(message, 4));
   applyUserSettings();
+}
+
+/* ------------------------------------------------ r20 · Aşama 2 sistemleri */
+
+/**
+ * Ortak oyun durumu (kayıttan veya yeni), görev sistemi ve günlük arayüzünü
+ * kurar. Tek doğruluk kaynağı `gameState`'tir: para, envanter, ilişkiler ve
+ * görevler orada yaşar; arayüz yalnız çizer.
+ */
+function setupGameSystems() {
+  const storage = safeStorage();
+  gameState = loadState(storage, { npcIds: NPC_IDS }) ?? createGameState({ npcIds: NPC_IDS });
+
+  // NPC'lerin tanımlı başlangıç güveni (varsa) korunur; kayıt üstün gelir.
+  quests = createQuestSystem({
+    state: gameState,
+    clockMinutes: () => clock?.minutes ?? 0,
+    onChange: handleQuestChange
+  });
+
+  journal = createJournal({
+    root: document.getElementById('journal'),
+    offerRoot: document.getElementById('quest-offer'),
+    quests,
+    state: gameState,
+    onAccept: (id) => {
+      if (quests.accept(id)) {
+        const definition = quests.definitionOf(id);
+        hud.toast(`Görev kabul edildi: ${definition?.title ?? id}`, 3.2);
+        scheduleSave();
+      }
+      needsRender = true;
+    },
+    onDecline: (id) => {
+      quests.decline(id);
+      hud.toast('Görev şimdilik reddedildi — yarın tekrar sorabilirsin', 3);
+      scheduleSave();
+      needsRender = true;
+    },
+    onOpen: () => {
+      input?.setEnabled(false);
+      input?.releasePointer();
+      needsRender = true;
+    },
+    onClose: () => {
+      if (running && !map?.isOpen && !dialogue?.isOpen) {
+        input?.setEnabled(true);
+        if (!isCoarsePointer()) input?.requestPointerLock();
+      }
+      needsRender = true;
+    }
+  });
+
+  // r22 — Sefa'nın tezgâhı: pazarlık + alışveriş paneli.
+  shop = createShop({
+    root: document.getElementById('shop'),
+    state: gameState,
+    vendor: 'sefa',
+    clockMinutes: () => clock?.minutes ?? 0,
+    onBuy: (itemId, price) => purchaseFromVendor('sefa', [{ id: itemId, count: 1 }], { unit: price }),
+    onSell: (itemId) => sellToVendor('sefa', itemId, 1),
+    onOpen: () => {
+      input?.setEnabled(false);
+      input?.releasePointer();
+      needsRender = true;
+    },
+    onClose: () => {
+      if (running && !map?.isOpen && !dialogue?.isOpen && !journal?.isOpen) {
+        input?.setEnabled(true);
+        if (!isCoarsePointer()) input?.requestPointerLock();
+      }
+      needsRender = true;
+    }
+  });
+
+  // Dokunmatik cihazda klavye yok: günlük ve çanta düğmeleri (mobil yatay).
+  document.getElementById('journal-button')?.addEventListener('click', () => {
+    if (dialogue?.isOpen) return;
+    journal?.toggle('active');
+    needsRender = true;
+  });
+  document.getElementById('bag-button')?.addEventListener('click', () => {
+    if (dialogue?.isOpen) return;
+    journal?.toggle('bag');
+    needsRender = true;
+  });
+
+  updateWallet();
+  window.addEventListener('beforeunload', saveGame);
+}
+
+function safeStorage() {
+  try {
+    // Erişim engelliyse (gizli mod) bellek içi yedek kullanılır: oyun çökmez.
+    const probe = '__yurt_probe__';
+    localStorage.setItem(probe, '1');
+    localStorage.removeItem(probe);
+    return localStorage;
+  } catch {
+    const memory = new Map();
+    return {
+      getItem: (key) => (memory.has(key) ? memory.get(key) : null),
+      setItem: (key, value) => memory.set(key, String(value)),
+      removeItem: (key) => memory.delete(key)
+    };
+  }
+}
+
+function saveGame() {
+  if (!gameState) return;
+  saveState(safeStorage(), gameState);
+}
+
+function scheduleSave() {
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(saveGame, 400);
+}
+
+/** Para ve aktif görev özetini HUD'a yazar. */
+function updateWallet() {
+  if (!gameState) return;
+  const activeQuest = quests?.active?.()[0] ?? null;
+  const label = activeQuest
+    ? `${activeQuest.title} · ${activeQuest.step}/${activeQuest.total}`
+    : 'Görev yok';
+  hud.setWallet(gameState.money, label);
+  journal?.refreshMoney?.();
+}
+
+/** Görev sistemi olayları → bildirim + kayıt + HUD. */
+function handleQuestChange(change) {
+  if (change.kind === 'progress') {
+    for (const id of change.completed ?? []) {
+      const definition = quests.definitionOf(id);
+      const reward = definition?.rewards?.money ?? 0;
+      hud.toast(
+        reward > 0
+          ? `Görev tamamlandı: ${definition?.title ?? id} · +${reward} ₺`
+          : `Görev tamamlandı: ${definition?.title ?? id}`,
+        3.6
+      );
+    }
+    for (const entry of change.progressed ?? []) {
+      if ((change.completed ?? []).includes(entry.id)) continue;
+      const definition = quests.definitionOf(entry.id);
+      hud.toast(`Görev güncellendi: ${definition?.title ?? entry.id} · ${entry.step}/${entry.total}`, 2.6);
+    }
+  }
+  updateWallet();
+  journal?.render?.();
+  scheduleSave();
+}
+
+/** Diyalog düğümüne görev tekliflerini ekler (görev kendiliğinden başlamaz). */
+function decorateNode(node, npcId) {
+  if (!node || !quests) return node;
+  const offers = quests.availableFor(npcId);
+  if (!offers.length) return node;
+  const choices = [...node.choices];
+  let nextKey = choices.length + 1;
+  for (const offer of offers.slice(0, 2)) {
+    choices.push({
+      index: choices.length,
+      key: String(nextKey++),
+      text: `Görev: ${offer.title}`,
+      next: null,
+      effect: null,
+      quest: offer.id
+    });
+  }
+  return { ...node, choices };
 }
 
 function startDialogue(npcId) {
@@ -563,7 +835,21 @@ function startDialogue(npcId) {
   const definition = npcById(npcId);
   const node = resolveDialogueNode(npcId, 'start', { clock: clock?.minutes ?? 0 });
   if (!node) return;
-  dialogue.open(node, { role: `${definition?.role ?? ''} · ${clock?.text() ?? ''}` });
+
+  // Konuşma bir olaydır: görev adımlarını ("X ile konuş") ilerletir ve günün
+  // ilk konuşmasında güveni biraz artırır (görev kilitleri böyle açılır).
+  if (gameState) {
+    quests?.notify({ kind: 'talk', target: npcId });
+    const talkFlag = `talked-${npcId}-${gameState.day}`;
+    if (!flagOf(gameState, talkFlag)) {
+      setFlag(gameState, talkFlag, true);
+      changeTrust(gameState, npcId, 2);
+      scheduleSave();
+    }
+    updateWallet();
+  }
+
+  dialogue.open(decorateNode(node, npcId), { role: `${definition?.role ?? ''} · ${clock?.text() ?? ''}` });
   needsRender = true;
 }
 
@@ -573,9 +859,27 @@ function handleDialogueChoice(choice) {
     dialogue?.close();
     return;
   }
+
+  // Görev teklifi: konuşma görevi başlatmaz; teklif paneli açılır, oyuncu karar verir.
+  if (choice.quest) {
+    const offered = quests?.offer(choice.quest);
+    dialogue?.close();
+    if (offered) journal?.showOffer(choice.quest);
+    needsRender = true;
+    return;
+  }
+
+  if (choice.effect === 'shop') {
+    dialogue?.close();
+    openShop(npcId);
+    needsRender = true;
+    return;
+  }
   if (choice.effect === 'buy') {
-    // Ekonomi Tur F'de gelecek; şimdilik yalnızca bilgi mesajı.
-    hud.toast('Simit + çay alındı — 9 ₺', 3);
+    purchaseFromVendor(npcId, [
+      { id: 'simit', count: 1 },
+      { id: 'cay', count: 1 }
+    ]);
   }
   if (!choice.next) {
     dialogue?.close();
@@ -590,9 +894,71 @@ function handleDialogueChoice(choice) {
   needsRender = true;
 }
 
+/**
+ * Satıcıdan alışveriş: fiyatlar ilişki + saat ile hesaplanır, para **kayıtlı
+ * durumdan** düşer, eşya envantere girer. Para yetmezse hiçbir şey değişmez.
+ */
+function purchaseFromVendor(npcId, items, { unit = null } = {}) {
+  if (!gameState) return { ok: false };
+  const minutes = clock?.minutes ?? 0;
+  const wants = items.map((item) => ({
+    ...item,
+    // `unit` verilirse (pazarlıkta anlaşılan fiyat) liste fiyatı yerine o kullanılır.
+    unit: Number.isFinite(unit) ? unit : priceFor(item.id, { state: gameState, vendor: npcId, minutes })
+  }));
+  const total = wants.reduce((sum, entry) => sum + (entry.unit ?? 0) * entry.count, 0);
+
+  if (!canAfford(gameState, total)) {
+    hud.toast(`Paran yetmiyor — ${total} ₺ gerekiyor, elinde ${gameState.money} ₺`, 3.4);
+    return { ok: false, reason: 'para' };
+  }
+  // Tek tek `buy` çağrısı: para, envanter ve ticaret istatistikleri tek yoldan güncellenir.
+  for (const entry of wants) {
+    const result = buyFn(gameState, { itemId: entry.id, vendor: npcId, price: entry.unit, count: entry.count });
+    if (!result.ok) {
+      hud.toast('Alışveriş tamamlanamadı', 2.8);
+      return result;
+    }
+    quests?.notify({ kind: 'trade', target: entry.id });
+    quests?.notify({ kind: 'item', target: entry.id });
+  }
+  hud.toast(`Alışveriş tamam — ${total} ₺ (kalan ${gameState.money} ₺)`, 3);
+  updateWallet();
+  journal?.render?.();
+  scheduleSave();
+  return { ok: true, total };
+}
+
+/** Envanterdeki bir eşyayı satıcıya satar (eşya çıkar, para girer). */
+function sellToVendor(npcId, itemId, count = 1) {
+  if (!gameState) return { ok: false };
+  const result = sell(gameState, { itemId, vendor: npcId, count, minutes: clock?.minutes ?? 0 });
+  if (result.ok) {
+    quests?.notify({ kind: 'trade', target: itemId });
+    hud.toast(`Satıldı: ${itemId} · +${result.price} ₺`, 2.6);
+    updateWallet();
+    journal?.render?.();
+    scheduleSave();
+  } else {
+    hud.toast('Satılamadı: envanterde yok ya da satılamaz', 2.8);
+  }
+  return result;
+}
+
+/** Tezgâhı açar: diyalogdan ya da tezgâhın önünde E'ye basınca. */
+function openShop(vendorId = 'sefa') {
+  if (!shop || !gameState) return false;
+  shop.open(vendorId);
+  hud.toast('Tezgâh açık — pazarlık yapabilirsin', 2.6);
+  needsRender = true;
+  return true;
+}
+
 function interact() {
   if (!modelReady || !running || map?.isOpen) return;
   if (dialogue?.isOpen) return; // panel kendi 1–3/ESC tuşlarını yönetir
+  if (journal?.isOpen) return; // günlük açıkken dünya etkileşimi kapalı
+  if (shop?.isOpen) return; // tezgâh açıkken dünya etkileşimi kapalı
   const forward = player.getForward(new THREE.Vector3());
 
   // 1) NPC konuşması (2.4 m ve bakış yönü)
@@ -614,6 +980,13 @@ function interact() {
     return;
   }
   hud.toast(closing ? `${door.label || 'Kapı'} kapatılıyor` : `${door.label || 'Kapı'} açılıyor`);
+  // Kapı/nesne etkileşimi görev adımı olabilir ("dolabı incele", "vanayı aç").
+  if (gameState && locator) {
+    const here = locator.locate(player.state.x, player.state.y, player.state.z);
+    const hereRoomId = here.room?.id ?? null;
+    quests?.notify({ kind: 'interact', target: hereRoomId, roomId: hereRoomId });
+    currentRoomId = hereRoomId;
+  }
   needsRender = true;
 }
 
@@ -705,6 +1078,7 @@ async function startGame() {
 
 function pause(reason) {
   running = false;
+  input?.resetLook?.();
   if (dialogue?.isOpen) dialogue.close();
   menu?.classList.add('is-open');
   menu?.setAttribute('aria-hidden', 'false');
@@ -718,6 +1092,7 @@ function pause(reason) {
 function resume() {
   ensureInput();
   running = true;
+  input?.resetLook?.();
   menu?.classList.remove('is-open');
   menu?.setAttribute('aria-hidden', 'true');
   input?.setEnabled(true);
@@ -756,13 +1131,40 @@ function loop(now) {
       shadowTimer = 0;
     }
     hud.setClock(clock?.snapshot());
+    // r24 — saat → renk derecelendirme (yumuşak geçişli presetler).
+    if (clock) {
+      const grade = gradeAt(clock.minutes);
+      rendererApi.setGradeParams(grade.params);
+      gradeLabel = grade.preset;
+    }
 
     // Gölge haritası dondurulmuş (YS-05-12): yalnızca kapı hareket ettiğinde yenilenir.
     if (doors.update(dt, player.position) > 0) rendererApi.requestShadowUpdate();
     sceneApi.updateLights(player.position);
+    // r19: parçacıklar (toz/buhar/kar) — bütçe 0 ise sistem boş, çağrı bedava.
+    particles?.update(dt);
 
     const located = locator.locate(player.state.x, player.state.y, player.state.z);
     hud.setLocation(located.floorLabel, located.roomName);
+
+    // --- r20 · Aşama 2: oda ziyareti, gün dönümü, cüzdan ---------------
+    if (gameState) {
+      const roomId = located.room?.id ?? null;
+      if (roomId !== currentRoomId) {
+        currentRoomId = roomId;
+        if (roomId) quests?.notify({ kind: 'visit', target: roomId });
+      }
+      const minutesNow = clock?.minutes ?? 0;
+      if (lastClockMinutes !== null && minutesNow < lastClockMinutes) {
+        // Gece yarısı geçildi: günlük görevler tazelenir, kayıt düşülür.
+        advanceDay(gameState, 1);
+        scheduleSave();
+        hud.toast(`Gün ${gameState.day} — yeni günlük görevler açıldı`, 3);
+        journal?.render?.();
+      }
+      lastClockMinutes = minutesNow;
+      updateWallet();
+    }
 
     const forward = player.getForward(new THREE.Vector3());
     const nearNpc = dialogue?.isOpen ? null : npcs?.pick(player.position, forward);
@@ -812,7 +1214,9 @@ function loop(now) {
             `çizim ${info.drawCalls} · üçgen ${(info.triangles / 1000).toFixed(1)}k · program ${info.programs}\n` +
             `konum ${player.state.x.toFixed(1)}, ${player.state.y.toFixed(1)}, ${player.state.z.toFixed(1)}\n` +
             `kat ${locator.floorAtHeight(player.state.y + 0.4)?.id || '—'} · parça ${world.stats.totalParts} · kalite ${quality.profileId}\n` +
-            `öbek ${sceneApi?.instancing?.buckets ?? 0} (${sceneApi?.instancing?.granularity ?? '—'})`
+            `öbek ${sceneApi?.instancing?.buckets ?? 0} (${sceneApi?.instancing?.granularity ?? '—'})\n` +
+            `AO ${aoStats ? `${aoStats.samples} ışın · ${aoStats.ms.toFixed(0)} ms` : '—'} · parçacık ${particles?.stats().total ?? 0}\n` +
+            `renk ${gradeLabel}${rendererApi.grade?.enabled ? '' : ' (kapalı)'}`
         );
       }
     }

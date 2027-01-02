@@ -121,6 +121,9 @@ export function createDialogueUi({
     if (!open) return;
     if (event.key === 'Escape') {
       event.preventDefault();
+      // Olay window'a yükselmesin: aksi hâlde oyun ESC'yi duraklatma sanıp ana
+      // menüyü açıyordu (kullanıcı şikâyeti).
+      event.stopPropagation();
       close();
       return;
     }

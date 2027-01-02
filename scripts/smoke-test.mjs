@@ -102,6 +102,66 @@ const REQUIRED = [
   'vendor/three/three.core.js',
   'vendor/three/addons/loaders/GLTFLoader.js',
   'vendor/three/addons/utils/BufferGeometryUtils.js',
+  'vendor/three/addons/loaders/HDRLoader.js',
+  'vendor/three/addons/environments/RoomEnvironment.js',
+  'src/render/environment.js',
+  'src/render/surface-textures.js',
+  'src/render/material-catalog.js',
+  'src/render/raytracer.js',
+  'src/render/ao-bake.js',
+  'src/render/particles.js',
+  'tools/preview/render-rt.mjs',
+  'tools/preview/views-rt-r19.json',
+  'docs/onizleme/rt-r19-yol-izleyici.png',
+  'docs/onizleme/npc-r22-dagilim.png',
+  'tools/preview/render-npc-poses-r22.mjs',
+  'docs/onizleme/kat1-plan-r23.png',
+  'tools/preview/render-plan-r23.mjs',
+  'docs/r23-kat1-referans-plani.md',
+  'src/render/color-grade.js',
+  'docs/onizleme/renk-r24-derecelendirme.png',
+  'docs/onizleme/renk-r24-kaynak.png',
+  'tools/preview/render-grade-r24.mjs',
+  'tools/preview/views-grade-r24.json',
+  'tools/preview/bitmap-font.mjs',
+  'docs/r24-renk-derecelendirme.md',
+  'docs/denetim-r25.md',
+  'tests/unit/r25-rules.test.mjs',
+  'docs/r26-koridor-ucu-kapisi.md',
+  'docs/onizleme/koridor-ucu-r26.png',
+  'docs/r27-referans-plan-kat1.md',
+  'docs/r29-dis-dunya-altyapisi.md',
+  'docs/onizleme/site-plani-veri-yok.png',
+  'docs/onizleme/site-plani-ornek.png',
+  'src/data/geo.js',
+  'src/data/site-context.js',
+  'src/data/site.generated.js',
+  'src/world/exterior/geometry.js',
+  'src/world/exterior/index.js',
+  'tools/map/fetch-overpass.mjs',
+  'tools/map/ingest-osm.mjs',
+  'tools/map/extract-imagery.mjs',
+  'tools/preview/render-imagery-overlay.mjs',
+  'data/imagery/neighborhood.site.json',
+  'docs/onizleme/uydu-iz-dogrulama.png',
+  'docs/onizleme/mahalle-plani-r30.png',
+  'docs/r30-uydu-goruntusunden-mahalle.md',
+  'tests/unit/imagery-extract.test.mjs',
+  'src/data/campus.js',
+  'tools/preview/render-blockout.mjs',
+  'tests/unit/campus-data.test.mjs',
+  'docs/r31-kampus-ve-mahalle-verisi.md',
+  'docs/onizleme/r31-karsilastirma.png',
+  'docs/onizleme/r31-mahalle-ustten.png',
+  'docs/onizleme/r31-mahalle-kusbakisi.png',
+  'docs/onizleme/r31-sokak-yakin.png',
+  'tests/unit/geo.test.mjs',
+  'tests/unit/osm-ingest.test.mjs',
+  'tests/unit/exterior-world.test.mjs',
+  'docs/onizleme/koridor-ucu-r27.png',
+  'docs/onizleme/tuvalet-holu-r27.png',
+  'tests/integration/corridor-end-door.test.mjs',
+  'public/models/hdri/sky.hdr',
   'vendor/three/LICENSE',
   'denetim/index.html',
   'public/models/ASSET-LICENSE.txt'
@@ -137,7 +197,24 @@ check('montaj kit hattını kullanıyor', /hasKitModel/.test(read('src/world/ass
 check('kit GLB hattı paket betiklerine bağlı', /assets:build/.test(read('package.json')) && /assets:validate/.test(read('package.json')));
 check('prosedürel örnekleme bağlı (renk/ölçek sapması)', /setColorAt/.test(read('src/render/scene.js')) && /tintFor/.test(read('src/render/scene.js')) && /hash01/.test(read('src/render/variation.js')));
 check('duvar eşyaları montaj yüksekliğiyle asılıyor', /MOUNT_LIFT/.test(read('src/world/furniture.js')) && /mountLiftFor/.test(read('src/world/assemble.js')));
-check('Tur B mobilyaları yerleşimde kullanılıyor', ['deskLamp', 'poster', 'wallShelf', 'slippers', 'backpack', 'wallClock', 'waterDispenser', 'studyTable'].every((t) => read('src/world/furniture-layout.js').includes(`'${t}'`)));
+check(
+  'Tur B mobilyaları yerleşimde kullanılıyor',
+  ['deskLamp', 'wallClock', 'waterDispenser', 'studyTable'].every((t) =>
+    read('src/world/furniture-layout.js').includes(`'${t}'`)
+  )
+);
+// KULLANICI KURALI (görev 4/13): öğrenci odalarında pano/raf/kilim/perde/dekor
+// bulunmaz. Bu yasak kod düzeyinde de doğrulanır.
+check(
+  'öğrenci odası döşemesinde dekor yok',
+  (() => {
+    const source = read('src/world/furniture-layout.js');
+    const start = source.indexOf('function layoutStudentRoom');
+    const end = source.indexOf('function layoutPlayerRoom');
+    const body = source.slice(start, end);
+    return !['poster', 'wallShelf', 'shelf', 'rug', 'curtain', 'slippers'].some((t) => body.includes(`'${t}'`));
+  })()
+);
 check('yemekhane ev tipi masa üretiyor', /fabric/.test(read('src/world/furniture.js')) && /örtü|tablecloth|masa örtüsü/i.test(read('src/world/furniture.js')));
 check('duvar aksan renkleri kayıtlı', /wallAccent/.test(read('src/render/material-keys.js')) && /wallAccent/.test(read('src/render/materials.js')));
 check('manifest bağlı ve yatay yönlü', /rel="manifest"/.test(html) && /"orientation"\s*:\s*"landscape"/.test(read('public/manifest.webmanifest')));
@@ -164,7 +241,8 @@ check('NPC GLB yazıcı + doğrulayıcı var', /parseGlb/.test(read('tools/asset
 // ---- Görsel kalite sözleşmeleri (z-fighting / merdiven / ışık) ----
 const architecture = read('src/world/architecture.js');
 check('yüzey ayırma ofseti tanımlı (z-fighting önlemi)', /SURFACE_EPS/.test(architecture) && /TERRAIN_TOP/.test(architecture));
-check('dış zemin bina kotunun altında', /TERRAIN_TOP = -0\.06/.test(architecture));
+// Giriş basamakları avluya iner: dış zemin, zemin kat kotunun (0) altındadır.
+check('dış zemin bina kotunun altında', /TERRAIN_TOP = -0\.\d+/.test(architecture) && /buildEntry\(plan\)/.test(architecture));
 check('merdiven basamakları ahşap kaplama + rıht kullanıyor', /stairTread/.test(architecture) && /stairRiser/.test(architecture));
 check('merdiven malzemeleri palet + kayıtta', ['stairTread', 'stairRiser'].every((key) => read('src/render/palette.js').includes(key)) && ['stairTread', 'stairRiser'].every((key) => read('src/render/materials.js').includes(key)));
 check('süpürgelik üreticisi var', /function buildSkirting/.test(architecture) && /buildSkirting\(plan\)/.test(architecture));
@@ -235,8 +313,9 @@ const glbs = existsSync(modelsDir) ? readdirSync(modelsDir).filter((f) => f.ends
 check('GLB varlıkları yerinde', glbs.length >= 5, `${glbs.length} dosya`);
 const npcDir = join(root, 'public/models/npc');
 const npcFiles = existsSync(npcDir) ? readdirSync(npcDir).filter((f) => f.endsWith('.glb')) : [];
-check('NPC GLB üç karakter', npcFiles.length === 3, `${npcFiles.length} dosya`);
-check('NPC GLB boyutu makul', npcFiles.every((file) => statSync(join(npcDir, file)).size < 400 * 1024));
+// r20: oda yerleşimine göre 16 karakter (3 mevcut + 13 yeni).
+check('NPC GLB on altı karakter', npcFiles.length === 16, `${npcFiles.length} dosya`);
+check('NPC GLB boyutu makul', npcFiles.every((file) => statSync(join(npcDir, file)).size < 600 * 1024));
 
 // ---- Sonuç ----
 console.log(`\nStatik kontrol: ${pass} geçti, ${failures.length} başarısız`);

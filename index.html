@@ -12,7 +12,7 @@
     <link rel="manifest" href="./public/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="stylesheet" href="./styles.css?v=yurt-2026-12-30-r8" />
+    <link rel="stylesheet" href="./styles.css?v=yurt-2026-12-31-r31" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23141a1f'/%3E%3Cpath d='M16 46V22l16-8 16 8v24H16z' fill='none' stroke='%237fd7a6' stroke-width='4'/%3E%3Crect x='28' y='32' width='8' height='14' fill='%237fd7a6'/%3E%3C/svg%3E"
@@ -20,7 +20,7 @@
     <script type="importmap">
       {
         "imports": {
-          "three": "./vendor/three/three.module.js?v=yurt-2026-12-30-r8",
+          "three": "./vendor/three/three.module.js?v=yurt-2026-12-31-r31",
           "three/addons/": "./vendor/three/addons/"
         }
       }
@@ -39,6 +39,14 @@
         <div id="hud-clock" aria-live="off">
           <span id="hud-clock-time">18:40</span>
           <span id="hud-clock-phase">Serbest zaman</span>
+        </div>
+        <div id="hud-wallet" aria-live="off">
+          <span id="hud-money">120 ₺</span>
+          <span id="hud-quest-chip">Görev yok</span>
+        </div>
+        <div id="hud-buttons">
+          <button type="button" id="journal-button" class="hud-button">Görevler</button>
+          <button type="button" id="bag-button" class="hud-button">Çanta</button>
         </div>
         <div id="hud-fps"></div>
         <pre id="debug-panel"></pre>
@@ -75,7 +83,7 @@
           </header>
           <p class="dialogue-text" data-dialogue-text></p>
           <div class="dialogue-choices" data-dialogue-choices></div>
-          <p class="dialogue-hint">1–3 tuşları veya dokun · ESC kapat</p>
+          <p class="dialogue-hint">1–9 tuşları veya dokun · ESC kapat</p>
         </div>
       </section>
 
@@ -192,9 +200,73 @@
         </div>
       </div>
 
+      <!-- r20 · Aşama 2: görev günlüğü + envanter (J / I) -->
+      <section id="journal" class="journal" hidden aria-label="Görev günlüğü ve envanter">
+        <div class="journal-card">
+          <header class="journal-head">
+            <strong>Görev Günlüğü</strong>
+            <span id="journal-money" class="journal-money">120 ₺</span>
+            <button type="button" class="dialogue-close" data-journal-close aria-label="Günlüğü kapat">×</button>
+          </header>
+          <div class="journal-tabs" role="tablist">
+            <button type="button" class="journal-tab is-active" data-journal-tab="active" role="tab">Aktif</button>
+            <button type="button" class="journal-tab" data-journal-tab="available" role="tab">Teklifler</button>
+            <button type="button" class="journal-tab" data-journal-tab="done" role="tab">Bitti</button>
+            <button type="button" class="journal-tab" data-journal-tab="bag" role="tab">Çanta</button>
+          </div>
+          <div id="journal-list" class="journal-list" role="tabpanel"></div>
+          <p class="journal-hint">J — günlük · I — çanta · ESC kapat</p>
+        </div>
+      </section>
+
+      <!-- Görev teklifi (kabul / reddet) -->
+      <section id="quest-offer" class="journal" hidden aria-label="Görev teklifi">
+        <div class="journal-card offer-card">
+          <header class="journal-head">
+            <strong data-offer-title>Görev</strong>
+            <span class="journal-money" data-offer-type>Ana görev</span>
+          </header>
+          <p class="offer-brief" data-offer-brief></p>
+          <ol class="offer-steps" data-offer-steps></ol>
+          <div class="offer-actions">
+            <button type="button" class="journal-action" data-offer-accept>Kabul et</button>
+            <button type="button" class="journal-action ghost" data-offer-decline>Şimdi değil</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- r22 · Aşama 3-A: Sefa'nın tezgâhı (pazarlık + alışveriş paneli) -->
+      <section id="shop" class="journal shop" hidden aria-label="Kantin tezgâhı">
+        <div class="journal-card shop-card">
+          <header class="journal-head">
+            <strong id="shop-title">Sefa’nın Tezgâhı</strong>
+            <span id="shop-money" class="journal-money">120 ₺</span>
+            <span id="shop-trust" class="shop-trust">Güven 0</span>
+            <button type="button" class="dialogue-close" data-shop-close aria-label="Tezgâhı kapat">×</button>
+          </header>
+          <div class="journal-tabs" role="tablist">
+            <button type="button" class="journal-tab is-active" data-shop-tab="buy" role="tab">Al</button>
+            <button type="button" class="journal-tab" data-shop-tab="sell" role="tab">Sat</button>
+          </div>
+          <div id="shop-list" class="journal-list" role="tabpanel"></div>
+          <div id="shop-bargain" class="shop-bargain" hidden>
+            <p id="shop-bargain-text" class="shop-bargain-text"></p>
+            <div class="shop-bargain-actions">
+              <input id="shop-offer-input" class="shop-offer-input" type="number" min="1" step="1" inputmode="numeric" aria-label="Teklif tutarı" />
+              <button type="button" class="journal-action" data-bargain="offer">Teklif ver</button>
+              <button type="button" class="journal-action" data-bargain="push">Israr et</button>
+              <button type="button" class="journal-action ghost" data-bargain="walk">Çekip git</button>
+              <button type="button" class="journal-action" data-bargain="accept">Kabul et</button>
+              <button type="button" class="journal-action ghost" data-bargain="cancel">Vazgeç</button>
+            </div>
+          </div>
+          <p id="shop-hint" class="journal-hint">1–9 al · Pazarla ile indirim · ESC kapat</p>
+        </div>
+      </section>
+
       <div id="toast" role="status" aria-live="polite"></div>
     </div>
 
-    <script type="module" src="./src/app/main.js?v=yurt-2026-12-30-r8"></script>
+    <script type="module" src="./src/app/main.js?v=yurt-2026-12-31-r31"></script>
   </body>
 </html>

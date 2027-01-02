@@ -17,6 +17,17 @@ import { assembleWorld } from '../../src/world/assemble.js';
 import { QUALITY_PROFILES } from '../../src/config.js';
 import { createNpcSystem } from '../../src/game/npc-system.js';
 import { HEAD_MORPH_NAMES } from '../../src/world/npc-geometry.js';
+import { gaitFoot, IK_LIMITS } from '../../src/world/ik.js';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const fetchFromDisk = async (url) => {
+  const file = path.join(ROOT, 'public/models', url.replace('./models/', ''));
+  const data = readFileSync(file);
+  return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+};
 
 // `three` çıplak import'u tarayıcıda import map ile çözülür; Node'da kanca gerekir.
 register(new URL('../support/three-hooks.mjs', import.meta.url), {
@@ -27,6 +38,8 @@ const THREE = await import('../../vendor/three/three.module.js');
 const { createMaterials } = await import('../../src/render/materials.js');
 const { buildScene } = await import('../../src/render/scene.js');
 const { createNpcVisuals } = await import('../../src/render/npc-render.js');
+const { createAssetLibrary, planAssetSwaps } = await import('../../src/render/assets.js');
+const { createDoors } = await import('../../src/interaction/doors.js');
 
 function fakeContext2d() {
   const gradient = { addColorStop() {} };
@@ -148,21 +161,25 @@ test('kit kapalı dünya da sahne kurabilir (geri dönüş yolu)', () => {
 });
 
 
-test("NPC görselleri: 3 karakter, morph target'lı kafa, yürüyüş animasyonu", () => {
+test("NPC görselleri: 16 karakter, morph target'lı kafa, yürüyüş animasyonu", () => {
   const scene = new THREE.Scene();
   const materials = createMaterials({ textureSize: 64, anisotropy: 1 });
   const system = createNpcSystem({ plan });
   const visuals = createNpcVisuals({ scene, materials, system, quality: profile });
 
-  assert.equal(visuals.stats.npcs, 3);
+  // r20: 3 → 16 karakter (oda yerleşimi + Bülent Kaya + Sinem Kurutman).
+  assert.equal(visuals.stats.npcs, 16);
   assert.equal(visuals.stats.morphTargets, HEAD_MORPH_NAMES.length);
-  assert.ok(visuals.stats.triangles > 1000 && visuals.stats.triangles < 24000, `üçgen ${visuals.stats.triangles}`);
+  assert.ok(
+    visuals.stats.triangles > 1000 && visuals.stats.triangles < 36000 * 6,
+    `üçgen ${visuals.stats.triangles}`
+  );
 
   const heads = [];
   visuals.group.traverse((object) => {
     if (object.isMesh && object.name.startsWith('head:')) heads.push(object);
   });
-  assert.equal(heads.length, 3, 'kafa mesh sayısı');
+  assert.equal(heads.length, 16, 'kafa mesh sayısı');
   for (const head of heads) {
     assert.ok(head.geometry.morphAttributes.position, `${head.name}: morph yok`);
     assert.equal(head.geometry.morphAttributes.position.length, HEAD_MORPH_NAMES.length);
@@ -189,4 +206,167 @@ test("NPC görselleri: 3 karakter, morph target'lı kafa, yürüyüş animasyonu
   visuals.dispose();
   assert.equal(scene.children.includes(visuals.group), false, 'NPC grubu sahneden kaldırılmadı');
   materials.dispose();
+});
+
+test('NPC IK: kemik hiyerarşisi, ayak yere basması, diz öne kırılması, oyuncuya bakış', () => {
+  const scene = new THREE.Scene();
+  const materials = createMaterials({ textureSize: 64, anisotropy: 1 });
+  const system = createNpcSystem({ plan });
+  const visuals = createNpcVisuals({ scene, materials, system, quality: profile });
+  // Semih sabah 06:00–09:00 arası sürekli yürür (program): IK'yı onunla ölçüyoruz.
+  const human = visuals.humans.find((entry) => entry.definition.id === 'semih') || visuals.humans[0];
+  const { joints, rig } = human;
+
+  // 1) Gerçek kemik zinciri: r14'te tüm eklemler root'un kardeşiydi (eklem
+  //    dönünce alt segment yerinde kalıyordu).
+  assert.equal(joints.get('shinLeft').parent, joints.get('thighLeft'), 'baldır uyluğa bağlı değil');
+  assert.equal(joints.get('footLeft').parent, joints.get('shinLeft'), 'ayak baldıra bağlı değil');
+  assert.equal(joints.get('forearmLeft').parent, joints.get('armLeft'), 'ön kol üst kola bağlı değil');
+  assert.equal(joints.get('head').parent, joints.get('torso'), 'kafa gövdeye bağlı değil');
+  assert.ok(rig.upper > 0.3 && rig.lower > 0.3, `kemik uzunlukları ${rig.upper}/${rig.lower}`);
+
+  // 2) Yürüyüş: basan ayağın dünyevi yüksekliği bilek kotunda kalmalı (kayma yok).
+  const foot = joints.get('footLeft');
+  let plantedError = 0;
+  let trackError = 0;
+  let kneeForwardFrames = 0;
+  let walkingFrames = 0;
+  for (let i = 0; i < 160; i += 1) {
+    system.update(0.05, { clockMinutes: 7 * 60, playerPosition: { x: 0, y: 6.2, z: 4 } });
+    visuals.update(0.05, { talkId: null, playerPosition: { x: 0, y: 6.2, z: 4 } });
+    if (human.state !== 'walk') continue;
+    walkingFrames += 1;
+    const world = foot.getWorldPosition(new THREE.Vector3());
+    const localY = world.y - human.root.position.y;
+    // Basış fazı: hedef bilek kotunda (yere basıyor).
+    if (Math.abs(localY - rig.ankleY) < 0.02) plantedError = Math.max(plantedError, Math.abs(localY - rig.ankleY));
+    // IK hedefi: hedefe *tam* oturmalı (kayma yok → dünyada duran ayak).
+    const target = gaitFoot({ phase: human.walkPhase, stride: IK_LIMITS.stride, lift: IK_LIMITS.lift, ankleHeight: rig.ankleY });
+    const local = human.root.worldToLocal(world.clone());
+    trackError = Math.max(trackError, Math.hypot(local.y - target.y, local.z - target.z));
+    const thigh = joints.get('thighLeft').rotation.x;
+    const kneeZ = -rig.upper * Math.sin(thigh);
+    if (kneeZ > 0.005) kneeForwardFrames += 1;
+  }
+  assert.ok(walkingFrames > 10, `yürüyüş karesi ${walkingFrames}`);
+  assert.ok(plantedError < 0.02, `basan ayak bilek kotundan ${plantedError.toFixed(3)} m sapıyor`);
+  assert.ok(trackError < 0.002, `ayak IK hedefinden ${trackError.toFixed(4)} m sapıyor`);
+  assert.ok(kneeForwardFrames > walkingFrames * 0.5, `diz öne kırılmıyor (${kneeForwardFrames}/${walkingFrames})`);
+
+  // 3) Bakış IK: yan taraftaki oyuncuya kafa dönmeli (gövde dönmeden).
+  const head = joints.get('head');
+  let maxYaw = 0;
+  for (let i = 0; i < 40; i += 1) {
+    // Oyuncu NPC'nin 2 m yanında (yakınlık penceresi içinde) duruyor.
+    const playerPosition = { x: human.root.position.x + 2, y: human.root.position.y, z: human.root.position.z };
+    system.update(0.05, { clockMinutes: 7 * 60, playerPosition });
+    visuals.update(0.05, { talkId: null, playerPosition });
+    maxYaw = Math.max(maxYaw, Math.abs(head.rotation.y));
+  }
+  assert.ok(maxYaw > 0.05, `kafa oyuncuya dönmüyor (${maxYaw.toFixed(3)})`);
+  assert.ok(Math.abs(head.rotation.y) <= (70 * Math.PI) / 180 + 1e-6, 'kafa dönüş sınırı aşıldı');
+
+  visuals.dispose();
+  materials.dispose();
+});
+
+test('CC0 varlık değişimi: pencereler/aynalar/lavabolar modelle çizilir, yedek yol bozulmaz', async () => {
+  const assets = createAssetLibrary({ fetchImpl: fetchFromDisk });
+  await assets.load();
+  assert.deepEqual(assets.stats().errors, []);
+
+  const materials = createMaterials({ textureSize: 64, anisotropy: 1 });
+  const plainMaterials = createMaterials({ textureSize: 64, anisotropy: 1 });
+  const scene = new THREE.Scene();
+  const plainScene = new THREE.Scene();
+
+  const plain = buildScene(world, { materials: plainMaterials, quality: profile, scene: plainScene });
+  const swapped = buildScene(world, { materials, quality: profile, scene, assets });
+
+  // 1) Sayaçlar: tüm pencereler + ayna/lavabo yerleşimleri modelle çiziliyor.
+  assert.equal(swapped.assets.windows, world.plan.windows.length);
+  assert.ok(swapped.assets.furniture > 15, `mobilya ${swapped.assets.furniture}`);
+  assert.ok(swapped.assets.meshes > 0 && swapped.assets.triangles > 5000);
+
+  const names = [];
+  scene.traverse((node) => {
+    if (node.isInstancedMesh) names.push(node.name);
+  });
+  assert.ok(names.some((name) => name.startsWith('asset:window:')), 'pencere modeli yok');
+  assert.ok(names.some((name) => name.startsWith('asset:mirror:')), 'ayna modeli yok');
+  assert.ok(names.some((name) => name.startsWith('asset:sink:')), 'lavabo modeli yok');
+
+  // 2) Değiştirilen öğelerin prosedürel kutuları sahneden düşmüş olmalı.
+  const countInstances = (apiScene) => {
+    let total = 0;
+    apiScene.traverse((node) => {
+      if (node.isInstancedMesh && node.name.startsWith('parts:')) total += node.count;
+    });
+    return total;
+  };
+  const plainCount = countInstances(plainScene);
+  const swappedCount = countInstances(scene);
+  const swaps = planAssetSwaps(world);
+  const removed = world.parts.filter(
+    (part) => part.assetSwap === 'window' || (part.entityId && swaps.skippedEntityIds.has(part.entityId))
+  ).length;
+  assert.ok(removed > 0, 'değiştirilecek prosedürel parça yok');
+  assert.equal(plainCount - swappedCount, removed, 'prosedürel parçalar tam düşmedi');
+
+  // 3) Yedek yol: varlık yoksa sahne prosedürel kalır (boş kalmaz).
+  const failed = createAssetLibrary({ fetchImpl: async () => { throw new Error('ağ yok'); } });
+  await failed.load();
+  const fallbackScene = new THREE.Scene();
+  const fallbackMaterials = createMaterials({ textureSize: 64, anisotropy: 1 });
+  const fallback = buildScene(world, { materials: fallbackMaterials, quality: profile, scene: fallbackScene, assets: failed });
+  assert.equal(fallback.assets.windows, 0);
+  assert.equal(countInstances(fallbackScene), plainCount, 'yedek yolda sahne eksik kuruldu');
+
+  // 4) Sahne dispose'u kütüphane geometrisini öldürmemeli (yeniden kurulum).
+  swapped.dispose();
+  const rebuilt = assets.buildBatch('window', [{ position: [0, 0, 0], rotY: 0, scale: [1, 1, 1] }]);
+  assert.ok(rebuilt.length > 0, 'dispose sonrası varlık geometrisi kullanılamıyor');
+  for (const mesh of rebuilt) {
+    assert.ok(mesh.geometry.attributes.position.count > 0, 'geometri boşaldı');
+    mesh.dispose();
+  }
+
+  plain.dispose();
+  fallback.dispose();
+  assets.dispose();
+  materials.dispose();
+  plainMaterials.dispose();
+  fallbackMaterials.dispose();
+});
+
+test('CC0 kapı modeli: kanat menteşede döner, modeller yüklenemezse kutuya döner', async () => {
+  const assets = createAssetLibrary({ fetchImpl: fetchFromDisk });
+  await assets.load();
+
+  const withAssets = createDoors({ plan, scene: new THREE.Scene(), materials: createMaterials({ textureSize: 64, anisotropy: 1 }), physics: { setDynamicBox() {} }, assets });
+  const door = withAssets.doors.find((entry) => entry.type !== 'passage' && entry.leaves.length === 1);
+  assert.ok(door, 'tek kanatlı kapı bulunamadı');
+  assert.ok(door.leaves[0].assetMeshes.length > 0, 'kanat modeli takılmamış');
+  // Kanat geometrisi menteşeden başlar: en yakın tepe x≈0 (pivot merkezli).
+  const geometry = door.leaves[0].assetMeshes[0].geometry;
+  geometry.computeBoundingBox();
+  assert.ok(Math.abs(geometry.boundingBox.min.x) < 0.05, `menteşe ${geometry.boundingBox.min.x}`);
+
+  // Açılma: pivot döner, kanat modeli pivotun çocuğudur.
+  withAssets.setOpen(door.id, 0.5);
+  assert.ok(Math.abs(door.leaves[0].pivot.rotation.y) > 0.4, 'pivot dönmedi');
+  assert.equal(door.leaves[0].assetMeshes[0].parent, door.leaves[0].pivot);
+
+  const doubleDoor = withAssets.doors.find((entry) => entry.leaves.length === 2);
+  assert.ok(doubleDoor, 'çift kanatlı kapı bulunamadı');
+  assert.equal(doubleDoor.leaves[0].assetMeshes.length > 0, true);
+  assert.equal(doubleDoor.leaves[1].assetMeshes.length > 0, true);
+
+  const procedural = createDoors({ plan, scene: new THREE.Scene(), materials: createMaterials({ textureSize: 64, anisotropy: 1 }), physics: { setDynamicBox() {} }, assets: null });
+  const proceduralDoor = procedural.doors.find((entry) => entry.type !== 'passage' && entry.leaves.length === 1);
+  assert.equal(proceduralDoor.leaves[0].assetMeshes, null, 'model yokken prosedürel kanat kullanılmalı');
+
+  withAssets.dispose();
+  procedural.dispose();
+  assets.dispose();
 });

@@ -81,6 +81,65 @@ Yeni palet anahtarları: `stairTread = 0xA4713F`, `stairRiser = 0xC9C1B0`
 | Dolgu ışığı | Yok | Gölgesiz `DirectionalLight(0xC6DCFF, 0.45)` — iç mekân siyah kalmasın |
 | Pozlama | ACES 1.0 | ACES **1.06** |
 
+### r18 — gerçek PBR haritaları
+
+r17'ye kadar "PBR" adı vardı ama yüzeylerde yalnız albedo + tek paylaşılan `bumpMap`
+vardı. r18'de yüzey başına **normal** ve **ORM** (AO/pürüzlülük/metaliklik) haritası
+üretiliyor; aydınlatma r17 HDRI'sinden geliyor.
+
+| Yüzey | Normal haritası ne yapar | ORM ne yapar |
+|---|---|---|
+| `plaster` (duvar/tavan) | mala izleri + gözenek | mat, AO oyuk karartması |
+| `stucco` (cephe) | kum tanesi, kaba sıva | en mat yüzey |
+| `tile` (fayans) | 5×5 derz ızgarası, çukur derz | derz 1,25× pürüzlü / yüz 0,7× parlak |
+| `wood` / `oak` | lif + halka + budak | damar boyunca pürüzlülük değişimi |
+| `fabric` | 32×32 dokuma | tam mat |
+| `aggregate` (beton/terrazzo) | çakıl taneleri | tane tepeleri parlak, matris mat |
+| `linoleum` | benek + hadde damarı | hafif parlak |
+| `grass` | yaprak uçları | tam mat |
+| `brushedMetal` | fırça izleri (anizotropik) | metaliklik 0,92–1,00 |
+
+Kanıt (GPU'suz): `docs/onizleme/pbr-r18-malzemeler.png` (21 malzeme küresi, HDRI ile
+aydınlatılmış), `docs/onizleme/pbr-r18-haritalar.png` (ham normal + ORM haritaları).
+Testler: `tests/unit/surface-textures.test.mjs` (10) + `tests/unit/materials.test.mjs` (10).
+
+### r19 — ışın izlemeli AO ve parçacıklar
+
+İki ayrı iş, tek ilke: **ışın izleme yalnız doğru yerde** kullanılır.
+
+1. **Fırınlanmış AO (oyun içi).** `ao-bake.js` açılışta her parçanın altı yüzü için
+   yarıküre ışınları atar (BVH, parçanın kendi üçgenleri atlanır) ve yüzey alanıyla
+   ağırlıklı tek çarpana indirir; instance rengine çarpılır. Böylece masa altı, dolap
+   arkası, duvar dibi koyulaşır — gölge haritasının veremediği **temas karanlığı**.
+   Sonuç sahne **medyanına göre** haritalanır (0,50–1,04): kapalı odada ham örtülme
+   zaten yüksek olduğu için mutlak eşleme tüm binayı eşit karartıyordu.
+2. **Çevrimdışı yol izleyici (kanıt).** `tools/preview/render-rt.mjs` gerçek sahne
+   geometrisini BVH'ye koyar, güneş + gölge ışını + kosinüs ağırlıklı difüz sekme +
+   `sky.hdr` ile piksel başına ışın atar. Görsel:
+   `docs/onizleme/rt-r19-yol-izleyici.png` (yemekhane, çalışma salonu, dış görünüm).
+
+**Dürüstlük sınırları (r19):**
+
+| Konu | Durum |
+|---|---|
+| Gerçek zamanlı path tracing | **Yok** — mobil WebGL2'de kare başına ışın izleme mümkün değil; iddia edilmiyor |
+| Spekülar/ayna, PBR pürüzlülük | Yol izleyicide **yok**: yüzeyler saf Lambert (AO fırınlaması da difüz) |
+| Şeffaf yüzeyler | Yol izleyicide atlanır (cam ışık geçirir); oyun içinde cam normal çizilir |
+| Ton eşlemesi | Reinhard + gama 2,2 + otomatik pozlama; oyunun ACES'iyle birebir değil |
+| Gürültü | 32 spp + 3 geçiş kenar korumalı yumuşatma; iç mekân hafif "buzlu cam" (aşırı yumuşama) |
+
+**Parçacıklar.** Toz (güneş huzmesindeki zerreler, pencere başına 3), buhar (sebil
+ağzı), kar (31 Aralık, avlu). Kaynaklar dünyadan türetilir — uydurma konum yok;
+`planEmitters` dışında hiçbir yerde sabit koordinat yoktur. Oyun içi görünüm
+doğrulanamadığı için sayısal kanıt tercih edildi: bütçe, hacim sınırı, determinizm,
+`dt` kırpması ve sönümleme testleri (`tests/unit/particles.test.mjs`, 9 test).
+
+**r19 bulgusu (düzeltildi).** Çamaşır makinesi kapak camı `rot: {x: π/2}` (nesne)
+ile tanımlıydı; `partMatrix` diziyi beklediği için Euler NaN oluyor ve cam **hiç
+çizilmiyordu**. Yol izleyicinin BVH kök sınırları NaN çıkınca ortaya çıktı; veri
+diziye çevrildi, matris her iki biçimi kabul eder, `tests/unit/part-transform.test.mjs`
+tüm parçalar için sonlu matris doğrular.
+
 ## 4. Yeni mimari detay: süpürgelik
 
 `buildSkirting(plan)` her odanın kenarlarına **9 cm** yüksekliğinde, **1.8 cm**
@@ -132,3 +191,16 @@ veya Blender kurulu makinede yapılır. Tarayıcı kabuğu Blender'a bağımlı 
 - **Yansıma/AO yok:** SSAO veya ekran uzayı efektleri mobil bütçesi nedeniyle
   eklenmedi; derinlik hissi ışık/doku ile veriliyor.
 - **Blender çıktısı** depoda yok (üretmek için Blender gerekir); belge ve betikler var.
+
+## Tur F — dolaşım düzeltmesinin görsel etkisi
+
+`tests/unit/circulation.test.mjs` yazılırken yapısal bir hata bulundu: duvar üretimi
+aynı hücrenin iki yanını da duvar saydığı için **1. ve 2. katta koridor her oda
+bölmesinde boydan boya kapanıyordu**. Düzeltmeden sonra:
+
+- Duvar parçası 64 → 71 (koridoru kesen birleşik koşular iki ayrı oda duvarına bölündü).
+- Koridorda görsel engel kalmadı; süpürgelik 305 parça, z-fighting 0 çift.
+- Işık/gölge ayarları değişmedi; yeni duvar yüzeyleri aynı `wall` materyalini kullanır.
+
+> Görsel doğrulama yine **yapılmadı**: bu ortamda tarayıcı/GPU yok. Ekran görüntüsü
+> listesi `docs/evidence.md` içinde; üretildiğinde oraya eklenecek.

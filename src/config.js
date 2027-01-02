@@ -11,8 +11,8 @@
  * Bu değerler docs/architecture-assumptions.md içinde "geçici" olarak işaretlidir.
  */
 
-export const VERSION = '2026.12.30-r8';
-export const CACHE_TAG = 'yurt-2026-12-30-r8';
+export const VERSION = '2026.12.31-r31';
+export const CACHE_TAG = 'yurt-2026-12-31-r31';
 export const UNIT = 'meter';
 
 export const BUILDING = Object.freeze({
@@ -78,6 +78,33 @@ export const INPUT = Object.freeze({
   pointerLockEnabled: true
 });
 
+/**
+ * ORTAM (IBL) — r17.
+ *
+ * `models/hdri/sky.hdr`: Poly Haven "Sky" (CC0 1.0), `@pmndrs/assets` 1.7.0
+ * paketindeki EXR'den 256×128 RGBE'ye çevrildi (künye: docs/asset-licenses.md).
+ *
+ * `rotationDeg`: sahne güneşi `(17, 24, 12)` → azimut 35.2°, yükseklik 49.0°;
+ * HDRI'nin ölçülen güneşi azimut 34.5°, yükseklik 48.5° → fark 0.7°. Bu değer
+ * gökyüzündeki güneşi sahne güneşiyle aynı yere oturtur (yansımalar ve gölgeler
+ * aynı yönü gösterir). Ölçüm: tools/preview/render-env.mjs + tests/unit/environment.test.mjs.
+ *
+ * `intensity`: HDRI'nin yukarı bakan yarıküre ışınımı (Lambert ortalaması) 1.41;
+ * 0.65 × 1.41/π ≈ 0.29 birim yansıma verir — prosedürel ortamın (0.55) yerini
+ * aynı aydınlık seviyesinde alır. Profil bazında artırmak için burayı değiştirin.
+ */
+export const ENVIRONMENT = Object.freeze({
+  hdri: Object.freeze({
+    url: './models/hdri/sky.hdr',
+    rotationDeg: 0.7,
+    intensity: 0.65,
+    backgroundIntensity: 0.75,
+    backgroundBlurriness: 0.35
+  }),
+  proceduralIntensity: 0.55,
+  proceduralSigma: 0.04
+});
+
 export const QUALITY_PROFILES = Object.freeze({
   low: Object.freeze({
     id: 'low',
@@ -90,6 +117,7 @@ export const QUALITY_PROFILES = Object.freeze({
     pointLights: 2,
     anisotropy: 2,
     environment: false,
+    particles: 0,
     shadowDistance: 0,
     instancingBudget: 90,
     sectorSize: 28,
@@ -106,6 +134,7 @@ export const QUALITY_PROFILES = Object.freeze({
     pointLights: 4,
     anisotropy: 4,
     environment: true,
+    particles: 220,
     shadowDistance: 26,
     instancingBudget: 300,
     sectorSize: 18,
@@ -122,6 +151,7 @@ export const QUALITY_PROFILES = Object.freeze({
     pointLights: 7,
     anisotropy: 8,
     environment: true,
+    particles: 420,
     shadowDistance: 34,
     instancingBudget: 520,
     sectorSize: 9.4,
@@ -151,10 +181,15 @@ export const ORIENTATION = Object.freeze({
   gateAction: 'Yatay başlat'
 });
 
+// ALAN 12: oyuncu 2. kattaki kendi odasında (102) başlar. Kamera duvara, yatağa
+// veya dolaba bakmaz: oda ortasına yakın, kuzeye (kapıya) bakar.
 export const SPAWN = Object.freeze({
-  floorId: 'ground',
-  position: Object.freeze([0, 0, 11.4]),
-  yaw: 0, // -Z yönüne (koridorun içine) bakar
+  floorId: 'level-1',
+  roomId: 'l1-room-102',
+  // Oda 102 (batı sıra, Z 1.35…4.60 — r27 referans planı): kapının hemen içi.
+  // Yataklar dış duvar tarafında olduğu için doğuş noktası boş alanda kalır.
+  position: Object.freeze([-1.9, 3.2, 2.46]),
+  yaw: Math.PI / 2,
   pitch: 0
 });
 

@@ -109,3 +109,36 @@ export function resolveBlockedSwing(open, target, blockedSeconds, threshold = 0.
   const reversedTarget = open < target ? 0 : 1;
   return { target: reversedTarget, reversed: true };
 }
+
+/**
+ * Bakış doğrultusunda seçilebilir kapı (ALAN 18).
+ * - menzil dışındaki kapı seçilmez
+ * - bakış açısı `aimDot` altındaysa seçilmez
+ * - `occluded(door, t)` geri çağrısı aradaki duvarı bildirirse kapı seçilmez
+ *   (böylece duvarın arkasındaki kapı "içinden" seçilemez)
+ */
+export function pickDoor(doors, position, forward, options = {}) {
+  const reach = options.reach ?? 2.4;
+  const aimDot = options.aimDot ?? 0.55;
+  const occluded = options.occluded ?? null;
+  let best = null;
+  let bestScore = Infinity;
+  for (const door of doors) {
+    const baseY = door.elevation ?? 0;
+    const doorHeight = door.height ?? 2.1;
+    if (position.y > baseY + doorHeight + 0.4 || position.y < baseY - 1.2) continue;
+    const dx = door.center.x - position.x;
+    const dz = door.center.z - position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > reach) continue;
+    const facing = (dx * forward.x + dz * forward.z) / (distance || 1);
+    if (facing < aimDot) continue;
+    if (occluded && occluded(door, distance)) continue;
+    const score = distance - facing * 1.2;
+    if (score < bestScore) {
+      bestScore = score;
+      best = door;
+    }
+  }
+  return best;
+}

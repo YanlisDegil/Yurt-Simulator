@@ -7,6 +7,7 @@
 
 import { BUILDING } from '../config.js';
 import BUILDING_DATA from '../data/building.js';
+import { SUB_AREAS, validateFloors } from '../data/floors.js';
 import {
   clamp,
   EPSILON,
@@ -90,19 +91,17 @@ function deriveWallRuns(cells) {
       if (end - start <= EPSILON) continue;
       const mid = (start + end) / 2;
       const half = 0.07;
-      let occupancy = 0;
-      if (entry.dir === 'x') {
-        if (findCellAt(cells, mid, entry.line - half)) occupancy += 1;
-        if (findCellAt(cells, mid, entry.line + half)) occupancy += 1;
-      } else {
-        if (findCellAt(cells, entry.line - half, mid)) occupancy += 1;
-        if (findCellAt(cells, entry.line + half, mid)) occupancy += 1;
-      }
-      if (occupancy === 0) {
+      // Duvar yalnızca *iki farklı hücre* arasında doğar. Aynı hücrenin iki tarafını
+      // birleştiren çizgi (ör. koridorun ortasından geçen oda bölme çizgisi) duvar
+      // üretmez; aksi hâlde koridor her oda sınırında boydan boya kapanır (ALAN 05).
+      const a = entry.dir === 'x' ? findCellAt(cells, mid, entry.line - half) : findCellAt(cells, entry.line - half, mid);
+      const b = entry.dir === 'x' ? findCellAt(cells, mid, entry.line + half) : findCellAt(cells, entry.line + half, mid);
+      const sameCell = a && b && a.id === b.id;
+      if ((!a && !b) || sameCell) {
         current = null;
         continue;
       }
-      const exterior = occupancy === 1;
+      const exterior = !a || !b;
       const thickness = exterior ? BUILDING.wallThickness.exterior : BUILDING.wallThickness.interior;
       if (current && current.exterior === exterior && nearlyEqual(current.end, start)) {
         current.end = end;
@@ -248,7 +247,18 @@ function buildFloorPlan(floorData, allFloors) {
   const openings = [];
   const doors = [];
 
-  for (const door of floorData.doors) {
+  // KULLANICI KURALI (r20): `passages` doğrudan açık geçiş listesidir. Seviye
+  // üreticisi bunları zaten `doors` içine katıyor; zemin kat gibi elle yazılan
+  // katlarda ise ayrı durur. İkisini tek listede birleştir (id'ye göre tekille).
+  const doorEntries = [...(floorData.doors || [])];
+  const seenDoorIds = new Set(doorEntries.map((entry) => entry.id));
+  for (const passage of floorData.passages || []) {
+    if (seenDoorIds.has(passage.id)) continue;
+    seenDoorIds.add(passage.id);
+    doorEntries.push({ ...passage, type: 'passage', height: passage.height ?? 2.45 });
+  }
+
+  for (const door of doorEntries) {
     let edge;
     let swingNormal;
     let wallThickness = BUILDING.wallThickness.interior;
@@ -663,12 +673,15 @@ export function buildPlan(building = null) {
   const doors = floors.flatMap((floor) => floor.doors);
   const windows = floors.flatMap((floor) => floor.windows);
   const guards = computeHoleGuards(floors, stairs);
+  const floorContractProblems = validateFloors(floors);
   const plan = {
     meta: data.meta,
     site: data.site,
     wells: data.wells,
     floors,
     floorsById,
+    subAreas: SUB_AREAS,
+    floorContractProblems,
     stairs,
     doors,
     windows,

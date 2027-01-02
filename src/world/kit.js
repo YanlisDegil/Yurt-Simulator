@@ -324,6 +324,60 @@ function waterDispenser(item) {
   return { parts };
 }
 
+
+/** 11 — Çamaşır makinesi: gövde, yükleme kapağı, tuş takımı, hortum. */
+function washer(item) {
+  const w = item.w || 0.62;
+  const d = item.d || 0.62;
+  const h = item.h || 0.88;
+  const parts = [
+    box('paper', [0, h / 2, 0], [w, h, d]),
+    box('black', [0, h + 0.015, 0], [w - 0.02, 0.03, d - 0.02]),
+    box('metal', [0, 0.06, 0], [w - 0.04, 0.08, d - 0.04])
+  ];
+  // Yükleme kapağı (öne bakan cam + çerçeve)
+  parts.push(cyl('metal', [0, h * 0.44, d / 2 + 0.005], w * 0.26, 0.03, [Math.PI / 2, 0, 0]));
+  parts.push(cyl('glass', [0, h * 0.44, d / 2 + 0.022], w * 0.19, 0.02, [Math.PI / 2, 0, 0]));
+  // Tuş takımı + gösterge
+  parts.push(box('black', [w * 0.18, h * 0.86, d / 2 + 0.006], [w * 0.32, 0.08, 0.012]));
+  parts.push(box('lightPanel', [-w * 0.22, h * 0.86, d / 2 + 0.008], [0.06, 0.02, 0.008]));
+  // Deterjan çekmecesi
+  parts.push(box('metal', [-w * 0.2, h - 0.03, d / 2 + 0.004], [w * 0.28, 0.05, 0.01]));
+  // Tahliye hortumu (arkada)
+  parts.push(cyl('black', [w * 0.3, h * 0.4, -d / 2 - 0.02], 0.022, h * 0.6));
+  return { parts };
+}
+
+/** 12 — Kurutmalık: iki yan direk, askı telleri ve çamaşırlar. */
+function dryingRack(item) {
+  const w = item.w || 1.4;
+  const d = item.d || 0.6;
+  const h = item.h || 1.6;
+  const parts = [];
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      parts.push(cyl('metal', [sx * (w / 2 - 0.04), h / 2, sz * (d / 2 - 0.04)], 0.018, h));
+    }
+  }
+  // Askı telleri: üç kademe
+  const rnd = rng(`rack-${w}-${h}`);
+  for (const [i, y] of [h * 0.42, h * 0.62, h * 0.82].entries()) {
+    for (const sz of [-1, 1]) {
+      parts.push(cyl('metal', [0, y, sz * (d / 2 - 0.04)], 0.012, w - 0.1, [0, 0, Math.PI / 2]));
+    }
+    // Asılı çamaşır: renkli bezler
+    const count = 2 + (i % 2);
+    for (let k = 0; k < count; k += 1) {
+      const x = -w / 2 + 0.18 + ((w - 0.36) / Math.max(1, count - 1)) * k;
+      const palette = ['fabricBlue', 'paper', 'rug', 'accent'];
+      parts.push(box(palette[Math.floor(rnd() * palette.length)], [x, y - 0.16, 0], [0.26, 0.3, 0.012]));
+    }
+  }
+  // Alt sepet (katlanmış çamaşır)
+  parts.push(box('fabricBlue', [0, 0.12, 0], [w * 0.5, 0.22, d * 0.5]));
+  return { parts };
+}
+
 export const KIT_BUILDERS = Object.freeze({
   chair,
   desk,
@@ -334,7 +388,9 @@ export const KIT_BUILDERS = Object.freeze({
   bin,
   plant,
   bench,
-  waterDispenser
+  waterDispenser,
+  washer,
+  dryingRack
 });
 
 export const KIT_TYPES = Object.freeze(Object.keys(KIT_BUILDERS));

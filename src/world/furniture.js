@@ -11,7 +11,20 @@
 
 import { seededRandom } from '../core/math.js';
 
-const rand = seededRandom(20261229);
+/**
+ * Kitap dizisi gibi değişken sayıda parça üreten süslemeler, modül düzeyindeki
+ * paylaşılan üreteci kullanırsa iki montaj aynı süreçte farklı sayıda parça üretir
+ * (testlerde determinizm kaybı). Bu yüzden her öğe kendi tohumundan üretir.
+ */
+function itemRandom(item) {
+  let hash = 2166136261;
+  const key = `${item.type}:${item.id}`;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return seededRandom(hash);
+}
 
 function b(mat, c, s, options = {}) {
   return {
@@ -157,9 +170,10 @@ const BUILDERS = {
 
   shelf(item) {
     const { w, d, h } = item;
+    const rand = itemRandom(item);
     const parts = [
       b('woodDark', [-w / 2 + 0.02, h / 2, 0], [0.04, h, d]),
-      b('woodDark', [w / 2 - 0.02, h / 2, 0], [0.04, h, d]),
+      b('woodDark', [w / 2 - 0.02, (h - 0.06) / 2, 0], [0.04, h - 0.06, d]),
       b('woodDark', [0, h / 2, -d / 2 + 0.015], [w, h, 0.03])
     ];
     const levels = Math.max(3, Math.round(h / 0.4));
@@ -225,16 +239,40 @@ const BUILDERS = {
     };
   },
 
-  toilet(item) {
-    return {
-      parts: [
-        b('ceramic', [0, 0.2, 0], [0.38, 0.4, 0.55]),
-        b('ceramic', [0, 0.43, 0.02], [0.42, 0.06, 0.55]),
-        b('ceramic', [0, 0.68, -0.2], [0.42, 0.5, 0.2]),
-        b('metal', [0.12, 0.92, -0.2], [0.08, 0.02, 0.08]),
-        cyl('metal', [0, 0.4, 0.3], 0.02, 0.2)
-      ]
-    };
+  /**
+   * ALATURKA (Türk tipi) TUVALET — r25.
+   *
+   * Kullanıcı kuralı: ıslak hacimlerde **klozet yok**. Klozet modelini yalnızca
+   * yeniden adlandırmak yasak olduğu için burada gerçekten farklı bir geometri
+   * üretilir: zemine gömülü seramik tekne, iki yanda ayak basma kaburgaları,
+   * alçak arka yükselti ve arka duvarda sifon borusu. Oturak, kapak ve rezervuar
+   * kutusu YOKTUR; bu yüzden batı tipi klozetle karıştırılamaz.
+   *
+   * Yerel eksen: +Z öne (kullanan kişinin baktığı yön), arka yükselti -Z'de.
+   */
+  squatToilet(item) {
+    const w = item.w || 0.6;
+    const d = item.d || 0.66;
+    const halfW = w / 2;
+    const parts = [
+      // Tekne çukuru (gölgede kalan iç yüzey) — zemin plakasının altında kalır.
+      b('black', [0, 0.026, d * 0.08], [w * 0.62, 0.012, d * 0.36], { shadow: 'none' }),
+      // Çukuru çevreleyen seramik çerçeve: ön, arka, iki yan.
+      b('ceramic', [0, 0.05, d * 0.34], [w, 0.1, d * 0.16]),
+      b('ceramic', [0, 0.05, -d * 0.16], [w, 0.1, d * 0.16]),
+      b('ceramic', [-halfW + w * 0.08, 0.05, d * 0.08], [w * 0.16, 0.1, d * 0.4]),
+      b('ceramic', [halfW - w * 0.08, 0.05, d * 0.08], [w * 0.16, 0.1, d * 0.4]),
+      // Arka yükselti: sifon girişinin olduğu eğimli sırt (oturak değil).
+      b('ceramic', [0, 0.1, -d * 0.38], [w, 0.2, d * 0.16]),
+      // Ayak basma kaburgaları (iki yanda, teknenin üstünde).
+      b('tile', [-halfW + w * 0.075, 0.106, d * 0.08], [w * 0.11, 0.012, d * 0.34], { shadow: 'none' }),
+      b('tile', [halfW - w * 0.075, 0.106, d * 0.08], [w * 0.11, 0.012, d * 0.34], { shadow: 'none' })
+    ];
+    // Sifon borusu + vana: arka duvara doğru, zeminden yükselir.
+    parts.push(cyl('metal', [0, 0.34, -d * 0.46], 0.025, 0.56));
+    parts.push(b('metal', [0, 0.62, -d * 0.44], [0.12, 0.03, 0.06]));
+    parts.push(cyl('metal', [0, 0.12, -d * 0.46], 0.04, 0.06));
+    return { parts };
   },
 
   stall(item) {
@@ -350,6 +388,45 @@ const BUILDERS = {
       b('woodDark', [0, 0.22, -d / 2 + 0.06], [w, 0.44, 0.06]),
       b('woodDark', [0, 0.22, d / 2 - 0.06], [w, 0.44, 0.06])
     ];
+    return { parts };
+  },
+
+  /**
+   * AYAKKABI DOLABI (kullanıcı görevi 12): duvara yaslı tek büyük dolap
+   * sistemi. Gözler (raflar) açık; her gözde ayakkabı çiftleri durur.
+   * Derinlik düşük tutulur (0.32 m) ki koridorda geçişi daraltmasın.
+   */
+  shoeCabinet(item) {
+    const { w, d, h } = item;
+    const parts = [
+      b('woodDark', [0, (h - 0.06) / 2, -d / 2 + 0.015], [w, h - 0.06, 0.03]),
+      b('woodDark', [-w / 2 + 0.02, (h - 0.06) / 2, 0], [0.04, h - 0.06, d]),
+      b('woodDark', [w / 2 - 0.02, (h - 0.06) / 2, 0], [0.04, h - 0.06, d]),
+      b('wood', [0, h - 0.02, 0], [w, 0.04, d]),
+      b('wood', [0, 0.06, 0], [w, 0.04, d])
+    ];
+    const shelves = Math.max(2, Math.round(h / 0.34));
+    for (let i = 1; i < shelves; i += 1) {
+      const y = 0.06 + ((h - 0.1) / (shelves - 1)) * i;
+      parts.push(b('wood', [0, y, 0], [w - 0.08, 0.03, d - 0.02]));
+    }
+    // Göz bölmeleri: dikey ayırıcılar
+    const bays = Math.max(2, Math.round(w / 0.55));
+    for (let i = 1; i < bays; i += 1) {
+      const x = -w / 2 + (w / bays) * i;
+      parts.push(b('woodDark', [x, h / 2, 0], [0.03, h - 0.1, d - 0.03]));
+    }
+    // Ayakkabı çiftleri: her gözde bir çift (deterministik yerleşim).
+    for (let bay = 0; bay < bays; bay += 1) {
+      const cx = -w / 2 + (w / bays) * (bay + 0.5);
+      for (let shelf = 0; shelf < shelves - 1; shelf += 1) {
+        if ((bay + shelf) % 3 === 2) continue; // bazı gözler boş kalır
+        const y = 0.06 + ((h - 0.1) / (shelves - 1)) * (shelf + 0.5) - 0.04;
+        const mat = (bay + shelf) % 2 === 0 ? 'black' : 'woodDark';
+        parts.push(b(mat, [cx - 0.07, y, 0.02], [0.12, 0.08, 0.24]));
+        parts.push(b(mat, [cx + 0.07, y, 0.02], [0.12, 0.08, 0.24]));
+      }
+    }
     return { parts };
   },
 
@@ -541,6 +618,26 @@ const BUILDERS = {
     };
   },
 
+  /**
+   * Çamaşır makinesi: önden yüklemeli, beyaz gövde + yuvarlak kapak + üst panel.
+   * Ortak banyo bloklarının girişinde (kullanıcı tarifi) kullanılır.
+   */
+  washingMachine(item) {
+    const { w = 0.6, h = 0.85 } = item;
+    return {
+      parts: [
+        b('trim', [0, h / 2, 0], [w, h, w - 0.05]),
+        b('metal', [0, h + 0.012, 0], [w * 0.94, 0.024, w * 0.9]),
+        // `rot` DİZİ olmalı [x, y, z]: nesne biçimi (r19'da bulundu) matriste NaN
+        // üretiyordu ve cam kapak hiç çizilmiyordu (tests/unit/part-transform.test.mjs).
+        cyl('glass', [0, h * 0.45, (w - 0.05) / 2 + 0.005], w * 0.28, 0.02, { rot: [Math.PI / 2, 0, 0] }),
+        cyl('metal', [0, h * 0.45, (w - 0.05) / 2 + 0.002], w * 0.32, 0.012, { rot: [Math.PI / 2, 0, 0] }),
+        b('black', [w * 0.28, h - 0.09, (w - 0.05) / 2 + 0.004], [w * 0.3, 0.1, 0.008]),
+        b('black', [-w * 0.28, h * 0.55, (w - 0.05) / 2 + 0.004], [w * 0.16, 0.16, 0.008])
+      ]
+    };
+  },
+
   mopSink(item) {
     return {
       parts: [
@@ -583,6 +680,236 @@ const BUILDERS = {
         b('paper', [0, h + 0.005, 0], [w - 0.1, 0.02, d - 0.1])
       ]
     };
+  },
+
+  /* ---- YEMEKHANE SOFRA DONANIMI (ALAN 08) -------------------------------
+   * Tabak yığını, bardak sırası ve çatal-kaşık tepsisi tek öğede toplanır:
+   * her masa için ayrı ayrı onlarca parça üretmek yerine tek iz (w × d) kullanılır.
+   * Görsel parçalar masanın üstünde durur; çarpışma yalnız masaya aittir.
+   */
+  tableware(item) {
+    const { w = 0.6, d = 0.3 } = item;
+    const parts = [];
+    // Tabak yığını
+    for (let i = 0; i < 4; i += 1) {
+      parts.push(cyl('ceramic', [-w * 0.28, 0.012 + i * 0.022, 0], 0.105, 0.012));
+    }
+    // Bardak sırası (2 × 3)
+    for (let i = 0; i < 3; i += 1) {
+      for (let j = 0; j < 2; j += 1) {
+        parts.push(cyl('glass', [w * 0.03 + i * 0.07, 0.06, -d * 0.18 + j * 0.1], 0.028, 0.11));
+      }
+    }
+    // Çatal-kaşık tepsisi
+    parts.push(b('metal', [w * 0.3, 0.018, d * 0.16], [0.18, 0.035, 0.11]));
+    for (let i = 0; i < 3; i += 1) {
+      parts.push(b('metal', [w * 0.3 - 0.05 + i * 0.05, 0.03, d * 0.16], [0.012, 0.012, 0.08]));
+    }
+    // Peçetelik
+    parts.push(b('paper', [-w * 0.02, 0.05, d * 0.24], [0.11, 0.1, 0.11]));
+    return { parts };
+  },
+
+  /** Servis bankosu önündeki tepsi kızağı. */
+  trayRail(item) {
+    const { w = 1.6, d = 0.4, h = 0.9 } = item;
+    const parts = [
+      b('metal', [0, h - 0.06, 0], [w, 0.04, d]),
+      b('metal', [0, h - 0.3, 0], [w, 0.03, d * 0.8])
+    ];
+    for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) {
+      parts.push(b('metal', [x, (h - 0.06) / 2, 0], [0.04, h - 0.06, 0.04]));
+    }
+    for (let i = 0; i < Math.max(1, Math.round(w / 0.5)); i += 1) {
+      const x = -w / 2 + 0.25 + i * 0.5;
+      parts.push(b('metal', [x, h - 0.02, 0], [0.42, 0.02, d * 0.9]));
+    }
+    return { parts };
+  },
+
+  /** Masa üstü isimlik (pirinç plaka + eğik tabla). */
+  nameplate(item) {
+    const { w = 0.3, d = 0.1, h = 0.09 } = item;
+    return {
+      parts: [
+        b('woodDark', [0, h / 2, 0], [w, h, d * 0.35]),
+        b('metal', [0, h / 2 + 0.01, d * 0.12], [w * 0.86, h * 0.55, 0.008], { rot: [-0.35, 0, 0] })
+      ]
+    };
+  },
+
+  /** Kitap yığını (3 kitap). */
+  books(item) {
+    const { w = 0.24, d = 0.17 } = item;
+    const parts = [];
+    const colors = ['accent', 'paper', 'woodDark'];
+    for (let i = 0; i < 3; i += 1) {
+      parts.push(b(colors[i % colors.length], [0, 0.018 + i * 0.032, 0], [w - i * 0.01, 0.028, d], {
+        rot: [0, i * 0.12, 0]
+      }));
+    }
+    return { parts };
+  },
+
+  /** Defter + kalem. */
+  notebook(item) {
+    const { w = 0.21, d = 0.28 } = item;
+    return {
+      parts: [
+        b('paper', [0, 0.008, 0], [w, 0.012, d]),
+        b('black', [0, 0.015, 0], [w + 0.005, 0.002, d * 0.15]),
+        b('metal', [w / 2 + 0.02, 0.012, -d / 4], [0.008, 0.008, 0.14], { rot: [0, 0.3, 0] })
+      ]
+    };
+  },
+
+  /** Şarj kablosu + telefon. */
+  charger(item) {
+    return {
+      parts: [
+        b('black', [0, 0.01, 0], [0.07, 0.014, 0.14]),
+        b('lightPanel', [0, 0.005, 0.02], [0.058, 0.002, 0.11]),
+        b('black', [-0.09, 0.006, -0.04], [0.18, 0.006, 0.008], { rot: [0, 0.5, 0] }),
+        b('black', [-0.16, 0.006, -0.11], [0.008, 0.006, 0.16], { rot: [0, 0.2, 0] })
+      ]
+    };
+  },
+
+  /** Yastık. */
+  pillow(item) {
+    const { w = 0.52, d = 0.32, h = 0.12 } = item;
+    return {
+      parts: [
+        b('paper', [0, h / 2, 0], [w, h, d]),
+        b('fabric', [0, h / 2, -d * 0.42], [w * 0.96, h * 0.8, 0.02])
+      ]
+    };
+  },
+
+  /** Katlanmış battaniye. */
+  blanket(item) {
+    const { w = 0.92, d = 0.62, h = 0.14 } = item;
+    return {
+      parts: [
+        b('fabric', [0, h / 2, 0], [w, h, d]),
+        b('accent', [0, h - 0.02, 0], [w + 0.02, 0.03, d * 0.28])
+      ]
+    };
+  },
+
+  /** Tek kişilik yatak (öğretmen odası). Ranza değil. */
+  bed(item) {
+    const { w = 1.0, d = 2.0, h = 0.55 } = item;
+    const parts = [
+      b('woodDark', [0, 0.16, 0], [w, 0.16, d]),
+      b('wood', [0, h - 0.1, 0], [w - 0.06, 0.2, d - 0.06])
+    ];
+    for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) {
+      for (const z of [-d / 2 + 0.05, d / 2 - 0.05]) {
+        parts.push(b('woodDark', [x, 0.08, z], [0.06, 0.16, 0.06]));
+      }
+    }
+    parts.push(b('paper', [0, h + 0.015, -d / 2 + 0.28], [w - 0.22, 0.05, 0.34]));
+    parts.push(b('fabric', [0, h + 0.005, d * 0.14], [w - 0.1, 0.06, d * 0.56]));
+    // Başlık yatağın üst yüzeyinin 2.5 cm altında biter: eş düzlemli yüz yok.
+    parts.push(b('woodDark', [0, h * 0.55 - 0.025, -d / 2 + 0.02], [w, h * 0.9, 0.05]));
+    return { parts };
+  },
+
+  /** Komodin: gövde + iki çekmece + üst tabla. */
+  nightstand(item) {
+    const { w = 0.45, d = 0.45, h = 0.55 } = item;
+    const parts = [
+      b('wood', [0, h / 2, 0], [w, h, d]),
+      b('woodDark', [0, h / 2 + 0.08, d / 2 + 0.005], [w - 0.06, 0.18, 0.02]),
+      b('metal', [0, h / 2 + 0.08, d / 2 + 0.02], [0.08, 0.02, 0.02])
+    ];
+    return { parts };
+  },
+
+  /** Masa tenisi masası: tabliye, çizgiler, file ve ayaklar. */
+  tableTennis(item) {
+    const { w = 2.74, d = 1.52, h = 0.76 } = item;
+    const parts = [
+      b('plant', [0, h, 0], [w, 0.03, d]),
+      b('paper', [0, h + 0.016, 0], [w - 0.04, 0.004, 0.02]),
+      b('paper', [0, h + 0.016, 0], [0.02, 0.004, d - 0.04]),
+      b('black', [0, h + 0.09, 0], [0.01, 0.14, d + 0.3]),
+      b('paper', [0, h + 0.165, 0], [0.012, 0.01, d + 0.3])
+    ];
+    for (const x of [-w / 4, w / 4]) {
+      for (const z of [-d / 4, d / 4]) {
+        parts.push(b('metal', [x, h / 2, z], [0.05, h, 0.05]));
+      }
+    }
+    return { parts };
+  },
+
+  /** Skor tabelası: çerçeve + koyu panel (skor HUD'dan okunur). */
+  scoreBoard(item) {
+    const { w = 0.9, h = 0.6 } = item;
+    return {
+      parts: [
+        b('black', [0, h / 2, 0], [w, h, 0.05]),
+        b('metal', [0, h / 2, 0.03], [w - 0.06, h - 0.06, 0.01]),
+        b('lightPanel', [0, h / 2, 0.04], [w - 0.14, h - 0.14, 0.006])
+      ]
+    };
+  },
+
+  /** Top sepeti: silindirik sepet + toplar. */
+  ballBasket(item) {
+    const { w = 0.4, h = 0.35 } = item;
+    const parts = [
+      cyl('woodDark', [0, h / 2, 0], w / 2, h),
+      cyl('black', [0, h + 0.01, 0], w / 2 - 0.03, 0.01)
+    ];
+    for (let i = 0; i < 5; i += 1) {
+      const a = (i / 5) * Math.PI * 2;
+      parts.push(cyl('paper', [Math.cos(a) * 0.08, h + 0.02, Math.sin(a) * 0.08], 0.02, 0.02));
+    }
+    return { parts };
+  },
+
+  /** Raket askısı: direk + kancalar + iki raket. */
+  rackStand(item) {
+    const { w = 0.5, h = 1.1 } = item;
+    const parts = [
+      b('metal', [0, 0.02, 0], [w, 0.04, 0.3]),
+      b('metal', [0, h / 2, 0], [0.04, h, 0.04]),
+      b('metal', [0, h - 0.06, 0], [w, 0.04, 0.04])
+    ];
+    for (const x of [-w / 4, w / 4]) {
+      parts.push(cyl('wood', [x, h - 0.22, 0.04], 0.075, 0.012, { rot: [Math.PI / 2, 0, 0] }));
+      parts.push(cyl('woodDark', [x, h - 0.34, 0.04], 0.014, 0.14));
+    }
+    return { parts };
+  },
+
+  /** Duvar koruma minderi: ince panel + dikiş çizgileri. */
+  wallPad(item) {
+    const { w = 2.4, h = 1.4 } = item;
+    const parts = [b('fabric', [0, h / 2, 0], [w, h, 0.06])];
+    for (let i = 1; i < 4; i += 1) {
+      parts.push(b('black', [0, (h * i) / 4, 0.032], [w - 0.06, 0.012, 0.004]));
+    }
+    return { parts };
+  },
+
+  /** Askılık: taban, direk ve kancalar. */
+  coatRack(item) {
+    const { h = 1.75 } = item;
+    const parts = [
+      cyl('metal', [0, h / 2, 0], 0.022, h),
+      cyl('metal', [0, 0.02, 0], 0.22, 0.04)
+    ];
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i / 4) * Math.PI * 2;
+      parts.push(cyl('woodDark', [Math.cos(a) * 0.09, h - 0.12, Math.sin(a) * 0.09], 0.015, 0.18, {
+        rot: [0, 0, Math.PI / 2]
+      }));
+    }
+    return { parts };
   }
 };
 

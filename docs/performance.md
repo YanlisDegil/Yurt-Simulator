@@ -23,6 +23,61 @@ Statik mimari ve mobilya birleştirildiği için parça sayısı çizim çağrı
 **çizim çağrısı parça sayısından bağımsızdır**. Kat+sektör ayrımı sayesinde kamera bir
 kattayken diğer üç katın instance'ları frustum dışında kalır ve GPU'ya gitmez.
 
+## 1a. Ortam haritası maliyeti (r17)
+
+| Öğe | Değer | Not |
+|---|---|---|
+| HDRI indirme | 97 KB (`.hdr`, 256×128 RGBE) | Yalnız orta/yüksek profilde; düşükte hiç indirilmez |
+| Kaynak doku belleği | 256×128 × RGBA half-float = 256 KB | PMREM'e kopyalandıktan sonra **bırakılır** |
+| PMREM küp doku | 256² × 6 × RGBA16F + mip zinciri ≈ 1,5 MB VRAM | `scene.environment` + `scene.background` aynı doku |
+| Kurulum süresi | PMREM `fromEquirectangular` ≈ birkaç ms (GPU) | Kalite değişiminde yeniden üretilir |
+
+## 1a2. PBR harita bütçesi (r18)
+
+Haritalar `src/render/surface-textures.js` içinde üretilir; **yüzey + tekrar** başına
+bir kez (`materials.js` önbelleği). Aynı yüzeyi paylaşan malzemeler tek doku kullanır:
+10 benzersiz yüzey → **20 doku** (normal + ORM), albedo canvas'ları hariç.
+
+| Profil | `textureSize` | Harita kenarı | Doku sayısı | RGBA8 bellek (+mip) |
+|---|---|---|---|---|
+| Düşük | 128 | 64 | 20 | ≈ 0,5 MB |
+| Orta | 256 | 128 | 20 | ≈ 2,0 MB |
+| Yüksek | 512 | 256 | 20 | ≈ 8,0 MB |
+
+Haritalar RGBA8'dir (kayıpsız, sıkıştırma yok); `generateMipmaps` açık. Üretim süresi
+orta profilde ≈ 40 ms (açılışta bir kez, kalite değişiminde yeniden). Kalite düşürme
+haritaları küçültür, **sayısını** değiştirmez.
+
+## 1a3. Işın izlemeli AO ve parçacık bütçesi (r19)
+
+**AO fırınlama** (`src/render/ao-bake.js`) açılışta **bir kez** çalışır; kare başına
+maliyeti sıfırdır (instance rengine çarpılmış hâli hazırdır).
+
+| Profil | Yüz başına ışın | Örtücü üçgen | BVH düğümü | Ölçülen süre (Node, 12 çekirdek CPU) |
+|---|---|---|---|---|
+| Düşük | 0 (kapalı) | — | — | 0 ms |
+| Orta | 1 | ≈ 35 400 | ≈ 16 000 | **≈ 300 ms** |
+| Yüksek | 2 | ≈ 35 400 | ≈ 16 000 | **≈ 420 ms** |
+
+Ölçüm: 3 083 parça (`world.parts`), yüz başına örnek × 6 yüz + 6 "gömülü yüz" probu.
+Parçaların %0'ı değil **tamamı** örneklenir; 10 cm küpten küçük parçalar (cam çıtası,
+vida) örtücü havuzuna girmez (BVH ≈ %4 küçülür, görüntü aynı). Süre mobilde 2–3×
+olabilir; yükleme ekranı "Işın izleme (AO) fırınlanıyor…" mesajını gösterir.
+Profil değişiminde **yeniden hesaplanmaz** (`world` kalıcıdır, AO ona yazılır).
+
+**Parçacıklar** (`src/render/particles.js`): tür başına bir `Points` nesnesi (3 çizim
+çağrısı), özel shader yok.
+
+| Profil | Toplam | Toz | Buhar | Kar | Ekran dışı |
+|---|---|---|---|---|---|
+| Düşük | 0 | — | — | — | sistem kurulmaz |
+| Orta | 220 | 99 (33 pencere × 3) | 44 (4 sebil × 11) | 77 | — |
+| Yüksek | 420 | 189 | 84 | 147 | — |
+
+Kare maliyeti: 220 zerre için ≈ 0,05 ms CPU (arabellek kopyası) + 3 çizim çağrısı;
+dolgu oranı ihmal edilebilir (sprite 2–5 px). Duraklatılmış oyunda `update` çağrılmaz →
+parçacık **boşuna kare çizdirmaz** (YS-05-03 kuralı korunur).
+
 ## 1b. Instancing ve culling (Tur B — YS-05-11 / YS-05-12)
 
 `src/render/instancing.js` parçaları `kat|sektör|geometri|malzeme|gölge` anahtarıyla
@@ -57,9 +112,8 @@ Bu sürümde tonlanan instance sayısı: **4.286** (tüm mobilya parçaları).
 kat başına 6–21. Toplam kit üçgeni 138.016 (tüm bina); kat culling'i ile kare
 başına ~35.000.
 
-**Doku kabartması:** paylaşılan tek `grain` gürültü dokusu `bumpMap` olarak ahşap,
-koyu ahşap, fayans, terrazzo, beton ve sıva yüzeylerine bağlandı (bumpScale 0.006–0.02).
-Ek doku belleği: profil başına bir 128²/256²/512² gri harita.
+**Doku kabartması (r18):** paylaşılan `grain` bump dokusu kaldırıldı; yüzey başına
+**normal + ORM** haritası üretiliyor (aşağıdaki bütçe tablosu).
 
 **Gölge dondurma:** `renderer.shadowMap.autoUpdate = false`; gölge haritası yalnızca
 kapı hareket ettiğinde (`doors.update()` > 0 → `requestShadowUpdate()`), sahne/profil

@@ -13,6 +13,8 @@
  */
 
 import * as THREE from 'three';
+import { buildEnvironment } from './environment.js';
+import { createColorGradePass, presetParams } from './color-grade.js';
 
 const BASE_ATTRIBUTES = Object.freeze({
   alpha: false,
@@ -51,7 +53,13 @@ export function acquireContext(canvas, profile) {
   return context;
 }
 
-export function createRenderer({ canvas, profile }) {
+/**
+ * @param {{canvas: HTMLCanvasElement, profile: object, grade?: {enabled?: boolean, params?: object}}} options
+ *   `grade` — r24 renk derecelendirme geçişi. Varsayılan: açık, "gündüz" preseti.
+ *   Geçiş, sahneyi HDR bir render target'a çizip tam ekran quad'da ACES +
+ *   sRGB + derecelendirme uygular; `toneMappingExposure` korunur.
+ */
+export function createRenderer({ canvas, profile, grade = null }) {
   const context = acquireContext(canvas, profile);
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: Boolean(profile.antialias) });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -69,11 +77,34 @@ export function createRenderer({ canvas, profile }) {
   let width = 1;
   let height = 1;
 
+  // --- r24 renk derecelendirme geçişi -------------------------------------
+  const gradeEnabled = grade?.enabled !== false;
+  let gradePass = null;
+  if (gradeEnabled) {
+    gradePass = createColorGradePass({
+      THREE,
+      renderer,
+      params: grade?.params ?? presetParams('gunduz'),
+      samples: profile?.antialias ? 4 : 0
+    });
+    gradePass.setToneExposure(renderer.toneMappingExposure);
+  }
+
   function applyProfile(next) {
     current = next;
     renderer.shadowMap.enabled = Boolean(next.shadows);
     renderer.shadowMap.needsUpdate = true;
     resize();
+  }
+
+  /** Derecelendirme parametrelerini günceller (saat döngüsü her karede çağırır). */
+  function setGradeParams(params) {
+    gradePass?.setParams(params);
+  }
+
+  /** Derecelendirmeyi aç/kapat: kapalıyken sahne doğrudan tuvale çizilir. */
+  function setGradeEnabled(enabled) {
+    if (gradePass) gradePass.enabled = Boolean(enabled);
   }
 
   function resize() {
@@ -82,9 +113,18 @@ export function createRenderer({ canvas, profile }) {
     const dpr = Math.min(window.devicePixelRatio || 1, current.maxDpr) * (current.resolutionScale || 1);
     renderer.setPixelRatio(Math.max(0.6, dpr));
     renderer.setSize(width, height, false);
+    // Geçiş hedefi çizim tamponuyla aynı boyutta olmalı (aksi hâlde ölçek kaybı).
+    const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
+    gradePass?.setSize(buffer.x, buffer.y);
   }
 
   function render(scene, camera) {
+    if (gradePass && gradePass.enabled) {
+      gradePass.setToneExposure(renderer.toneMappingExposure);
+      gradePass.render(scene, camera);
+      return;
+    }
+    renderer.setRenderTarget(null);
     renderer.render(scene, camera);
   }
 
@@ -99,6 +139,8 @@ export function createRenderer({ canvas, profile }) {
 
   function dispose() {
     window.removeEventListener('resize', resize);
+    gradePass?.dispose();
+    gradePass = null;
     renderer.dispose();
     // DİKKAT: forceContextLoss() çağrılmaz. Aynı canvas üzerinde yeniden renderer
     // kurmak, kayıp bağlamda getShaderPrecisionFormat → null → TypeError üretir.
@@ -113,9 +155,16 @@ export function createRenderer({ canvas, profile }) {
     applyProfile,
     resize,
     render,
+    setGradeParams,
+    setGradeEnabled,
     requestShadowUpdate,
     dispose,
     isContextLost,
+    get grade() {
+      return gradePass
+        ? { enabled: gradePass.enabled, params: gradePass.params, target: gradePass.target }
+        : null;
+    },
     get info() {
       return {
         drawCalls: renderer.info.render.calls,
@@ -130,37 +179,20 @@ export function createRenderer({ canvas, profile }) {
 }
 
 /**
- * Ortam yansıması. PMREM render target'ı SAKLANIR ve teardown'da dispose edilir
- * (YS-05-05). Hata durumunda sahne yansımasız açılır (WEBGL-005).
- * @returns {Promise<null | {texture: THREE.Texture, target: THREE.WebGLRenderTarget}>}
+ * Ortam yansıması (IBL). r17'den beri **HDRI** (`models/hdri/sky.hdr`) kullanılır;
+ * dosya yoksa/parse edilemezse prosedürel `RoomEnvironment` yedeğine düşer
+ * (WEBGL-005). Ayrıntı ve geri alma sözleşmesi: `src/render/environment.js`.
+ *
+ * PMREM render target'ı SAKLANIR ve teardown'da dispose edilir (YS-05-05);
+ * `scene.background`/`environmentRotation` kurulum öncesi hâline döner.
+ * @returns {Promise<null | {source:'hdri'|'procedural', texture: THREE.Texture, target: THREE.WebGLRenderTarget}>}
  */
-export async function createEnvironment(renderer, scene, enabled) {
+export async function createEnvironment(renderer, scene, enabled, deps) {
   if (!enabled) {
     scene.environment = null;
     return null;
   }
-  let pmrem = null;
-  try {
-    const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
-    pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    const target = pmrem.fromScene(room, 0.04);
-    room.dispose?.();
-    scene.environment = target.texture;
-    scene.environmentIntensity = 0.55;
-    return { texture: target.texture, target };
-  } catch (error) {
-    console.warn('Ortam haritası oluşturulamadı, yansımasız devam ediliyor:', error);
-    scene.environment = null;
-    return null;
-  } finally {
-    pmrem?.dispose();
-  }
+  return buildEnvironment(renderer, scene, deps);
 }
 
-export function disposeEnvironment(environment, scene) {
-  if (!environment) return;
-  environment.target?.dispose?.();
-  environment.texture?.dispose?.();
-  if (scene) scene.environment = null;
-}
+export { disposeEnvironment } from './environment.js';

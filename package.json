@@ -12,9 +12,13 @@
     "test:integration": "node --test tests/integration/*.test.mjs",
     "smoke": "node scripts/smoke-test.mjs",
     "assets:build": "node tools/assets/export-kit-parts.mjs && node tools/assets/build-kit.mjs && node tools/assets/build-npc.mjs && node tools/assets/export-shell.mjs",
+    "data:seats": "node tools/data/build-room-seats.mjs --check",
     "assets:validate": "node tools/assets/export-kit-parts.mjs --check && node tools/assets/build-kit.mjs --check && node tools/assets/validate-kit.mjs && node tools/assets/build-npc.mjs --check && node tools/assets/validate-npc.mjs && node tools/assets/export-shell.mjs --check",
-    "check": "node scripts/smoke-test.mjs && node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
-    "verify": "npm run check && npm run assets:validate && npm run build && node scripts/smoke-test.mjs"
+    "check": "node scripts/plan-status.mjs --check && node scripts/smoke-test.mjs && node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
+    "verify": "npm run repo && npm run plan && npm run evidence && npm run data:seats && npm run check && npm run assets:validate && npm run build && npm run smoke",
+    "plan": "node scripts/plan-status.mjs --check",
+    "repo": "node scripts/repo-integrity.mjs --check",
+    "evidence": "node scripts/evidence-report.mjs --check"
   },
   "engines": {
     "node": ">=20"

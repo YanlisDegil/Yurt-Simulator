@@ -939,3 +939,319 @@ kbd,
 #hud-clock-phase.is-study {
   color: var(--warn);
 }
+
+/* ------------------------------------------------- r20 · para / görev göstergesi */
+#hud-wallet {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: rgba(10, 15, 19, 0.55);
+  border: 1px solid var(--panel-border);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+#hud-money {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ok, #8fd18f);
+}
+
+#hud-money.is-low {
+  color: var(--warn);
+}
+
+#hud-quest-chip {
+  font-size: 11px;
+  color: var(--muted);
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------- r20 · görev günlüğü */
+.journal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(6, 9, 12, 0.62);
+  backdrop-filter: blur(3px);
+}
+
+.journal[hidden] {
+  display: none;
+}
+
+.journal-card {
+  width: min(560px, 100%);
+  max-height: min(78vh, 620px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(14, 19, 24, 0.96);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+}
+
+.journal-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+
+.journal-head strong {
+  flex: 1;
+}
+
+.journal-money {
+  font-size: 13px;
+  color: var(--ok, #8fd18f);
+  font-variant-numeric: tabular-nums;
+}
+
+.journal-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.journal-tab {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.journal-tab.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text, #eef1f4);
+}
+
+.journal-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.journal-entry {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid var(--panel-border);
+}
+
+.journal-entry.is-main {
+  border-left-color: var(--accent);
+}
+
+.journal-entry.is-secret {
+  border-left-color: var(--warn);
+}
+
+.journal-entry-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.journal-entry h4 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.journal-entry p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.journal-entry .journal-step {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text, #eef1f4);
+}
+
+.journal-entry .journal-progress {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.journal-empty {
+  padding: 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.journal-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.offer-card .offer-brief {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text, #eef1f4);
+}
+
+.offer-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.offer-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.journal-action {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #101418;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.journal-action.ghost {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--panel-border);
+  font-weight: 500;
+}
+
+/* --- r22: Sefa'nın tezgâhı (pazarlık paneli) ------------------------------- */
+
+.shop-card {
+  width: min(620px, 100%);
+}
+
+.shop-trust {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.shop-actions .journal-action {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.shop-bargain {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--panel-border);
+}
+
+.shop-bargain[hidden] {
+  display: none;
+}
+
+.shop-bargain-text {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text, #eef1f4);
+}
+
+.shop-bargain-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.shop-bargain-actions .journal-action {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.shop-offer-input {
+  width: 74px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text, #eef1f4);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (orientation: landscape) and (max-height: 460px) {
+  .journal-card {
+    max-height: 92vh;
+    width: min(760px, 100%);
+  }
+  .journal-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+  }
+}
+
+/* --------------------------------------------- r20 · dokunmatik günlük düğmeleri */
+#hud-buttons {
+  display: flex;
+  gap: 6px;
+  align-self: flex-start;
+  pointer-events: auto;
+}
+
+.hud-button {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(10, 15, 19, 0.62);
+  color: var(--text, #eef1f4);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.hud-button:active {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* Masaüstünde klavye kısayolu var; düğmeler yine görünür kalır. */
+  .hud-button:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}

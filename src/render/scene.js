@@ -15,6 +15,7 @@ import { tintFor, scaleJitterFor, isDecoratedPart } from './variation.js';
 import { buildKitGeometry } from '../world/kit-geometry.js';
 import { KIT_BUILDERS } from '../world/kit.js';
 import { groupKitPlacements, dimensionKey } from './kit-instancing.js';
+import { planAssetSwaps } from './assets.js';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 12, 1);
@@ -28,11 +29,23 @@ const _qYaw = new THREE.Quaternion();
 
 const _color = new THREE.Color();
 
-function partMatrix(part, target, scaleMultiplier = 1) {
+/**
+ * Parça → dünya matrisi.
+ *
+ * `rot` **dizi** olarak beklenir `[x, y, z]`; geriye dönük güvenlik için
+ * `{x, y, z}` nesnesi de kabul edilir. (r19: çamaşır makinesi kapak camı
+ * `{x: π/2}` ile tanımlıydı → `part.rot[0]` undefined → Euler NaN → matris NaN →
+ * parça hiç çizilmiyordu; ışın izleme aracı bunu ortaya çıkardı.)
+ */
+export function partMatrix(part, target, scaleMultiplier = 1) {
   _position.set(part.c[0], part.c[1], part.c[2]);
   _qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), part.yaw || 0);
   if (part.rot) {
-    _euler.set(part.rot[0], part.rot[1], part.rot[2]);
+    const rot = part.rot;
+    const rx = Array.isArray(rot) ? rot[0] : rot.x;
+    const ry = Array.isArray(rot) ? rot[1] : rot.y;
+    const rz = Array.isArray(rot) ? rot[2] : rot.z;
+    _euler.set(rx || 0, ry || 0, rz || 0);
     _quat.setFromEuler(_euler);
     _quat.premultiply(_qYaw);
   } else {
@@ -46,12 +59,27 @@ function partMatrix(part, target, scaleMultiplier = 1) {
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
-export function buildScene(world, { materials, quality, scene }) {
+export function buildScene(world, { materials, quality, scene, assets = null }) {
   const geometry = new THREE.Group();
   geometry.name = 'world';
 
+  // CC0 varlık değişimi (r16): pencere/ayna/lavabo yerleşimleri GLB modeliyle
+  // çizilir. Yerleşim DEĞİŞMEZ; yalnız o öğenin prosedürel parçaları düşer.
+  // Varlık yüklenemediyse `swaps` boş kalır ve her şey prosedürel kalır.
+  const swaps = assets ? planAssetSwaps(world, (id) => assets.available(id)) : null;
+  const swappedWindows = Boolean(swaps && swaps.windows.length);
+  const swappedIds = swaps ? swaps.skippedEntityIds : new Set();
+  const parts =
+    swappedWindows || swappedIds.size
+      ? world.parts.filter((part) => {
+          if (swappedWindows && part.assetSwap === 'window') return false;
+          if (part.entityId && swappedIds.has(part.entityId)) return false;
+          return true;
+        })
+      : world.parts;
+
   // Kat + sektör bazlı instancing: kamera bir kattayken diğer katlar çizilmez.
-  const grouped = groupPartsIntoBuckets(world.parts, world.plan.floors, {
+  const grouped = groupPartsIntoBuckets(parts, world.plan.floors, {
     maxBuckets: quality.instancingBudget || 220,
     sectorSize: quality.sectorSize || 9.4
   });
@@ -72,9 +100,11 @@ export function buildScene(world, { materials, quality, scene }) {
       const part = bucket.parts[i];
       partMatrix(part, _matrix, variable ? scaleJitterFor(part, i) : 1);
       instanced.setMatrixAt(i, _matrix);
-      if (variable) {
-        const [r, g, b] = tintFor(part, i);
-        _color.setRGB(r, g, b);
+      // r19: ışın izlemeli AO çarpanı (yoksa 1 → r18 görünümü korunur).
+      const ao = part.ao ?? 1;
+      if (variable || ao !== 1) {
+        const [r, g, b] = variable ? tintFor(part, i) : [1, 1, 1];
+        _color.setRGB(r * ao, g * ao, b * ao);
         instanced.setColorAt(i, _color);
         if (isDecoratedPart(part)) tintedInstances += 1;
       }
@@ -147,7 +177,8 @@ export function buildScene(world, { materials, quality, scene }) {
           { entityType: 'furniture', entityId: placement.id, c: [placement.x, placement.elevation, placement.z] },
           0
         );
-        _color.setRGB(r, g, b);
+        const ao = placement.ao ?? 1;
+        _color.setRGB(r * ao, g * ao, b * ao);
         instanced.setColorAt(index, _color);
       });
       instanced.instanceMatrix.needsUpdate = true;
@@ -157,6 +188,36 @@ export function buildScene(world, { materials, quality, scene }) {
       geometry.add(instanced);
       kitMeshes.push(instanced);
       kitTriangles += entry.triCount * bucket.placements.length;
+    }
+  }
+
+  // ---- CC0 varlıkları: pencere + duvar/zemin eşyaları (r16) ----
+  const assetMeshes = [];
+  const assetStats = { windows: 0, furniture: 0, meshes: 0, triangles: 0 };
+  if (swaps) {
+    const batches = [
+      ['window', swaps.windows],
+      ...Object.values(
+        swaps.furniture.reduce((acc, placement) => {
+          (acc[placement.assetId] ||= []).push(placement);
+          return acc;
+        }, {})
+      ).map((list) => [list[0].assetId, list])
+    ];
+    for (const [assetId, placements] of batches) {
+      if (!placements.length) continue;
+      const built = assets.buildBatch(assetId, placements, {
+        castShadow: Boolean(quality.shadows),
+        receiveShadow: true
+      });
+      for (const mesh of built) {
+        geometry.add(mesh);
+        assetMeshes.push(mesh);
+        assetStats.meshes += 1;
+        assetStats.triangles += ((mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count) / 3) * placements.length;
+      }
+      if (assetId === 'window') assetStats.windows += placements.length;
+      else assetStats.furniture += placements.length;
     }
   }
 
@@ -313,6 +374,8 @@ export function buildScene(world, { materials, quality, scene }) {
       mesh.dispose();
     }
     for (const mesh of kitMeshes) mesh.dispose();
+    // Varlık geometrileri kütüphaneye aittir → burada yalnız instance tamponu bırakılır.
+    for (const mesh of assetMeshes) mesh.dispose();
     for (const g of kitGeometries) g.dispose();
     for (const g of signGeometries) g.dispose();
     for (const item of signMaterials) item.dispose && item.dispose();
@@ -346,6 +409,12 @@ export function buildScene(world, { materials, quality, scene }) {
       tintedInstances
     },
     instanceCount: world.parts.length,
+    assets: {
+      windows: assetStats.windows,
+      furniture: assetStats.furniture,
+      meshes: assetStats.meshes,
+      triangles: Math.round(assetStats.triangles)
+    },
     kit: {
       meshes: kitMeshes.length,
       placements: (world.kitPlacements || []).length,

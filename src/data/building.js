@@ -17,6 +17,7 @@
  */
 
 import { BUILDING } from '../config.js';
+import { FLOOR_CONTRACT, FLOOR_ORDER, floorOptions } from './floors.js';
 
 const HALF_CORRIDOR = BUILDING.corridorWidth / 2; // 1.15
 const X_WEST = -7.4;
@@ -27,14 +28,37 @@ const Z_HALL_NORTH = -9.2; // holün kuzey duvarı / merdiven boşluklarının g
 const Z_NORTH = -14.0; // kuzey cephe
 const X_NORTH_BLOCK = 5.0; // kuzey blok yarım genişliği
 
+// ZEMİN KAT GİRİŞİ (kullanıcı tarifi): dış basamaklar → sahanlık → dış kapı →
+// yaklaşık 1 m'lik ince giriş holü → ikinci kapı → ana koridor.
+const Z_VESTIBULE = Z_SOUTH + 1.4; // giriş holünün güney (dış) duvarı
+const ENTRY_STEP_RISE = 0.14;
+
+export const ENTRY = Object.freeze({
+  vestibule: Object.freeze({ minX: -HALF_CORRIDOR, maxX: HALF_CORRIDOR, minZ: Z_SOUTH, maxZ: Z_VESTIBULE }),
+  landing: Object.freeze({ minX: -1.75, maxX: 1.75, minZ: Z_VESTIBULE, maxZ: Z_VESTIBULE + 0.9, y: 0 }),
+  steps: Object.freeze([
+    Object.freeze({ minZ: Z_VESTIBULE + 0.9, maxZ: Z_VESTIBULE + 1.2, y: -ENTRY_STEP_RISE }),
+    Object.freeze({ minZ: Z_VESTIBULE + 1.2, maxZ: Z_VESTIBULE + 1.5, y: -ENTRY_STEP_RISE * 2 })
+  ]),
+  yard: Object.freeze({
+    minX: -9,
+    maxX: 9,
+    minZ: Z_VESTIBULE + 1.5,
+    maxZ: Z_VESTIBULE + 6.4,
+    y: -ENTRY_STEP_RISE * 3
+  })
+});
+
 export const SITE = Object.freeze({
   xMin: X_WEST,
   xMax: X_EAST,
   zMin: Z_NORTH,
-  zMax: Z_SOUTH,
+  zMax: Z_VESTIBULE,
+  buildingZMax: Z_SOUTH,
   southBlockZ: Z_HALL_NORTH,
   northBlockHalfWidth: X_NORTH_BLOCK,
-  corridorHalfWidth: HALF_CORRIDOR
+  corridorHalfWidth: HALF_CORRIDOR,
+  entry: ENTRY
 });
 
 export const WELLS = Object.freeze({
@@ -76,21 +100,27 @@ function centerAt(span, at) {
 // GİRİŞ KATI
 // ---------------------------------------------------------------------------
 
+// Kullanıcı tarifi (ZEMİN KAT, koridorun SOLU — girişten merdivene doğru):
+// 1. Müdür odası, 2. Personel odası, 3. Tuvalet + lavabo (TEK alan, tek kapı).
+// KULLANICI DÜZELTMESİ (görev 8): "ayrı lavabo odası kaldırılacak; lavabo ve
+// tuvalet aynı alanda olacak." Bu yüzden eski 'g-wash' hücresi kaldırıldı ve
+// ıslak hacim z −5.8…5.8 aralığını tek parça kaplıyor. Blok merdivene en
+// yakın (kuzey) uçtadır; üst katların ıslak hacimleriyle aynı dikey hatta.
 const groundLeft = [
-  { id: 'g-lounge', z: [Z_HALL_SOUTH, -0.4], room: 'g-lounge' },
-  { id: 'g-wc', z: [-0.4, 6.2], room: 'g-wc' },
-  { id: 'g-staff', z: [6.2, 10.0], room: 'g-staff' },
-  { id: 'g-director', z: [10.0, Z_SOUTH], room: 'g-director' }
+  { id: 'g-wc', z: [Z_HALL_SOUTH, 5.8], room: 'g-wc' },
+  { id: 'g-staff', z: [5.8, 9.6], room: 'g-staff' },
+  { id: 'g-director', z: [9.6, Z_SOUTH], room: 'g-director' }
 ];
 
 const GROUND = {
   id: 'ground',
-  label: 'Giriş Katı',
-  shortLabel: '0',
-  elevation: 0,
+  label: FLOOR_CONTRACT.ground.label,
+  shortLabel: FLOOR_CONTRACT.ground.shortLabel,
+  elevation: FLOOR_CONTRACT.ground.elevation,
   height: BUILDING.floorHeight,
   description: 'Giriş koridoru, yemekhane, ıslak hacim ve yönetim alanları',
   cells: [
+    cell('g-vestibule', -HALF_CORRIDOR, Z_SOUTH, HALF_CORRIDOR, Z_VESTIBULE, 'g-vestibule', 'corridor'),
     cell('g-corridor', -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, Z_SOUTH, 'g-corridor', 'corridor'),
     cell('g-dining', HALF_CORRIDOR, Z_HALL_SOUTH, X_EAST, Z_SOUTH, 'g-dining', 'room'),
     cell('g-hall', X_WEST, Z_HALL_NORTH, X_EAST, Z_HALL_SOUTH, 'g-hall', 'hall'),
@@ -99,6 +129,10 @@ const GROUND = {
     cell('g-stair-base', WELLS.basement.x1, WELLS.basement.z1, WELLS.basement.x2, WELLS.basement.z2, 'g-stair-base', 'stair')
   ],
   rooms: [
+    room('g-vestibule', 'ground', 'Giriş Holü', 'g-vestibule', {
+      kind: 'corridor',
+      detail: 'Dış kapı ile ikinci kapı arasındaki ince giriş bölümü'
+    }),
     room('g-corridor', 'ground', 'Giriş Koridoru', 'g-corridor', {
       kind: 'corridor',
       detail: 'Uzun ve dar ana dolaşım aksı'
@@ -110,20 +144,15 @@ const GROUND = {
       kind: 'hall',
       detail: 'Merdivenlere ve katlara geçiş'
     }),
-    room('g-lounge', 'ground', 'Ortak Alan', 'g-lounge', {
-      provisional: true,
-      detail: 'Geçici yerleşim — işlev doğrulanmadı'
-    }),
-    room('g-wc', 'ground', 'Tuvalet / Lavabo', 'g-wc', {
-      detail: 'Islak hacim'
+    room('g-wc', 'ground', 'Tuvalet ve Lavabo', 'g-wc', {
+      kind: 'wet',
+      detail: 'Koridorun kuzey ucunda tek kapılı ıslak hacim: tuvalet kabinleri, lavabolar ve bulaşık alanı bir arada'
     }),
     room('g-staff', 'ground', 'Personel Odası', 'g-staff', {
-      provisional: true,
-      detail: 'Geçici konum — mimari referans bekliyor'
+      detail: 'Masa, dolap, personel ekipmanı ve takım aletleri'
     }),
     room('g-director', 'ground', 'Müdür Odası', 'g-director', {
-      provisional: true,
-      detail: 'Geçici konum — mimari referans bekliyor'
+      detail: 'Koridorun girişindeki ilk oda'
     }),
     room('g-stair-main', 'ground', 'Ana Merdiven', 'g-stair-main', {
       kind: 'stair',
@@ -138,7 +167,7 @@ const GROUND = {
     {
       id: 'd-entrance',
       type: 'double',
-      cell: 'g-corridor',
+      cell: 'g-vestibule',
       side: 'south',
       at: 0.5,
       width: BUILDING.entranceDoorWidth,
@@ -148,30 +177,44 @@ const GROUND = {
       glass: true
     },
     {
+      id: 'd-vestibule-inner',
+      type: 'double',
+      a: 'g-vestibule',
+      b: 'g-corridor',
+      at: 0.5,
+      width: BUILDING.doubleDoorWidth,
+      height: 2.2,
+      label: 'İKİNCİ KAPI'
+    },
+    {
       id: 'd-dining',
       type: 'double',
       a: 'g-corridor',
       b: 'g-dining',
-      at: 0.57,
+      at: 0.72,
       width: BUILDING.doubleDoorWidth,
       height: 2.2,
       label: 'YEMEKHANE'
     },
-    { id: 'd-lounge', type: 'single', a: 'g-corridor', b: 'g-lounge', at: 0.5, width: 1.1, label: 'ORTAK ALAN', swing: 'a' },
-    { id: 'd-wc', type: 'single', a: 'g-corridor', b: 'g-wc', at: 0.24, width: 0.95, label: 'TUVALET', swing: 'a' },
-    { id: 'd-staff', type: 'single', a: 'g-corridor', b: 'g-staff', at: 0.5, width: 0.95, label: 'PERSONEL', swing: 'a' },
-    { id: 'd-director', type: 'single', a: 'g-corridor', b: 'g-director', at: 0.5, width: 0.95, label: 'MÜDÜR', swing: 'a' },
+    { id: 'd-g-wc', type: 'single', a: 'g-corridor', b: 'g-wc', at: 0.42, width: 0.95, label: 'TUVALET & LAVABO', swing: 'b' },
+    { id: 'd-staff', type: 'single', a: 'g-corridor', b: 'g-staff', at: 0.682, width: 0.95, label: 'PERSONEL', swing: 'b' },
+    { id: 'd-director', type: 'single', a: 'g-corridor', b: 'g-director', at: 0.85, width: 0.95, label: 'MÜDÜR', swing: 'b' },
     {
-      id: 'p-corridor-hall',
-      type: 'passage',
+      id: 'd-corridor-hall',
+      type: 'double',
       a: 'g-corridor',
       b: 'g-hall',
       at: 0.5,
-      width: 2.3,
-      height: 2.55
+      width: 1.8,
+      height: 2.3,
+      label: 'MERDİVEN'
     },
-    { id: 'd-stair-main', type: 'single', a: 'g-hall', b: 'g-stair-main', at: 0.5, width: 1.1, label: 'MERDİVEN', swing: 'a' },
-    { id: 'd-stair-base', type: 'single', a: 'g-hall', b: 'g-stair-base', at: 0.5, width: 1.1, label: 'BODRUM', swing: 'a' }
+    // KULLANICI KURALI (r20): kat bağlantılarında KAPI YOK. Merdivene giriş
+    // doğrudan açık geçiştir (kanat, kasa, etiket yok) — `passages` altında.
+  ],
+  passages: [
+    { id: 'p-g-hall-stair-main', a: 'g-hall', b: 'g-stair-main', at: 0.5, width: 1.7 },
+    { id: 'p-g-hall-stair-base', a: 'g-hall', b: 'g-stair-base', at: 0.5, width: 1.7 }
   ],
   windows: [
     { id: 'w-dining-e1', cell: 'g-dining', side: 'east', at: 0.2, width: 2.2, height: 1.7, sill: 0.9 },
@@ -181,9 +224,10 @@ const GROUND = {
     { id: 'w-director-s', cell: 'g-director', side: 'south', at: 0.55, width: 1.5, height: 1.45, sill: 0.95 },
     { id: 'w-director-w', cell: 'g-director', side: 'west', at: 0.5, width: 1.5, height: 1.45, sill: 0.95 },
     { id: 'w-staff-w', cell: 'g-staff', side: 'west', at: 0.5, width: 1.5, height: 1.45, sill: 0.95 },
-    { id: 'w-wc-w1', cell: 'g-wc', side: 'west', at: 0.29, width: 1.0, height: 0.7, sill: 1.75 },
-    { id: 'w-wc-w2', cell: 'g-wc', side: 'west', at: 0.74, width: 1.0, height: 0.7, sill: 1.75 },
-    { id: 'w-lounge-w', cell: 'g-lounge', side: 'west', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 },
+    { id: 'w-wc-w1', cell: 'g-wc', side: 'west', at: 0.12, width: 1.0, height: 0.7, sill: 1.75 },
+    { id: 'w-wc-w2', cell: 'g-wc', side: 'west', at: 0.3, width: 1.0, height: 0.7, sill: 1.75 },
+    { id: 'w-wash-w', cell: 'g-wc', side: 'west', at: 0.8, width: 1.4, height: 1.5, sill: 0.95 },
+    { id: 'w-vestibule-w', cell: 'g-vestibule', side: 'west', at: 0.5, width: 0.9, height: 1.3, sill: 1.3 },
     { id: 'w-hall-n1', cell: 'g-hall', side: 'north', at: 0.081, width: 1.4, height: 1.5, sill: 0.95 },
     { id: 'w-hall-n2', cell: 'g-hall', side: 'north', at: 0.919, width: 1.4, height: 1.5, sill: 0.95 },
     { id: 'w-stair-main-n', cell: 'g-stair-main', side: 'north', at: 0.5, width: 1.8, height: 1.6, sill: 1.4 },
@@ -195,6 +239,39 @@ const GROUND = {
 // ---------------------------------------------------------------------------
 // ÜST KATLAR
 // ---------------------------------------------------------------------------
+
+function normalizeRoomSpec(entry, floorId, side) {
+  if (typeof entry === 'string' || typeof entry === 'number') {
+    const token = String(entry);
+    const isLetter = /^[a-z]$/i.test(token);
+    return {
+      id: `${floorId}-room-${token}`,
+      name: isLetter ? `Oda ${token.toUpperCase()}` : `Öğrenci Odası ${token.toUpperCase()}`,
+      label: token.toUpperCase(),
+      kind: 'room',
+      detail: isLetter ? 'Geçici ad — oda numarası doğrulanmadı' : 'Öğrenci yatak odası',
+      provisional: isLetter,
+      doorLabel: token.toUpperCase(),
+      doorWidth: 0.95,
+      doorType: 'single'
+    };
+  }
+  return {
+    id: entry.id || `${floorId}-room-${entry.suffix}`,
+    name: entry.name,
+    label: entry.label ?? entry.name,
+    kind: entry.kind || 'room',
+    detail: entry.detail || '',
+    provisional: Boolean(entry.provisional),
+    doorLabel: entry.doorLabel ?? entry.label ?? '',
+    doorWidth: entry.doorWidth ?? 0.95,
+    doorAt: entry.doorAt,
+    doorType: entry.doorType || 'single',
+    // Kapı hangi hücreden açılacak? (r25: koridor kısaldığında oda, koridorun
+    // sonundaki holün kapısından girilir.)
+    doorFrom: entry.doorFrom || null
+  };
+}
 
 function studentRoomFloor(config) {
   const {
@@ -208,110 +285,116 @@ function studentRoomFloor(config) {
     leftRooms,
     rightRooms,
     extraRooms = [],
+    sealed = [],
+    corridorEnd = Z_SOUTH,
     numberBase,
-    roomCount
+    roomCount,
+    passages = []
   } = config;
 
+  // KULLANICI KURALI (görev listesi 1): merdivenden çıkınca doğrudan uzun, dikey
+  // koridora ulaşılır. Ara bir YATAY HOL/koridor bandı yoktur; koridor kuzeye,
+  // merdiven boşluğunun kapısına kadar uzar. Islak hacim bloğu merdivenin sağında
+  // (batı kanadında) ayrı bir hücredir ve koridordan tek kapıyla girilir.
+  const corridorStartZ = Z_HALL_NORTH;
+
   const cells = [
-    cell(`${id}-corridor`, -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, Z_SOUTH, `${id}-corridor`, 'corridor'),
-    cell(`${id}-hall`, X_WEST, Z_HALL_NORTH, X_EAST, Z_HALL_SOUTH, `${id}-hall`, 'hall'),
+    cell(`${id}-corridor`, -HALF_CORRIDOR, corridorStartZ, HALF_CORRIDOR, corridorEnd, `${id}-corridor`, 'corridor'),
     cell(`${id}-stair-main`, WELLS.main.x1, WELLS.main.z1, WELLS.main.x2, WELLS.main.z2, `${id}-stair-main`, 'stair'),
     cell(`${id}-shaft`, WELLS.basement.x1, WELLS.basement.z1, WELLS.basement.x2, WELLS.basement.z2, null, 'sealed')
   ];
   const rooms = [
     room(`${id}-corridor`, id, `${shortLabel}. Kat Koridoru`, `${id}-corridor`, {
       kind: 'corridor',
-      detail: 'Öğrenci odalarına dağılım'
-    }),
-    room(`${id}-hall`, id, `${shortLabel}. Kat Holü`, `${id}-hall`, {
-      kind: 'hall',
-      detail: 'Merdiven sahanlığı ve dağılım'
+      detail: 'Merdiven çıkışından doğrudan başlayan uzun dikey koridor'
     }),
     room(`${id}-stair-main`, id, 'Ana Merdiven', `${id}-stair-main`, {
       kind: 'stair',
       detail: `${shortLabel}. kat merdiven çekirdeği`
     })
   ];
+  const doors = passages.map((entry) => ({
+    id: entry.id,
+    type: 'passage',
+    a: entry.a,
+    b: entry.b,
+    at: entry.at ?? 0.5,
+    width: entry.width ?? 1.1,
+    height: 2.45
+  }));
+  const windows = [
+    ...(corridorEnd === Z_SOUTH
+      ? [{ id: `w-${id}-corridor-s`, cell: `${id}-corridor`, side: 'south', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 }]
+      : [])
+  ];
 
-  leftBands.forEach((band, index) => {
-    const roomId = `${id}-room-${leftRooms[index]}`;
-    cells.push(cell(`c-${roomId}`, X_WEST, band[0], -HALF_CORRIDOR, band[1], roomId));
-    rooms.push(
-      room(roomId, id, `Öğrenci Odası ${leftRooms[index]}`, `c-${roomId}`, {
-        label: String(leftRooms[index]),
-        detail: 'Öğrenci yatak odası'
-      })
-    );
+  const addSide = (specs, bands, side) => {
+    specs.forEach((entry, index) => {
+      const band = bands[index];
+      if (!band) return;
+      const spec = normalizeRoomSpec(entry, id, side);
+      const west = side === 'left';
+      cells.push(
+        cell(
+          `c-${spec.id}`,
+          west ? X_WEST : HALF_CORRIDOR,
+          band[0],
+          west ? -HALF_CORRIDOR : X_EAST,
+          band[1],
+          spec.id,
+          spec.kind
+        )
+      );
+      rooms.push(room(spec.id, id, spec.name, `c-${spec.id}`, {
+        kind: spec.kind,
+        detail: spec.detail,
+        provisional: spec.provisional,
+        label: spec.label
+      }));
+      doors.push({
+        id: `d-${spec.id}`,
+        type: spec.doorType,
+        a: spec.doorFrom || `${id}-corridor`,
+        b: `c-${spec.id}`,
+        at: spec.doorAt ?? 0.5,
+        width: spec.doorWidth,
+        label: spec.doorLabel,
+        // Kapılar ODAYA doğru (içe) açılır — kullanıcı kuralı.
+        swing: 'b'
+      });
+      // Her oda dış cepheye bir pencere alır (batı/doğu); koridora bakan yüz kapalı.
+      // Islak hacimde denizlik yüksek (mahremiyet); odada normal.
+      const wetRoom = spec.kind === 'wet';
+      windows.push({
+        id: `w-${spec.id}`,
+        cell: `c-${spec.id}`,
+        side: west ? 'west' : 'east',
+        at: 0.5,
+        width: Math.min(1.8, Math.max(1.0, (band[1] - band[0]) * 0.45)),
+        height: wetRoom ? 0.9 : 1.5,
+        sill: wetRoom ? 1.65 : 0.95
+      });
+    });
+  };
+
+  addSide(leftRooms, leftBands, 'left');
+  addSide(rightRooms, rightBands, 'right');
+
+  // Kullanılmayan/mühürlü alanlar (kat programı binanın tamamını doldurmuyorsa).
+  sealed.forEach((block, index) => {
+    cells.push(cell(`${id}-sealed-${index + 1}`, block.minX, block.minZ, block.maxX, block.maxZ, null, 'sealed'));
   });
-  rightBands.forEach((band, index) => {
-    const roomId = `${id}-room-${rightRooms[index]}`;
-    cells.push(cell(`c-${roomId}`, HALF_CORRIDOR, band[0], X_EAST, band[1], roomId));
-    rooms.push(
-      room(roomId, id, `Öğrenci Odası ${rightRooms[index]}`, `c-${roomId}`, {
-        label: String(rightRooms[index]),
-        detail: 'Öğrenci yatak odası'
-      })
-    );
-  });
+
   extraRooms.forEach((extra) => {
     cells.push(cell(`c-${extra.id}`, extra.x[0], extra.z[0], extra.x[1], extra.z[1], extra.id, extra.kind || 'room'));
     rooms.push(
       room(extra.id, id, extra.name, `c-${extra.id}`, {
         kind: extra.kind || 'room',
         detail: extra.detail,
-        provisional: extra.provisional
+        provisional: extra.provisional,
+        label: extra.label || null
       })
     );
-  });
-
-  const doors = [
-    {
-      id: `p-${id}-corridor-hall`,
-      type: 'passage',
-      a: `${id}-corridor`,
-      b: `${id}-hall`,
-      at: 0.5,
-      width: 2.3,
-      height: 2.55
-    },
-    {
-      id: `d-${id}-stair`,
-      type: 'single',
-      a: `${id}-hall`,
-      b: `${id}-stair-main`,
-      at: 0.5,
-      width: 1.1,
-      label: 'MERDİVEN',
-      swing: 'a'
-    }
-  ];
-
-  leftBands.forEach((band, index) => {
-    doors.push({
-      id: `d-${id}-room-${leftRooms[index]}`,
-      type: 'single',
-      a: `${id}-corridor`,
-      b: `c-${id}-room-${leftRooms[index]}`,
-      at: 0.5,
-      width: 0.95,
-      label: String(leftRooms[index]),
-      swing: 'a'
-    });
-  });
-  rightBands.forEach((band, index) => {
-    doors.push({
-      id: `d-${id}-room-${rightRooms[index]}`,
-      type: 'single',
-      a: `${id}-corridor`,
-      b: `c-${id}-room-${rightRooms[index]}`,
-      at: 0.5,
-      width: 0.95,
-      label: String(rightRooms[index]),
-      swing: 'a'
-    });
-  });
-
-  extraRooms.forEach((extra) => {
     doors.push({
       id: `d-${extra.id}`,
       type: extra.doorType || 'single',
@@ -320,57 +403,12 @@ function studentRoomFloor(config) {
       at: extra.doorAt ?? 0.5,
       width: extra.doorWidth || 0.95,
       label: extra.doorLabel || '',
-      swing: 'a'
+      swing: 'b'
     });
+    for (const win of extra.windows || []) {
+      windows.push({ id: `w-${extra.id}-${win.side}-${Math.round((win.at || 0) * 100)}`, cell: `c-${extra.id}`, ...win });
+    }
   });
-
-  const windows = [
-    { id: `w-${id}-corridor-s`, cell: `${id}-corridor`, side: 'south', at: 0.5, width: 1.6, height: 1.5, sill: 0.95 },
-    { id: `w-${id}-hall-n1`, cell: `${id}-hall`, side: 'north', at: 0.081, width: 1.4, height: 1.5, sill: 0.95 },
-    { id: `w-${id}-hall-n2`, cell: `${id}-hall`, side: 'north', at: 0.919, width: 1.4, height: 1.5, sill: 0.95 },
-    { id: `w-${id}-stair-n`, cell: `${id}-stair-main`, side: 'north', at: 0.5, width: 1.8, height: 1.6, sill: 1.4 }
-  ];
-
-  leftBands.forEach((band, index) => {
-    windows.push({
-      id: `w-${id}-room-${leftRooms[index]}`,
-      cell: `c-${id}-room-${leftRooms[index]}`,
-      side: 'west',
-      at: 0.5,
-      width: 1.7,
-      height: 1.5,
-      sill: 0.95
-    });
-  });
-  rightBands.forEach((band, index) => {
-    windows.push({
-      id: `w-${id}-room-${rightRooms[index]}`,
-      cell: `c-${id}-room-${rightRooms[index]}`,
-      side: 'east',
-      at: 0.5,
-      width: 1.7,
-      height: 1.5,
-      sill: 0.95
-    });
-  });
-
-  extraRooms.forEach((extra) => {
-    (extra.windows || []).forEach((win, index) => {
-      windows.push({
-        id: `w-${extra.id}-${index}`,
-        cell: `c-${extra.id}`,
-        side: win.side,
-        at: win.at,
-        width: win.width || 1.6,
-        height: win.height || 1.5,
-        sill: win.sill ?? 0.95
-      });
-    });
-  });
-
-  const holes = [
-    { rect: { minX: WELLS.main.x1, minZ: WELLS.main.z1, maxX: WELLS.main.x2, maxZ: -10.38 } }
-  ];
 
   return {
     id,
@@ -383,80 +421,338 @@ function studentRoomFloor(config) {
     rooms,
     doors,
     windows,
-    holes,
+    // Merdiven kuyusu boşluğu: üst kat döşemesi, aşağıdan gelen merdivenin
+    // tepesinde kör duvar oluşturmaz (ALAN 11).
+    holes: [{ rect: { minX: WELLS.main.x1, minZ: WELLS.main.z1, maxX: WELLS.main.x2, maxZ: -10.38 } }],
     numbering: { base: numberBase, count: roomCount }
   };
 }
 
-const LEVEL1_LEFT = splitRange(Z_HALL_SOUTH, Z_SOUTH, 5);
-const LEVEL1_RIGHT = splitRange(Z_HALL_SOUTH, Z_SOUTH, 5);
+// ---------------------------------------------------------------------------
+// 1. KAT — kullanıcı tarifi (gerçek yurt)
+// ---------------------------------------------------------------------------
+//
+// Merdivenden çıkınca bakış yönü zemin katın tersidir (güneye bakılır); bu yüzden
+// "sağ taraf" BATI, "sol taraf" DOĞU olur.
+//
+// Islak hacimler zemin kattaki tuvaletle aynı dikey hat üzerinde, merdivene en
+// yakın uçta toplanır (kullanıcı kuralı: tuvaletler katlar boyunca aynı hat).
+
+// r23 — KULLANICI REFERANS PLANI (1. kat görseli): kat birebir bu düzene göre
+// kurulur. Koridorun iki yanında altı bantlık eşit ızgara; merdiven çekirdeği
+// kuzeyde (mevcut yapı korunur), sahanlığın iki yanında ıslak hacimler.
+//
+//   BATI (görselin alt sırası, kuzeyden güneye):
+//     Tuvalet ve Banyo A (lavabo + WC kabinleri) · Tenis/Çamaşır · Öğretmen Odası
+//     · 101 · 102 · 103 · Mescit
+//   DOĞU (görselin üst sırası, kuzeyden güneye):
+//     Merdiven sahanlığı · Tuvalet ve Banyo B (lavabo + duş) · 106 · 105 · 104
+//     · Boş Oda (107) · Tuvalet ve Banyo C (duş + lavabo)
+//
+// Not: referans görselde 1. katta ETÜT SALONU yok; etüt salonu 2. katta
+// (`l2-study`) kalır ve genişletilir. Görevli her katın ıslak hacmi merdivene
+// en yakın uçta toplanır (zemin kat tuvaletiyle aynı dikey hat kuralı).
+const L1_EAST_START = -7.9; // sahanlığın güney sınırı
+// Bant genişlikleri referans görselin oranlarına göre (eşit ızgara DEĞİL):
+// çamaşır odası ve uçtaki ıslak hacim daha geniş, öğretmen odası daha dar.
+// Öğrenci odaları ise TEK TİP: hepsi 3.25 m derinlik (6.25 × 3.25 ≈ 20.3 m²).
+const L1_STUDENT_DEPTH = 3.25;
+
+// r27 — KULLANICI REFERANS PLANI BİREBİR (1. kat görseli, 29.12.2026).
+//
+// Görselde koridor katın uzun eksenini boydan boya geçer; iki yanında iki sıra
+// vardır ve koridorun GÜNEY UCU ıslak hacim bloğunun kapısıyla biter (görselin
+// doğu ucu: "Tuvalet ve Banyo"). Diziliş (görselin sol ucu = kuzey):
+//   üst sıra  : Tuvalet A · Merdivenler · Tuvalet B · 106 · 105 · 104 · Boş Oda · Tuvalet C
+//   alt sıra  : Tenis/Çamaşır · Öğretmen Odası · 101 · 102 · 103 · Mescit
+// Yani 1. katta ıslak hacim A, merdivenin yanında ÜST sıradadır (eski düzende
+// yanlışlıkla alt sıradaydı) ve katın güney ucundaki blok (Tuvalet C) koridorun
+// bittiği duvarın arkasındadır — "koridorun sonunda kapı" kuralı bu blokla
+// kapanır. Mescit koridorun batı duvarındadır (görselde alt sıranın ucunda).
+const L1_CORRIDOR_END = 10.65; // koridorun bittiği duvar (bitiş kapısı burada)
+const L1_WET_HALL_DEPTH = Z_SOUTH - L1_CORRIDOR_END; // 3.35 m — güney uçtaki blok
+
+const LEVEL1_LEFT_BANDS = [
+  [Z_HALL_NORTH, -4.8], // Tenis / Çamaşır Odası (4.4 m) — görselin alt sırasının ucu
+  [-4.8, -1.9], // Öğretmen Odası (2.9 m)
+  [-1.9, -1.9 + L1_STUDENT_DEPTH], // 101
+  [-1.9 + L1_STUDENT_DEPTH, -1.9 + 2 * L1_STUDENT_DEPTH], // 102
+  [-1.9 + 2 * L1_STUDENT_DEPTH, -1.9 + 3 * L1_STUDENT_DEPTH], // 103
+  [-1.9 + 3 * L1_STUDENT_DEPTH, L1_CORRIDOR_END] // Mescit (2.8 m) — alt sıranın ucu
+];
+
+const LEVEL1_RIGHT_BANDS = [
+  [L1_EAST_START, -4.7], // Tuvalet ve Banyo A (3.2 m) — merdivenin hemen yanında
+  [-4.7, -1.1], // Tuvalet ve Banyo B (3.6 m)
+  [-1.1, -1.1 + L1_STUDENT_DEPTH], // 106
+  [-1.1 + L1_STUDENT_DEPTH, -1.1 + 2 * L1_STUDENT_DEPTH], // 105
+  [-1.1 + 2 * L1_STUDENT_DEPTH, -1.1 + 3 * L1_STUDENT_DEPTH], // 104
+  [-1.1 + 3 * L1_STUDENT_DEPTH, L1_CORRIDOR_END] // Boş Oda (107, 2.0 m)
+];
 
 const LEVEL1 = studentRoomFloor({
   id: 'level-1',
-  label: '1. Kat',
-  shortLabel: '1',
-  elevation: BUILDING.floorHeight,
-  description: 'Öğrenci odaları ve kat holü',
-  leftBands: LEVEL1_LEFT,
-  rightBands: LEVEL1_RIGHT,
-  leftRooms: [101, 102, 103, 104, 105],
-  rightRooms: [106, 107, 108, 109, 110],
+  label: FLOOR_CONTRACT['level-1'].label,
+  shortLabel: FLOOR_CONTRACT['level-1'].shortLabel,
+  elevation: FLOOR_CONTRACT['level-1'].elevation,
+  description:
+    'Referans plan: koridor boydan boya; üst sırada iki ıslak hacim + 104–106 + boş oda, alt sırada çamaşır odası, öğretmen odası, 101–103 ve mescit, güney uçta tuvalet holü',
+  leftBands: LEVEL1_LEFT_BANDS,
+  rightBands: LEVEL1_RIGHT_BANDS,
+  leftRooms: [
+    {
+      id: 'l1-tennis',
+      name: 'Tenis / Çamaşır Odası',
+      label: 'ÇAMAŞIR',
+      detail: 'Masa tenisi ve çamaşır makineleri bir arada; yıkama-kurutma ve ütü alanı',
+      doorType: 'double',
+      doorWidth: 1.5,
+      doorLabel: 'ÇAMAŞIR'
+    },
+    {
+      id: 'l1-teacher',
+      name: 'Öğretmen Odası',
+      label: 'ÖĞRETMEN',
+      detail: 'Nöbetçi öğretmen odası',
+      doorLabel: 'ÖĞRETMEN'
+    },
+    { id: 'l1-room-101', name: 'Oda 101', label: '101', detail: 'Öğrenci odası', doorLabel: '101' },
+    { id: 'l1-room-102', name: 'Oda 102', label: '102', detail: 'Oyuncunun odası', doorLabel: '102' },
+    { id: 'l1-room-103', name: 'Oda 103', label: '103', detail: 'Öğrenci odası', doorLabel: '103' },
+    {
+      id: 'l1-mescit',
+      name: 'Mescit',
+      label: 'MESCİT',
+      kind: 'prayer',
+      detail: 'Yeşil halı, kitaplık ve ayakkabılık; alt sıranın güney ucunda',
+      doorType: 'single',
+      doorWidth: 1.0,
+      doorLabel: 'MESCİT'
+    }
+  ],
+  rightRooms: [
+    {
+      id: 'l1-wet-a',
+      name: 'Tuvalet ve Banyo',
+      label: 'TUVALET',
+      kind: 'wet',
+      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe); merdivenin yanında',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.5,
+      doorLabel: 'TUVALET'
+    },
+    {
+      id: 'l1-wet-b',
+      name: 'Tuvalet ve Banyo',
+      label: 'TUVALET',
+      kind: 'wet',
+      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe)',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.5,
+      doorLabel: 'TUVALET'
+    },
+    { id: 'l1-room-106', name: 'Oda 106', label: '106', detail: 'Öğrenci odası', doorLabel: '106' },
+    { id: 'l1-room-105', name: 'Oda 105', label: '105', detail: 'Öğrenci odası', doorLabel: '105' },
+    { id: 'l1-room-104', name: 'Oda 104', label: '104', detail: 'Öğrenci odası', doorLabel: '104' },
+    {
+      id: 'l1-room-107',
+      name: 'Boş Oda',
+      label: '107',
+      detail: 'Boş oda — eşya yok, kilitli değil',
+      doorLabel: '107'
+    }
+  ],
+  sealed: [],
+  // Merdiven çıkışı: doğrudan koridora (ara hol yok); sahanlıkta mobilya yok.
+  //
+  // GÜNEY UÇ — "Tuvalet Holü" (r27): koridorun bittiği duvarın arkasındaki tam
+  // genişlikte ıslak hacim bloğu. Referans planda koridorun ucu "Tuvalet ve Banyo"
+  // bloğuna açılır; program öteki bloklarla aynıdır (3 duş + 3 alaturka kabin +
+  // 3 lavabo). Kapı bitiş duvarında, koridorun ekseninde ORTALANMIŞTIR.
+  extraRooms: [
+    {
+      id: 'l1-wet-c',
+      name: 'Tuvalet Holü',
+      label: 'TUVALET HOLÜ',
+      kind: 'wet',
+      detail:
+        'Koridorun sonundaki kapının arkasındaki ıslak hacim holü: 3 duş + 3 alaturka kabin + 3 lavabo, ortada geçiş alanı',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.5,
+      doorLabel: 'TUVALET HOLÜ',
+      x: [X_WEST, X_EAST],
+      z: [L1_CORRIDOR_END, Z_SOUTH],
+      windows: [{ side: 'south', at: 0.5, width: 1.8, height: 0.9, sill: 1.65 }]
+    },
+    {
+      id: 'l1-stair-head',
+      name: 'Merdiven Çıkışı',
+      kind: 'hall',
+      detail: 'Açık sahanlık — mobilyasız; merdiven yan duvardan doğrudan koridora açılır',
+      x: [HALF_CORRIDOR, X_EAST],
+      z: [Z_HALL_NORTH, L1_EAST_START],
+      doorType: 'passage',
+      doorWidth: 1.15,
+      doorLabel: '',
+      windows: [{ side: 'east', at: 0.5, width: 1.1, height: 1.45, sill: 1.05 }]
+    }
+  ],
+  // r27 — KORİDORUN SONU KAPIYLA BİTER (kullanıcı kuralı).
+  //
+  // Koridor z 10.65'te bitiyor; bitiş duvarında, koridorun ekseninde ortalanmış
+  // kapı var ve kapının arkasında gerçek bir ıslak hacim holü (Tuvalet Holü)
+  // bulunuyor. Bitiş duvarında pencere yok.
+  corridorEnd: L1_CORRIDOR_END,
+  passages: [
+    {
+      id: 'p-level-1-stair-head',
+      a: 'c-l1-stair-head',
+      b: 'level-1-stair-main',
+      at: 0.5,
+      width: 2.2, // merdiven boşluğundan sahanlığa açık geçiş (kanat yok)
+    }
+  ],
   numberBase: 101,
-  roomCount: 10
+  roomCount: 7
 });
 
-const LEVEL2_LEFT_ROOMS = splitRange(-1.84, Z_SOUTH, 4);
-const LEVEL2_RIGHT_ROOMS = [splitRange(Z_HALL_SOUTH, 2.12, 2)[0], splitRange(Z_HALL_SOUTH, 2.12, 2)[1]];
+// ---------------------------------------------------------------------------
+// 2. KAT — kullanıcı tarifi (gerçek yurt)
+// ---------------------------------------------------------------------------
+//
+// Merdiven hattı aynıdır. Islak hacim bloğu 1. kattaki blokla AYNI dikey hat
+// üzerindedir (batı, koridorun sağı, merdivene yakın uç) ve düzeni 1. katla
+// birebir aynıdır (`layoutWetBlock`).
+//
+// Tuvalet bloğundan sonra KISA bir koridor başlar: sağda (batı) etüt salonu,
+// ardından sağda bir oda; solda (doğu) bir oda; koridor burada BİTER. Kat küçük
+// ve sadedir — bu yüzden koridorun güneyi kullanılmayan (mühürlü) alandır.
+//
+// ÖLÇÜ DURUMU: koridorun bitiş kotu (6.2 m) ve oda derinlikleri kullanıcı
+// tarifindeki sıradan türetilmiş GEÇİCİ ölçülerdir; gerçek kat daha küçükse
+// döşeme güneyde kesilecek (iskelet değişikliği).
+
+const L2_ROOM_DEPTH = 3.25; // 1. katla aynı oda derinliği (tek tip oda)
+const L2_CORRIDOR_END = 2.2 + L2_ROOM_DEPTH; // 5.45
+const L2_DEPOT_END = L2_CORRIDOR_END + 2.75; // 8.2 — koridor sonundaki deponun derinliği
+
+const LEVEL2_LEFT_BANDS = [
+  [Z_HALL_SOUTH, 2.2], // etüt salonu (8 m; banyo bloğu merdivenin yanına taşındı)
+  [2.2, L2_CORRIDOR_END] // oda (2.775 m) — numara bekliyor
+];
 
 const LEVEL2 = studentRoomFloor({
   id: 'level-2',
-  label: '2. Kat',
-  shortLabel: '2',
-  elevation: BUILDING.floorHeight * 2,
-  description: 'Öğrenci odaları, ortak banyo ve etüt salonu',
-  leftBands: LEVEL2_LEFT_ROOMS,
-  rightBands: LEVEL2_RIGHT_ROOMS,
-  leftRooms: [201, 202, 203, 204],
-  rightRooms: [205, 206],
-  numberBase: 201,
-  roomCount: 6,
-  extraRooms: [
-    {
-      id: 'l2-bath',
-      name: 'Ortak Banyo',
-      x: [X_WEST, -HALF_CORRIDOR],
-      z: [Z_HALL_SOUTH, -1.84],
-      kind: 'wet',
-      provisional: true,
-      detail: 'Geçici yerleşim — sıhhi tesisat konumu doğrulanmadı',
-      doorAt: 0.5,
-      doorWidth: 1.0,
-      doorLabel: 'BANYO',
-      windows: [
-        { side: 'west', at: 0.3, width: 1.0, height: 0.7, sill: 1.75 },
-        { side: 'west', at: 0.7, width: 1.0, height: 0.7, sill: 1.75 }
-      ]
-    },
+  label: FLOOR_CONTRACT['level-2'].label,
+  shortLabel: FLOOR_CONTRACT['level-2'].shortLabel,
+  elevation: FLOOR_CONTRACT['level-2'].elevation,
+  description: 'Ortak tuvalet (koridor başı), etüt salonu, bir oda ve 12. sınıf bölümü — kısa koridor',
+  leftBands: LEVEL2_LEFT_BANDS,
+  rightBands: [],
+  corridorEnd: L2_CORRIDOR_END,
+  // r25: koridorun bittiği duvarda kapı var (kullanıcı kuralı) → kapının
+  // arkasında gerçek bir alan olarak küçük depo; kalan alan mühürlü.
+  sealed: [
+    { minX: X_WEST, minZ: L2_DEPOT_END, maxX: X_EAST, maxZ: Z_SOUTH },
+    { minX: X_WEST, minZ: L2_CORRIDOR_END, maxX: -HALF_CORRIDOR, maxZ: L2_DEPOT_END },
+    { minX: HALF_CORRIDOR, minZ: L2_CORRIDOR_END, maxX: X_EAST, maxZ: L2_DEPOT_END }
+  ],
+  leftRooms: [
     {
       id: 'l2-study',
       name: 'Etüt Salonu',
-      x: [HALF_CORRIDOR, X_EAST],
-      z: [2.12, Z_SOUTH],
+      label: 'ETÜT',
       kind: 'hall',
+      detail: 'Duvar kenarlarında tek kişilik çalışma masaları',
       provisional: true,
-      detail: 'Geçici yerleşim — ortak çalışma alanı varsayımı',
       doorType: 'double',
       doorWidth: 1.6,
-      doorAt: 0.5,
-      doorLabel: 'ETÜT',
-      windows: [
-        { side: 'east', at: 0.22, width: 2.0, height: 1.6, sill: 0.95 },
-        { side: 'east', at: 0.55, width: 2.0, height: 1.6, sill: 0.95 },
-        { side: 'east', at: 0.85, width: 2.0, height: 1.6, sill: 0.95 },
-        { side: 'south', at: 0.6, width: 2.0, height: 1.6, sill: 0.95 }
-      ]
+      doorLabel: 'ETÜT'
+    },
+    {
+      id: 'l2-room-101',
+      name: 'Öğrenci Odası',
+      label: null,
+      detail: 'Numara bekliyor — 2. kat numaralandırması doğrulanmadı',
+      provisional: true,
+      doorLabel: ''
     }
-  ]
+  ],
+  rightRooms: [],
+  extraRooms: [
+    {
+      id: 'l2-depot',
+      name: 'Depo',
+      kind: 'room',
+      detail: 'Koridorun bittiği duvardaki kapının arkasındaki depo — kat malzemesi',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.5,
+      doorLabel: 'DEPO',
+      x: [-HALF_CORRIDOR, HALF_CORRIDOR],
+      z: [L2_CORRIDOR_END, L2_DEPOT_END],
+      windows: []
+    },
+    {
+      id: 'l2-stair-head',
+      name: 'Merdiven Sahanlığı',
+      kind: 'hall',
+      detail: 'Merdiven çıkışı — koridora doğrudan açılır',
+      x: [HALF_CORRIDOR, X_EAST],
+      z: [Z_HALL_NORTH, -7.9],
+      doorType: 'passage',
+      doorWidth: 1.15,
+      doorLabel: '',
+      windows: [{ side: 'east', at: 0.5, width: 1.1, height: 1.45, sill: 1.05 }]
+    },
+    {
+      id: 'l2-g12',
+      name: '12. Sınıf Odası',
+      label: '12-A',
+      detail: '12. sınıf bölümü (geçici konum) — solda tek oda',
+      provisional: true,
+      x: [HALF_CORRIDOR, X_EAST],
+      z: [-7.9, L2_CORRIDOR_END],
+      doorType: 'double',
+      doorWidth: 1.4,
+      doorLabel: '12-A',
+      windows: [
+        { side: 'east', at: 0.25, width: 1.6, height: 1.5, sill: 0.95 },
+        { side: 'east', at: 0.7, width: 1.6, height: 1.5, sill: 0.95 }
+      ]
+    },
+    {
+      id: 'l2-wet',
+      name: 'Ortak Tuvalet',
+      label: 'TUVALET',
+      kind: 'wet',
+      detail: '1. katla aynı düzen ve aynı dikey hat: 5 tuvalet kabini, 3 duş kabini, lavabolar',
+      provisional: true,
+      x: [X_WEST, -HALF_CORRIDOR],
+      z: [Z_HALL_NORTH, Z_HALL_SOUTH],
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorLabel: 'TUVALET',
+      // r25: geçiş şeridi kapıya hizalanır (WET_PROGRAM ile aynı kural).
+      doorAt: 0.456,
+      windows: [{ side: 'west', at: 0.5, width: 1.4, height: 1.2, sill: 1.5 }]
+    }
+  ],
+  passages: [
+    {
+      id: 'p-level-2-stair-head',
+      a: 'c-l2-stair-head',
+      b: 'level-2-stair-main',
+      at: 0.5,
+      width: 2.2
+    },
+    // r13: 1. kattaki düzeltmenin aynısı — çift merdiven kapısı yok.
+  ],
+  numberBase: 201,
+  roomCount: 1
 });
 
 // ---------------------------------------------------------------------------
@@ -465,43 +761,45 @@ const LEVEL2 = studentRoomFloor({
 
 const BASEMENT = {
   id: 'basement',
-  label: 'Bodrum',
-  shortLabel: 'B',
-  elevation: -BUILDING.floorHeight,
+  label: FLOOR_CONTRACT.basement.label,
+  shortLabel: FLOOR_CONTRACT.basement.shortLabel,
+  elevation: FLOOR_CONTRACT.basement.elevation,
   height: BUILDING.floorHeight,
-  description: 'Bodrum holü ve işlevi doğrulanmamış geçici alanlar',
+  description: 'Bodrum holü, kısa koridor ve bölünmemiş açık alan',
+  // KULLANICI KURALI: bodrumda oda uydurulmaz. Yalnız zemin kattan inen merdiven,
+  // iniş holü, kısa bir dolaşım koridoru ve bölünmemiş açık alan (temel geometri).
   cells: [
-    cell('b-corridor', -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, 8.0, 'b-corridor', 'corridor'),
+    cell('b-corridor', -HALF_CORRIDOR, Z_HALL_SOUTH, HALF_CORRIDOR, 4.0, 'b-corridor', 'corridor'),
     cell('b-hall', X_WEST, Z_HALL_NORTH, X_EAST, Z_HALL_SOUTH, 'b-hall', 'hall'),
-    cell('b-left-1', X_WEST, Z_HALL_SOUTH, -HALF_CORRIDOR, 1.0, 'b-left-1'),
-    cell('b-left-2', X_WEST, 1.0, -HALF_CORRIDOR, 8.0, 'b-left-2'),
-    cell('b-right-1', HALF_CORRIDOR, Z_HALL_SOUTH, X_EAST, 1.0, 'b-right-1'),
-    cell('b-right-2', HALF_CORRIDOR, 1.0, X_EAST, 8.0, 'b-right-2'),
+    // Tek açık alan: batı, doğu ve güney hücreleri AYNI odaya bağlıdır (bölme yok).
+    cell('b-open-w', X_WEST, Z_HALL_SOUTH, -HALF_CORRIDOR, Z_SOUTH, 'b-open'),
+    cell('b-open-e', HALF_CORRIDOR, Z_HALL_SOUTH, X_EAST, Z_SOUTH, 'b-open'),
+    cell('b-open-s', -HALF_CORRIDOR, 4.0, HALF_CORRIDOR, Z_SOUTH, 'b-open'),
     cell('b-stair', WELLS.basement.x1, WELLS.basement.z1, WELLS.basement.x2, WELLS.basement.z2, 'b-stair', 'stair'),
     cell('b-shaft', WELLS.main.x1, WELLS.main.z1, WELLS.main.x2, WELLS.main.z2, null, 'sealed')
   ],
   rooms: [
-    room('b-hall', 'basement', 'Bodrum Holü', 'b-hall', { kind: 'hall', detail: 'Merdiven inişi ve dağılım' }),
+    room('b-hall', 'basement', 'Bodrum Holü', 'b-hall', { kind: 'hall', detail: 'Merdiven inişi' }),
     room('b-corridor', 'basement', 'Bodrum Koridoru', 'b-corridor', { kind: 'corridor', detail: 'Bodrum dolaşımı' }),
-    room('b-left-1', 'basement', 'Bodrum Alanı 1', 'b-left-1', {
-      provisional: true,
-      detail: 'Geçici blok — işlev doğrulanmadı'
-    }),
-    room('b-left-2', 'basement', 'Bodrum Alanı 2', 'b-left-2', {
-      provisional: true,
-      detail: 'Geçici blok — işlev doğrulanmadı'
-    }),
-    room('b-right-1', 'basement', 'Bodrum Alanı 3', 'b-right-1', {
-      provisional: true,
-      detail: 'Geçici blok — işlev doğrulanmadı'
-    }),
-    room('b-right-2', 'basement', 'Bodrum Deposu', 'b-right-2', {
-      provisional: true,
-      detail: 'Geçici blok — işlev doğrulanmadı'
-    }),
+    {
+      ...room('b-open', 'basement', 'Bodrum', 'b-open-w', {
+        provisional: true,
+        detail: 'Bölünmemiş açık alan — işlev ve yerleşim doğrulanmadı'
+      }),
+      cells: ['b-open-w', 'b-open-e', 'b-open-s']
+    },
     room('b-stair', 'basement', 'Bodrum Merdiveni', 'b-stair', { kind: 'stair', detail: 'Bodrum ↔ giriş katı' })
   ],
   doors: [
+    {
+      id: 'p-b-stair',
+      type: 'passage',
+      a: 'b-hall',
+      b: 'b-stair',
+      at: 0.5,
+      width: 1.7,
+      height: 2.45
+    },
     {
       id: 'p-b-corridor-hall',
       type: 'passage',
@@ -511,11 +809,8 @@ const BASEMENT = {
       width: 2.3,
       height: 2.55
     },
-    { id: 'd-b-stair', type: 'single', a: 'b-hall', b: 'b-stair', at: 0.5, width: 1.1, label: 'MERDİVEN', swing: 'a' },
-    { id: 'd-b-left-1', type: 'single', a: 'b-corridor', b: 'b-left-1', at: 0.5, width: 1.0, label: 'B1', swing: 'a' },
-    { id: 'd-b-left-2', type: 'single', a: 'b-corridor', b: 'b-left-2', at: 0.5, width: 1.0, label: 'B2', swing: 'a' },
-    { id: 'd-b-right-1', type: 'single', a: 'b-corridor', b: 'b-right-1', at: 0.5, width: 1.0, label: 'B3', swing: 'a' },
-    { id: 'd-b-right-2', type: 'single', a: 'b-corridor', b: 'b-right-2', at: 0.5, width: 1.0, label: 'DEPO', swing: 'a' }
+    // Tek geniş geçiş: koridorun güney ucundan açık alana.
+    { id: 'd-b-open', type: 'double', a: 'b-corridor', b: 'b-open-s', at: 0.5, width: 1.8, label: 'BODRUM', swing: 'b' }
   ],
   windows: [],
   holes: []

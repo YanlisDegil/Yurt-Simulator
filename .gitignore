@@ -4,3 +4,7 @@ tests/artifacts/
 dist/
 *.log
 .DS_Store
+
+# Ham OSM indirmeleri (büyük, yeniden üretilebilir) — fikstür hariç
+data/osm/*.json
+!data/osm/SAMPLE-fixture-r800.json

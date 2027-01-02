@@ -56,7 +56,57 @@ export const PALETTE = Object.freeze({
   uniform: 0x2f4150,
   uniformAlt: 0x415f70,
   shirt: 0xd8dde2,
-  shoes: 0x1d2124
+  shoes: 0x1d2124,
+
+  // r22 — kişisel görünüm: her karakterin saçı, teni ve kıyafeti ayrışır.
+  hairBlack: 0x14100e,
+  hairDark: 0x2a1d15,
+  hairAuburn: 0x4a2a1b,
+  hairChestnut: 0x5a3a22,
+  hairGrey: 0x6e6a63,
+  hairAsh: 0x494643,
+  hairBlond: 0x8a6a3c,
+  skinDeep: 0x9a6039,
+  skinWarm: 0xc98d5f,
+
+  // Üst giyim
+  teeWhite: 0xece7dc,
+  teeGrey: 0x9a9a94,
+  teeSand: 0xcdb695,
+  shirtBlue: 0x8aa4bb,
+  shirtStripe: 0xb8c4cf,
+  trackRed: 0x9c3b34,
+  trackNavy: 0x27364a,
+  trackGrey: 0x6d7379,
+  knitBeige: 0xc7b295,
+  knitBrown: 0x6f5440,
+  knitGreen: 0x4e6151,
+  hoodieGrey: 0x55585c,
+  hoodieGreen: 0x3f5147,
+  jacketNavy: 0x2b3a4d,
+  jacketOlive: 0x555b3f,
+  jacketDenim: 0x40566d,
+  cardiganBrown: 0x7a5d43,
+  vestNavy: 0x334257,
+  apronGreen: 0x3f5a4a,
+  tieRed: 0x7e2f2c,
+  tieNavy: 0x28344a,
+  sweatGrey: 0x646a70,
+  sweatNavy: 0x2f3a49,
+
+  // Alt giyim, çorap, ayakkabı
+  trousersGrey: 0x5a5f66,
+  trousersDenim: 0x44586e,
+  trousersKhaki: 0x7c7057,
+  trousersBlack: 0x23262a,
+  socksWhite: 0xe8e6df,
+  socksGrey: 0x8d9095,
+  sockBlack: 0x24262a,
+  sneakerWhite: 0xe2e0d8,
+  sneakerBlue: 0x3d5670,
+  slipperBlue: 0x4a6a86,
+  glassesFrame: 0x2c2a28,
+  metalWatch: 0x9fa5a8
 });
 
 /** 0xRRGGBB → [0..1, 0..1, 0..1] (sRGB uzayında, GLB COLOR_0 için lineer değil). */

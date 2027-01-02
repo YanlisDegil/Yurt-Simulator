@@ -16,6 +16,7 @@ export const MATERIAL_KEYS = Object.freeze([
   'fabricBlue',
   'facade',
   'glass',
+  'windowGlass',
   'grass',
   'lightPanel',
   'metal',
@@ -42,3 +43,13 @@ export const MATERIAL_KEYS = Object.freeze([
 ]);
 
 export const EXTRA_MATERIAL_KEYS = Object.freeze(['wallDark', 'kitSolid', 'kitMetal', 'kitGlass', 'kitEmissive']);
+
+/**
+ * Çift taraflı shader politikası (ALAN 19): pencere camı içeriden ve dışarıdan
+ * görüldüğü için iki yüzlüdür; mobilya camı (dolap kapağı, duş kabini) tek yüzlüdür.
+ * Böylece gereksiz çift taraflı çizim yapılmaz.
+ */
+export const MATERIAL_SIDE_POLICY = Object.freeze({
+  windowGlass: 'double',
+  glass: 'front'
+});

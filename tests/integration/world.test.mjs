@@ -9,7 +9,9 @@ const world = assembleWorld(plan);
 const allowed = new Set(MATERIAL_KEYS);
 
 test('montaj: parçalar sonlu ve malzeme anahtarları kayıtlı', () => {
-  assert.ok(world.parts.length > 3000, `parça ${world.parts.length}`);
+  // Öğrenci odaları sadeleşti (4 yatak + 2 dolap + 1 masa + 1 çöp); parça sayısı
+  // bu yüzden düştü ama dünya hâlâ tam donanımlı.
+  assert.ok(world.parts.length > 2400, `parça ${world.parts.length}`);
   for (const part of world.parts) {
     assert.ok(allowed.has(part.mat), `malzeme ${part.mat}`);
     for (const value of part.c) assert.ok(Number.isFinite(value), 'konum NaN');
@@ -36,16 +38,23 @@ test('çarpışma kutuları ve yürüme yüzeyleri geçerli', () => {
 
 test('mobilya yerleşimi uyarısız ve tüm katlarda', () => {
   assert.equal(world.layout.warnings.length, 0, JSON.stringify(world.layout.warnings.slice(0, 3)));
-  assert.ok(world.layout.items.length > 350);
+  // Kullanıcı kuralı (görev 13): koridor/hol bankları, saksılar ve fazladan
+  // çalışma masaları kaldırıldığı için toplam eşya sayısı 349'a indi; eşik
+  // gerçek sayıya göre tutulur (uydurma değil, ölçülmüş değer).
+  assert.ok(world.layout.items.length > 330, `eşya ${world.layout.items.length}`);
   const perFloor = new Map();
   for (const item of world.layout.items) {
     perFloor.set(item.floorId, (perFloor.get(item.floorId) || 0) + 1);
   }
   for (const floor of plan.floors) {
-    assert.ok((perFloor.get(floor.id) || 0) > 30, `${floor.id} mobilya`);
+    // ALAN 06: bodrumda işlev iddia eden eşya konmaz; yalnız nötr güvenlik/oturma
+    // donanımı vardır. Diğer katlarda tam mobilya beklenir.
+    const minimum = floor.id === 'basement' ? 6 : 30;
+    assert.ok((perFloor.get(floor.id) || 0) > minimum, `${floor.id} mobilya`);
   }
   const types = new Set(world.layout.items.map((i) => i.type));
-  assert.ok(types.has('bunk') && types.has('desk') && types.has('chair') && types.has('sink'));
+  // Ranza kaldırıldı (kullanıcı: tek kişilik yataklar).
+  assert.ok(types.has('bed') && types.has('desk') && types.has('chair') && types.has('sink'));
 });
 
 test('mobilya öğeleri odalarının içinde kalır', () => {
@@ -94,25 +103,45 @@ test('Tur B: duvara asılan eşyalar zeminde durmaz (montaj yüksekliği)', () =
   // Posterler masa hizasının üstünde, saatler baş hizasının üstünde olmalı.
   const clockParts = world.layout.items.filter((i) => i.type === 'wallClock');
   assert.ok(clockParts.length >= 3, `duvar saati ${clockParts.length}`);
-  const posters = world.layout.items.filter((i) => i.type === 'poster');
-  assert.ok(posters.length > 20, `poster ${posters.length}`);
+  // Kullanıcı kuralı: öğrenci odalarında pano/poster YOK. Posterler yalnızca
+  // ortak alanlarda bulunabilir.
+  const studentRooms = new Set(
+    world.plan.floors.flatMap((f) => f.rooms.map((r) => r.id)).filter((id) => /^l1-room-10\d$|^l2-room-10\d$/.test(id))
+  );
+  const postersInRooms = world.layout.items.filter((i) => i.type === 'poster' && studentRooms.has(i.roomId));
+  assert.equal(postersInRooms.length, 0, `öğrenci odasında poster var: ${postersInRooms.length}`);
 });
 
-test('Tur B: oda döşemesi zengin (lamba, terlik, çanta, çalışma masası)', () => {
+test('öğrenci odaları standart: 4 yatak, 2 dolap, 1 masa, 1 çöp kutusu', () => {
   const counts = {};
   for (const item of world.layout.items) counts[item.type] = (counts[item.type] || 0) + 1;
-  assert.ok(counts.deskLamp >= 30, `masa lambası ${counts.deskLamp}`);
-  assert.ok(counts.slippers >= 15, `terlik ${counts.slippers}`);
-  assert.ok(counts.backpack >= 15, `sırt çantası ${counts.backpack}`);
-  assert.ok(counts.wallShelf >= 15, `duvar rafı ${counts.wallShelf}`);
-  assert.ok(counts.waterDispenser >= 3, `su sebili ${counts.waterDispenser}`);
-  assert.ok(counts.studyTable >= 4, `etüt masası ${counts.studyTable}`);
+  const rooms = world.plan.floors
+    .flatMap((f) => f.rooms)
+    .filter((room) => /^l1-room-10\d$|^l2-room-10\d$/.test(room.id))
+    // r23 — referans plan: 107 "Boş Oda" (eşyasız).
+    .filter((room) => room.id !== 'l1-room-107');
+  assert.ok(rooms.length >= 7, `öğrenci odası ${rooms.length}`);
+  assert.deepEqual(
+    world.layout.items.filter((item) => item.roomId === 'l1-room-107'),
+    [],
+    'boş odada eşya var'
+  );
+  assert.equal(counts.bunk || 0, 0, 'ranza kalmamalı (kullanıcı: tek kişilik yatak)');
+  for (const room of rooms) {
+    const items = world.layout.items.filter((item) => item.roomId === room.id);
+    const byType = (type) => items.filter((item) => item.type === type).length;
+    assert.equal(byType('bed'), 4, `${room.id}: dört yatak yok`);
+    assert.equal(byType('wardrobe'), 2, `${room.id}: iki dolap yok`);
+    assert.equal(byType('desk'), 1, `${room.id}: tek masa yok`);
+    assert.equal(byType('bin'), 1, `${room.id}: çöp kutusu yok`);
+  }
+  assert.ok(counts.studyTable >= 2, `etüt masası ${counts.studyTable}`);
   assert.ok(world.layout.warnings.length === 0, 'yerleşim uyarısı var');
 });
 
 test('Tur C: kit nesneleri primitif hattan çıkarıldı, çarpışmalar aynı', () => {
-  const kitTypes = new Set(['chair', 'desk', 'bunk', 'wardrobe', 'table', 'bookshelf', 'bin', 'plant', 'bench', 'waterDispenser']);
-  assert.ok(world.kitPlacements.length > 200, `kit yerleşimi ${world.kitPlacements.length}`);
+  const kitTypes = new Set(['chair', 'desk', 'bed', 'wardrobe', 'table', 'bookshelf', 'bin', 'plant', 'bench', 'waterDispenser', 'washer', 'dryingRack']);
+  assert.ok(world.kitPlacements.length > 150, `kit yerleşimi ${world.kitPlacements.length}`);
   for (const placement of world.kitPlacements) {
     assert.ok(kitTypes.has(placement.type), `beklenmeyen kit türü: ${placement.type}`);
     for (const key of ['x', 'z', 'elevation', 'rotY', 'w', 'd', 'h']) {
@@ -120,9 +149,11 @@ test('Tur C: kit nesneleri primitif hattan çıkarıldı, çarpışmalar aynı',
     }
     assert.ok(placement.floorId && placement.roomId, `${placement.type}: kat/oda yok`);
   }
-  const primitiveItems = world.layout.items.filter((i) => kitTypes.has(i.type));
+  // `bed` parametrik üretilir (kit parçası yok); eşitlik yalnız GLB'li türler için.
+  const glbTypes = new Set([...kitTypes].filter((type) => type !== 'bed'));
+  const primitiveItems = world.layout.items.filter((i) => glbTypes.has(i.type));
   assert.equal(primitiveItems.length, world.kitPlacements.length + primitiveItems.filter((i) => i.mount).length);
-  assert.ok(world.stats.kitItems > 200, `stats.kitItems ${world.stats.kitItems}`);
+  assert.ok(world.stats.kitItems > 150, `stats.kitItems ${world.stats.kitItems}`);
   // Kit kapalıyken parça sayısı daha yüksek, çarpışma kutuları aynı olmalı.
   const primitiveOnly = assembleWorld(plan, { kit: false });
   assert.equal(primitiveOnly.kitPlacements.length, 0);

@@ -12,6 +12,8 @@
  *    `touch-action: none` kullanılır.
  */
 
+import { MAX_MOUSE_DELTA, SKIP_AFTER_LOCK, clampMouseDelta, lookDelta } from './look.js';
+
 const MOVE_ZONE_RATIO = 0.42;
 const STICK_RADIUS = 56;
 
@@ -36,6 +38,7 @@ export function createInput({ dom, options = {} }) {
   let movePointer = null;
   let lookPointer = null;
   let stickOrigin = { x: 0, y: 0 };
+  let skipLookEvents = 0;
   let stickVector = { x: 0, y: 0 };
   const listeners = new Map();
 
@@ -119,10 +122,15 @@ export function createInput({ dom, options = {} }) {
     }
   }
 
-  /** Y ekseni ters çevirme + hassasiyet anında değişebilir (Ayarlar menüsü). */
+  /**
+   * Y ekseni ters çevirme + hassasiyet anında değişebilir (Ayarlar menüsü).
+   * `scale` doğrudan hassasiyet çarpanıdır; ters çevirme burada tek kez uygulanır
+   * (oyuncu tarafında ikinci kez çevrilirse fare ters çalışır).
+   */
   function applyLook(dx, dy, scale) {
-    state.lookX += dx * scale;
-    state.lookY += (options.invertY ? -dy : dy) * scale;
+    const delta = lookDelta({ dx, dy, sensitivity: scale, invertY: options.invertY, limit: MAX_MOUSE_DELTA });
+    state.lookX += delta.x;
+    state.lookY += delta.y;
   }
 
   function setSensitivity(mouseSensitivity, touchSensitivity = options.touchSensitivity / 1.25) {
@@ -246,6 +254,12 @@ export function createInput({ dom, options = {} }) {
 
   function onMouseMove(event) {
     if (!state.pointerLocked || !state.enabled) return;
+    // Kilit yeni kurulduğunda tarayıcı tek olayda çok büyük bir delta gönderebilir
+    // ("fareyi az oynattım, kamera fırladı"). İlk olay(lar) yutulur.
+    if (skipLookEvents > 0) {
+      skipLookEvents -= 1;
+      return;
+    }
     applyLook(event.movementX, event.movementY, state.sensitivity);
   }
 
@@ -278,6 +292,10 @@ export function createInput({ dom, options = {} }) {
 
   function onLockChange() {
     state.pointerLocked = document.pointerLockElement === dom;
+    // Kilit değişiminde biriken bakış sıfırlanır: eski delta yeni kareye sıçramaz.
+    state.lookX = 0;
+    state.lookY = 0;
+    skipLookEvents = state.pointerLocked ? SKIP_AFTER_LOCK : 0;
     emit('lockchange', state.pointerLocked);
     if (!state.pointerLocked) emit('lockexit');
   }
@@ -320,12 +338,19 @@ export function createInput({ dom, options = {} }) {
     setSensitivity,
     setInvertY,
     consumeLook,
+    resetLook() {
+      state.lookX = 0;
+      state.lookY = 0;
+      skipLookEvents = state.pointerLocked ? SKIP_AFTER_LOCK : 0;
+    },
     consumeInteract,
     requestPointerLock,
     isUiTarget,
     setEnabled(value) {
       state.enabled = value;
       if (!value) {
+        state.lookX = 0;
+        state.lookY = 0;
         keys.clear();
         state.forward = 0;
         state.right = 0;
