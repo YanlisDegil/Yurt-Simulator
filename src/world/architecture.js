@@ -857,7 +857,9 @@ function buildLighting(plan) {
         }
         continue;
       }
-      if (room.kind === 'hall' || width * depth > 55) {
+      // r27: tam genişlikteki ıslak hacim holü (14.8 m) tek armatürle karanlık
+      // kalıyordu; 8 m'den geniş mekânlar da iki kolon armatür alır.
+      if (room.kind === 'hall' || width * depth > 55 || width > 8) {
         const cols = width > 8 ? 2 : 1;
         // Armatür aralığı en az 1.1 m: sığ mekânlarda (merdiven sahanlığı 1.3 m)
         // iki armatür üst üste binip z-fighting üretiyordu.

@@ -8,7 +8,10 @@ import { pickDoor, leafBox, swingSign } from '../../src/interaction/door-geometr
 import { PLAYER } from '../../src/config.js';
 
 /**
- * r25 — KORİDORUN SONU KAPIYLA BİTER (kullanıcı kuralı, kesin mimari gereksinim)
+ * r25/r27 — KORİDORUN SONU KAPIYLA BİTER (kullanıcı kuralı, kesin mimari gereksinim)
+ *
+ * r27: 1. katta kapının arkasındaki alan artık **Tuvalet Holü** (`l1-wet-c`) —
+ * kullanıcı düzeltmesi: "mescit holü değil, tuvalet holü olacaktı".
  *
  * Kural: koridorun uzun eksenini takip eden oyuncu, koridorun TAM BİTTİĞİ duvarda
  * **karşıdan görünen** bir kapıyla karşılaşır. O duvarda pencere olmaz; kapı yan
@@ -25,7 +28,7 @@ const physics = createPhysicsWorld({ colliders: world.colliders, walkables: worl
 const CORRIDORS = [
   { floorId: 'basement', roomId: 'b-corridor', beyond: 'b-open' },
   { floorId: 'ground', roomId: 'g-corridor', beyond: 'g-vestibule' },
-  { floorId: 'level-1', roomId: 'level-1-corridor', beyond: 'l1-mescit-hol' },
+  { floorId: 'level-1', roomId: 'level-1-corridor', beyond: 'l1-wet-c' },
   { floorId: 'level-2', roomId: 'level-2-corridor', beyond: 'l2-depot' }
 ];
 

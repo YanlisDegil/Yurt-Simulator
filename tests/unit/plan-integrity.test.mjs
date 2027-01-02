@@ -70,8 +70,12 @@ test('17 — ıslak hacim kapıları içeri açılır, 12. sınıf tuvaleti kana
     assert.ok(block.bounds.maxZ <= 14 + 1e-6);
   }
   const stairHead = rooms.find((r) => r.id === 'l1-stair-head');
+  // r27 (referans plan): sahanlığın hemen güneyindeki blok TUVALET A'dır; B onun
+  // arkasından gelir (görselin üst sırası: Tuvalet A · Merdivenler · Tuvalet B).
+  const wetA = rooms.find((r) => r.id === 'l1-wet-a');
   const wetB = rooms.find((r) => r.id === 'l1-wet-b');
-  assert.equal(wetB.bounds.minZ, stairHead.bounds.maxZ, 'tuvalet B sahanlığa bitişik değil');
+  assert.equal(wetA.bounds.minZ, stairHead.bounds.maxZ, 'tuvalet A sahanlığa bitişik değil');
+  assert.equal(wetB.bounds.minZ, wetA.bounds.maxZ, 'tuvalet B tuvalet A\'nın arkasında değil');
 });
 
 test('18 — kapı kanadı görseli ve collider aynı açıdan türetilir (0/25/50/75/100)', () => {

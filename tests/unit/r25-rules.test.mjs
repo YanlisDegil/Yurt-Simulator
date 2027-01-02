@@ -69,10 +69,27 @@ test('r25 — ıslak hacim kapısı doğrudan geçiş şeridine açılır', () =
     const stalls = items.filter((item) => item.type === 'stall');
     const aisleMin = Math.max(...showers.map((item) => item.z + item.d / 2));
     const aisleMax = Math.min(...stalls.map((item) => item.z - item.d / 2));
-    assert.ok(
-      door.center.z > aisleMin && door.center.z < aisleMax,
-      `${id}: kapı şeride bakmıyor (${door.center.z.toFixed(2)} ∉ ${aisleMin.toFixed(2)}…${aisleMax.toFixed(2)})`
-    );
+    const roomBox = roomBy(id).bounds;
+    const fullWidth = roomBox.minX < -1.15 && roomBox.maxX > 1.15;
+    if (fullWidth) {
+      // r27: tam genişlikteki blokta (Tuvalet Holü) kapı kuzey duvarında ve koridor
+      // ekseninde ortalanmıştır; şerit kapının hemen önünden başlar.
+      assert.ok(Math.abs(door.center.x) < 1e-6, `${id}: bitiş kapısı koridor ekseninde değil`);
+      assert.ok(door.center.z <= aisleMin, `${id}: kapı geçiş şeridinin kuzeyinde değil`);
+      const blockers = items.filter(
+        (item) =>
+          item.solid && !item.mount &&
+          !['shower', 'stall', 'squatToilet', 'sink'].includes(item.type) &&
+          Math.abs(item.x - door.center.x) < 1.2 &&
+          item.z > door.center.z - 0.1 && item.z < door.center.z + 1.4
+      );
+      assert.deepEqual(blockers.map((item) => item.type), [], `${id}: kapı önü kapalı`);
+    } else {
+      assert.ok(
+        door.center.z > aisleMin && door.center.z < aisleMax,
+        `${id}: kapı şeride bakmıyor (${door.center.z.toFixed(2)} ∉ ${aisleMin.toFixed(2)}…${aisleMax.toFixed(2)})`
+      );
+    }
     // Kapı kanadı içeri açılır (koridora değil).
     const room = roomBy(id);
     const toward =

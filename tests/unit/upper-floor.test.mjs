@@ -71,9 +71,9 @@ test('10 — eski oda kimlikleri göç eder, bilinmeyen kimlik çökmez', () => 
   assert.equal(broken.roomId, 'level-1-corridor');
 });
 
-test('r23 — 1. kat batı sırası: tuvalet A, çamaşır, öğretmen, 101–103, mescit', () => {
+test('r27 — 1. kat batı sırası: çamaşır, öğretmen, 101–103, mescit (referans plan)', () => {
+  // Referans planın ALT sırası: Tenis/Çamaşır → Öğretmen Odası → 101 → 102 → 103 → Mescit.
   assert.deepEqual(ordered(level1, 'west'), [
-    'l1-wet-a',
     'l1-tennis',
     'l1-teacher',
     'l1-room-101',
@@ -83,8 +83,8 @@ test('r23 — 1. kat batı sırası: tuvalet A, çamaşır, öğretmen, 101–10
   ]);
   const labelOf = (id) => plan.doors.find((d) => d.id === `d-${id}`).label;
   assert.deepEqual(
-    ['l1-wet-a', 'l1-tennis', 'l1-teacher', 'l1-room-101', 'l1-mescit'].map(labelOf),
-    ['TUVALET', 'ÇAMAŞIR', 'ÖĞRETMEN', '101', 'MESCİT']
+    ['l1-tennis', 'l1-teacher', 'l1-room-101', 'l1-mescit'].map(labelOf),
+    ['ÇAMAŞIR', 'ÖĞRETMEN', '101', 'MESCİT']
   );
   const laundry = level1.rooms.find((r) => r.id === 'l1-tennis');
   assert.equal(laundry.name, 'Tenis / Çamaşır Odası');
@@ -98,15 +98,18 @@ test('r23 — 1. kat batı sırası: tuvalet A, çamaşır, öğretmen, 101–10
   assert.ok(mescitItems.includes('bookshelf'), 'mescitte kitaplık yok');
 });
 
-test('r23 — 1. kat doğu sırası: sahanlık, tuvalet B, 106–104, boş oda, tuvalet C', () => {
+test('r27 — 1. kat doğu sırası: sahanlık, tuvalet A, tuvalet B, 106–104, boş oda', () => {
+  // Referans planın ÜST sırası: Tuvalet A · Merdivenler · Tuvalet B · 106 · 105 · 104 · Boş Oda.
+  // Katın güney ucundaki Tuvalet C bu sıranın devamı değildir: tam genişlikte
+  // bloktur ve koridorun bittiği duvarın arkasındadır (`l1-wet-c`, ayrı testte).
   assert.deepEqual(ordered(level1, 'east'), [
     'l1-stair-head',
+    'l1-wet-a',
     'l1-wet-b',
     'l1-room-106',
     'l1-room-105',
     'l1-room-104',
-    'l1-room-107',
-    'l1-wet-c'
+    'l1-room-107'
   ]);
   // Sahanlıkta mobilya yok (kullanıcı kuralı).
   assert.deepEqual(itemsOf('l1-stair-head'), []);
@@ -276,23 +279,31 @@ test('r23 — koridor başı: kapısız merdiven geçişi, üç ıslak hacim blo
     const stairLink = doors.find((d) => /stair-head/.test(d.id ?? '') && d.type === 'passage');
     assert.ok(stairLink, `${floor.id}: sahanlık → merdiven açıklığı yok`);
   }
-  // 2) Referans plan: 1. katta ÜÇ ıslak hacim bloğu (ikisi sahanlığın iki yanında,
-  //    biri katın güney ucunda), her biri tek kapılı ve koridorun yan duvarından.
+  // 2) Referans plan (r27): 1. katta ÜÇ ıslak hacim bloğu. A ve B üst sırada
+  //    (sahanlığın hemen güneyinde A, arkasında B), C ise koridorun bittiği
+  //    duvarın arkasındaki tam genişlikte hol. Her blocun tek kapısı vardır.
   const wets = level1.rooms.filter((r) => r.kind === 'wet').map((r) => r.id);
   assert.deepEqual(wets.sort(), ['l1-wet-a', 'l1-wet-b', 'l1-wet-c']);
   const stairHead = level1.rooms.find((r) => r.id === 'l1-stair-head');
   for (const id of wets) {
     const door = plan.doors.find((d) => d.id === `d-${id}`);
     assert.ok(door, `${id}: kapı yok`);
-    assert.equal(door.wallDir, 'z', `${id}: kapı koridorun yan duvarından olmalı`);
-    assert.equal(door.label, 'TUVALET');
+    if (id === 'l1-wet-c') {
+      // Bitiş kapısı: koridora DİK duvarda (kullanıcı kuralı).
+      assert.equal(door.wallDir, 'x', 'tuvalet holü kapısı koridorun bitiş duvarında olmalı');
+      assert.equal(door.label, 'TUVALET HOLÜ');
+    } else {
+      assert.equal(door.wallDir, 'z', `${id}: kapı koridorun yan duvarından olmalı`);
+      assert.equal(door.label, 'TUVALET');
+    }
   }
-  // Merdivenin iki yanı ıslak hacim: batıda A (koridorun kuzey ucundan başlar),
-  // doğuda B (sahanlığın hemen güneyinde).
   const bounds = (id) => level1.rooms.find((r) => r.id === id).bounds;
   const corridorBounds = level1.rooms.find((r) => r.kind === 'corridor').bounds;
-  assert.ok(Math.abs(bounds('l1-wet-a').minZ - corridorBounds.minZ) < 1e-6, 'tuvalet A koridor başında değil');
-  assert.ok(Math.abs(bounds('l1-wet-b').minZ - stairHead.bounds.maxZ) < 1e-6, 'tuvalet B sahanlığın güneyinde değil');
+  assert.ok(Math.abs(bounds('l1-wet-a').minZ - stairHead.bounds.maxZ) < 1e-6, 'tuvalet A sahanlığın güneyinde değil');
+  assert.ok(Math.abs(bounds('l1-wet-b').minZ - bounds('l1-wet-a').maxZ) < 1e-6, 'tuvalet B tuvalet A\'nın arkasında değil');
+  // Güney uçtaki hol tam genişliktedir ve koridorun bittiği duvara yaslanır.
+  assert.ok(Math.abs(bounds('l1-wet-c').minZ - corridorBounds.maxZ) < 1e-6, 'tuvalet holü koridorun sonunda değil');
+  assert.ok(bounds('l1-wet-c').minX < -7 && bounds('l1-wet-c').maxX > 7, 'tuvalet holü tam genişlikte değil');
   // 3) r25 kullanıcı kuralı: üç blok AYNI program — 3 duş + 3 alaturka tuvalet
   //    kabini + 3 lavabo. Klozet (batı tipi) hiçbir blokta yok.
   for (const id of ['l1-wet-a', 'l1-wet-b', 'l1-wet-c']) {

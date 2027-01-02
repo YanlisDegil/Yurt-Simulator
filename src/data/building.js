@@ -457,23 +457,37 @@ const L1_EAST_START = -7.9; // sahanlığın güney sınırı
 // çamaşır odası ve uçtaki ıslak hacim daha geniş, öğretmen odası daha dar.
 // Öğrenci odaları ise TEK TİP: hepsi 3.25 m derinlik (6.25 × 3.25 ≈ 20.3 m²).
 const L1_STUDENT_DEPTH = 3.25;
+
+// r27 — KULLANICI REFERANS PLANI BİREBİR (1. kat görseli, 29.12.2026).
+//
+// Görselde koridor katın uzun eksenini boydan boya geçer; iki yanında iki sıra
+// vardır ve koridorun GÜNEY UCU ıslak hacim bloğunun kapısıyla biter (görselin
+// doğu ucu: "Tuvalet ve Banyo"). Diziliş (görselin sol ucu = kuzey):
+//   üst sıra  : Tuvalet A · Merdivenler · Tuvalet B · 106 · 105 · 104 · Boş Oda · Tuvalet C
+//   alt sıra  : Tenis/Çamaşır · Öğretmen Odası · 101 · 102 · 103 · Mescit
+// Yani 1. katta ıslak hacim A, merdivenin yanında ÜST sıradadır (eski düzende
+// yanlışlıkla alt sıradaydı) ve katın güney ucundaki blok (Tuvalet C) koridorun
+// bittiği duvarın arkasındadır — "koridorun sonunda kapı" kuralı bu blokla
+// kapanır. Mescit koridorun batı duvarındadır (görselde alt sıranın ucunda).
+const L1_CORRIDOR_END = 10.65; // koridorun bittiği duvar (bitiş kapısı burada)
+const L1_WET_HALL_DEPTH = Z_SOUTH - L1_CORRIDOR_END; // 3.35 m — güney uçtaki blok
+
 const LEVEL1_LEFT_BANDS = [
-  [Z_HALL_NORTH, -6.0], // Tuvalet ve Banyo A (3.2 m) — merdivenin yanında
-  [-6.0, -1.6], // Tenis / Çamaşır Odası (4.4 m)
-  [-1.6, 1.3], // Öğretmen Odası (2.9 m)
-  [1.3, 1.3 + L1_STUDENT_DEPTH], // 101
-  [1.3 + L1_STUDENT_DEPTH, 1.3 + 2 * L1_STUDENT_DEPTH], // 102
-  [1.3 + 2 * L1_STUDENT_DEPTH, 1.3 + 3 * L1_STUDENT_DEPTH], // 103
-  [1.3 + 3 * L1_STUDENT_DEPTH, Z_SOUTH] // Mescit (2.95 m)
+  [Z_HALL_NORTH, -4.8], // Tenis / Çamaşır Odası (4.4 m) — görselin alt sırasının ucu
+  [-4.8, -1.9], // Öğretmen Odası (2.9 m)
+  [-1.9, -1.9 + L1_STUDENT_DEPTH], // 101
+  [-1.9 + L1_STUDENT_DEPTH, -1.9 + 2 * L1_STUDENT_DEPTH], // 102
+  [-1.9 + 2 * L1_STUDENT_DEPTH, -1.9 + 3 * L1_STUDENT_DEPTH], // 103
+  [-1.9 + 3 * L1_STUDENT_DEPTH, L1_CORRIDOR_END] // Mescit (2.8 m) — alt sıranın ucu
 ];
 
 const LEVEL1_RIGHT_BANDS = [
-  [L1_EAST_START, -4.3], // Tuvalet ve Banyo B (3.6 m) — sahanlığın yanında
-  [-4.3, -4.3 + L1_STUDENT_DEPTH], // 106
-  [-4.3 + L1_STUDENT_DEPTH, -4.3 + 2 * L1_STUDENT_DEPTH], // 105
-  [-4.3 + 2 * L1_STUDENT_DEPTH, -4.3 + 3 * L1_STUDENT_DEPTH], // 104
-  [-4.3 + 3 * L1_STUDENT_DEPTH, -4.3 + 4 * L1_STUDENT_DEPTH], // Boş Oda (107)
-  [-4.3 + 4 * L1_STUDENT_DEPTH, Z_SOUTH] // Tuvalet ve Banyo C (5.3 m)
+  [L1_EAST_START, -4.7], // Tuvalet ve Banyo A (3.2 m) — merdivenin hemen yanında
+  [-4.7, -1.1], // Tuvalet ve Banyo B (3.6 m)
+  [-1.1, -1.1 + L1_STUDENT_DEPTH], // 106
+  [-1.1 + L1_STUDENT_DEPTH, -1.1 + 2 * L1_STUDENT_DEPTH], // 105
+  [-1.1 + 2 * L1_STUDENT_DEPTH, -1.1 + 3 * L1_STUDENT_DEPTH], // 104
+  [-1.1 + 3 * L1_STUDENT_DEPTH, L1_CORRIDOR_END] // Boş Oda (107, 2.0 m)
 ];
 
 const LEVEL1 = studentRoomFloor({
@@ -482,23 +496,10 @@ const LEVEL1 = studentRoomFloor({
   shortLabel: FLOOR_CONTRACT['level-1'].shortLabel,
   elevation: FLOOR_CONTRACT['level-1'].elevation,
   description:
-    'İki ıslak hacim bloğu arasında merdiven, çamaşır odası, öğretmen odası, 101–107 ve mescit',
+    'Referans plan: koridor boydan boya; üst sırada iki ıslak hacim + 104–106 + boş oda, alt sırada çamaşır odası, öğretmen odası, 101–103 ve mescit, güney uçta tuvalet holü',
   leftBands: LEVEL1_LEFT_BANDS,
   rightBands: LEVEL1_RIGHT_BANDS,
   leftRooms: [
-    {
-      id: 'l1-wet-a',
-      name: 'Tuvalet ve Banyo',
-      label: 'TUVALET',
-      kind: 'wet',
-      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe); merdivenin yanında',
-      doorType: 'single',
-      doorWidth: 1.1,
-      // r25: kapı, duş sırası ile alaturka kabin sırası arasındaki geçiş
-      // şeridinin tam ortasına bakar (kullanıcı kuralı: ortada geçiş şeridi).
-      doorAt: 0.453,
-      doorLabel: 'TUVALET'
-    },
     {
       id: 'l1-tennis',
       name: 'Tenis / Çamaşır Odası',
@@ -523,25 +524,33 @@ const LEVEL1 = studentRoomFloor({
       name: 'Mescit',
       label: 'MESCİT',
       kind: 'prayer',
-      detail: 'Yeşil halı, kitaplık ve ayakkabılık; katın güney ucunda',
+      detail: 'Yeşil halı, kitaplık ve ayakkabılık; alt sıranın güney ucunda',
       doorType: 'single',
       doorWidth: 1.0,
-      doorLabel: 'MESCİT',
-      // r25: koridor güney ucunda bittiği için mescide holün içinden girilir.
-      doorFrom: 'c-l1-mescit-hol'
+      doorLabel: 'MESCİT'
     }
   ],
   rightRooms: [
+    {
+      id: 'l1-wet-a',
+      name: 'Tuvalet ve Banyo',
+      label: 'TUVALET',
+      kind: 'wet',
+      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe); merdivenin yanında',
+      doorType: 'single',
+      doorWidth: 1.1,
+      doorAt: 0.5,
+      doorLabel: 'TUVALET'
+    },
     {
       id: 'l1-wet-b',
       name: 'Tuvalet ve Banyo',
       label: 'TUVALET',
       kind: 'wet',
-      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe) — merdiven sahanlığının hemen güneyinde',
+      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe)',
       doorType: 'single',
       doorWidth: 1.1,
-      // r25: geçiş şeridinin ortası (bkz. WET_PROGRAM).
-      doorAt: 0.458,
+      doorAt: 0.5,
       doorLabel: 'TUVALET'
     },
     { id: 'l1-room-106', name: 'Oda 106', label: '106', detail: 'Öğrenci odası', doorLabel: '106' },
@@ -553,35 +562,30 @@ const LEVEL1 = studentRoomFloor({
       label: '107',
       detail: 'Boş oda — eşya yok, kilitli değil',
       doorLabel: '107'
-    },
-    {
-      id: 'l1-wet-c',
-      name: 'Tuvalet ve Banyo',
-      label: 'TUVALET',
-      kind: 'wet',
-      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe) — katın güney ucunda',
-      doorType: 'single',
-      doorWidth: 1.1,
-      // r25: geçiş şeridinin ortası (bkz. WET_PROGRAM).
-      doorAt: 0.472,
-      doorLabel: 'TUVALET'
     }
   ],
   sealed: [],
   // Merdiven çıkışı: doğrudan koridora (ara hol yok); sahanlıkta mobilya yok.
+  //
+  // GÜNEY UÇ — "Tuvalet Holü" (r27): koridorun bittiği duvarın arkasındaki tam
+  // genişlikte ıslak hacim bloğu. Referans planda koridorun ucu "Tuvalet ve Banyo"
+  // bloğuna açılır; program öteki bloklarla aynıdır (3 duş + 3 alaturka kabin +
+  // 3 lavabo). Kapı bitiş duvarında, koridorun ekseninde ORTALANMIŞTIR.
   extraRooms: [
     {
-      id: 'l1-mescit-hol',
-      name: 'Mescit Holü',
-      kind: 'corridor',
-      detail: 'Koridorun bittiği duvardaki kapının arkasındaki hol; mescide buradan girilir',
+      id: 'l1-wet-c',
+      name: 'Tuvalet Holü',
+      label: 'TUVALET HOLÜ',
+      kind: 'wet',
+      detail:
+        'Koridorun sonundaki kapının arkasındaki ıslak hacim holü: 3 duş + 3 alaturka kabin + 3 lavabo, ortada geçiş alanı',
       doorType: 'single',
       doorWidth: 1.1,
       doorAt: 0.5,
-      doorLabel: 'MESCİT HOLÜ',
-      x: [-HALF_CORRIDOR, HALF_CORRIDOR],
-      z: [11.8, Z_SOUTH],
-      windows: []
+      doorLabel: 'TUVALET HOLÜ',
+      x: [X_WEST, X_EAST],
+      z: [L1_CORRIDOR_END, Z_SOUTH],
+      windows: [{ side: 'south', at: 0.5, width: 1.8, height: 0.9, sill: 1.65 }]
     },
     {
       id: 'l1-stair-head',
@@ -596,14 +600,12 @@ const LEVEL1 = studentRoomFloor({
       windows: [{ side: 'east', at: 0.5, width: 1.1, height: 1.45, sill: 1.05 }]
     }
   ],
-  // r25 — KORİDORUN SONU KAPIYLA BİTER (kullanıcı kuralı).
+  // r27 — KORİDORUN SONU KAPIYLA BİTER (kullanıcı kuralı).
   //
-  // Önce: koridor z 14.0'a kadar düz gidiyor ve dış duvarda pencereyle bitiyordu
-  // (`w-level-1-corridor-s`). Artık koridor z 11.8'de bitiyor; bitiş duvarında
-  // TAM KARŞIDAN görünen kapı var ve kapının arkasında gerçek bir alan
-  // (Mescit Holü) bulunuyor. Holün batı duvarından mescide geçilir. Pencere
-  // kaldırıldı (kapının arkasında pencere yok).
-  corridorEnd: 11.8,
+  // Koridor z 10.65'te bitiyor; bitiş duvarında, koridorun ekseninde ortalanmış
+  // kapı var ve kapının arkasında gerçek bir ıslak hacim holü (Tuvalet Holü)
+  // bulunuyor. Bitiş duvarında pencere yok.
+  corridorEnd: L1_CORRIDOR_END,
   passages: [
     {
       id: 'p-level-1-stair-head',

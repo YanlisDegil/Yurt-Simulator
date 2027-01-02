@@ -87,7 +87,12 @@ test('r23 — ıslak hacimler üç blok: kabinler ve duşlar ayrı, hepsi plan i
   const wets = level1.rooms.filter((room) => room.kind === 'wet');
   assert.deepEqual(wets.map((room) => room.id).sort(), ['l1-wet-a', 'l1-wet-b', 'l1-wet-c']);
   for (const room of wets) {
-    assert.equal(room.name, 'Tuvalet ve Banyo');
+    // r27: katın güney ucundaki blok koridorun BİTİŞ kapısının arkasındaki holdür;
+    // bu yüzden adı "Tuvalet Holü"dür (program öteki bloklarla aynı kalır).
+    assert.ok(
+      room.name === 'Tuvalet ve Banyo' || (room.id === 'l1-wet-c' && room.name === 'Tuvalet Holü'),
+      `${room.id}: ad beklenmedik (${room.name})`
+    );
     const items = layout.items.filter((item) => item.roomId === room.id);
     const stalls = items.filter((item) => item.type === 'stall').length;
     const showers = items.filter((item) => item.type === 'shower').length;

@@ -1,3 +1,8 @@
+> **r27 GÜNCELLEMESİ (29.12.2026):** Bu belgedeki bitiş kapısı korunuyor,
+> ancak kapının arkasındaki alan **Mescit Holü değil TUVALET HOLÜ** oldu ve
+> 1. kat kullanıcının gönderdiği referans plana göre yeniden dizildi.
+> Güncel doğruluk kaynağı: `docs/r27-referans-plan-kat1.md`.
+
 # r26 — Koridorun sonu kapıyla biter (kesin mimari gereksinim)
 
 Kullanıcı talimatı (r26): **“KORİDORUN TAM BİTTİĞİ NOKTADA BİR KAPI OLACAK.

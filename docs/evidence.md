@@ -43,6 +43,15 @@ Aşağıdaki yedi görüntü, ALAN 03 kabul kapısıdır. Dosya adı sabittir; �
   kanıtıdır**, oyun içi ekran görüntüsü değildir.
 - **Açık:** klozet/duş modellerinin gözle onayı ve tarayıcı testi yok (TD-02).
 
+## r27 — 1. kat referans planı (kanıt sınıfı)
+
+- **Sınıf:** `KOD-TESTLİ` (492 test; 1. kat sırası, bitiş kapısı, ıslak hacim
+  programı, yürünebilirlik) + `PLAN-GÖRSELİ` (üstten plan çizimi) +
+  `YAZILIMSAL-PERSPEKTİF`.
+- **Görsel:** `docs/onizleme/kat1-plan-r23.png` (güncel 1. kat planı),
+  `docs/onizleme/koridor-ucu-r27.png`, `docs/onizleme/tuvalet-holu-r27.png`.
+- **Açık:** gerçek tarayıcı ekran görüntüsü yok (TD-02); canlı deneme linki.
+
 ## r26 — koridorun sonu kapı (kanıt sınıfı)
 
 - **Sınıf:** `KOD-TESTLİ` (5 entegrasyon testi: geometri, çarpışma, etkileşim)

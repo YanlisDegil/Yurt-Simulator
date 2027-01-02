@@ -217,9 +217,9 @@ yürütülmedi, "kaynaksız" olarak işaretlendi.
 
 ## 7. Yapılmayanlar / açık işler
 
-0. **Koridorun bitiş kapısı (r26'da kapandı)** — koridorlar artık bitiş
-   duvarındaki ortalanmış kapıyla bitiyor (Mescit Holü / Depo); bitiş
-   penceresi kaldırıldı. Ayrıntı: `docs/r26-koridor-ucu-kapisi.md`.
+0. **Koridorun bitiş kapısı (r26/r27'de kapandı)** — koridorlar artık bitiş
+   duvarındaki ortalanmış kapıyla bitiyor; 1. katta kapının arkası **Tuvalet
+   Holü** (r27), 2. katta depo. Ayrıntı: `docs/r27-referans-plan-kat1.md`.
 1. **Yatay koridor (P0)** — §2, §5. En büyük ve tek mimari açık.
 2. **Tuvalet giriş holü** — P0 ile birlikte anlamlı; bugün 1. katta hol yok,
    blok kapıları doğrudan koridora açılıyor.
