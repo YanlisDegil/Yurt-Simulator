@@ -83,7 +83,7 @@ const STUDENT_ROTA = Object.freeze({
     morning: 'oda:yat',
     breakfast: 'yemek:4',
     school: 'oda:yat',
-    free: 'camasir:otur',
+    free: 'tenis:ayak',
     'study-1': 'oda:otur',
     break: 'koridor:3',
     'study-2': 'oda:otur',

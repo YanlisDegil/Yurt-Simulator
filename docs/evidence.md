@@ -35,6 +35,14 @@ Aşağıdaki yedi görüntü, ALAN 03 kabul kapısıdır. Dosya adı sabittir; �
 | 6 | Bodrum | `06-bodrum.png` | YOK | — |
 | 7 | NPC konuşması | `07-diyalog.png` | YOK | — |
 
+## r25 — ıslak hacim + tenis odası (kanıt sınıfı)
+
+- **Sınıf:** `KOD-TESTLİ` (487 test) + `YAZILIMSAL-PLAN` (üstten çizim).
+- **Görsel:** `docs/onizleme/kat1-plan-r23.png` — üç ıslak hacim bloğunda 3 duş +
+  3 kabin (alaturka tekne) + 3 lavabo; tenis odasında tek masa. Bu bir **yerleşim
+  kanıtıdır**, oyun içi ekran görüntüsü değildir.
+- **Açık:** klozet/duş modellerinin gözle onayı ve tarayıcı testi yok (TD-02).
+
 ## Kanıt sınıfı beyanı (teslim paketleri)
 
 | Tarih | Paket | Sınıf | Kanıt | Sınır |

@@ -97,7 +97,9 @@ test('sol taraf sırası: müdür → personel → tuvalet ve lavabo (tek alan)'
   assert.ok(!ground.rooms.some((r) => r.id === 'g-wash'), 'ayrı lavabo odası hâlâ duruyor');
   const wetItems = world.layout.items.filter((item) => item.roomId === 'g-wc').map((item) => item.type);
   assert.ok(wetItems.includes('sink'), 'ıslak hacimde lavabo yok');
-  assert.ok(wetItems.includes('toilet'), 'ıslak hacimde klozet yok');
+  // r25 kullanıcı kuralı: klozet yasak — yere gömülü alaturka tekne kullanılır.
+  assert.ok(wetItems.includes('squatToilet'), 'ıslak hacimde alaturka tuvalet yok');
+  assert.equal(wetItems.includes('toilet'), false, 'klozet (batı tipi) kaldı');
 });
 
 test('koridora girince sağda masa var, yürüme genişliği korunuyor', () => {

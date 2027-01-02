@@ -332,11 +332,11 @@ Kalan boşluklar (bilinçli):
 
 ## r23 — 1. kat referans planı (yeni sınırlar)
 
-- **Koridor yönü**: referans görselde doğu-batı; bina gövdesi (14.8 × 23.2 m,
-  uzun eksen kuzey-güney) yüzünden kat 90° döndürülerek yerleştirildi. Oda
-  sırası, komşuluklar ve işlevler birebir; pusula yönü farklı. Gövdeyi
-  genişletmek giriş katı/bodrum/merdiven/2. katı birlikte yeniden kurmayı
-  gerektirir (r24 adayı).
+- **Koridor yönü (r25: açık, P0)**: onaylı plan doğu-batı koridor ister; kodda
+  kat kuzey-güney. r23'ün "90° döndürme" kararı kullanıcı tarafından reddedildi
+  ve belgeden kaldırıldı. Onaylı sıra gövdeye sığmıyor (≈ 29.5 m cephe
+  gerekir, gövde 14.8 × 23.2 m) → bina gövdesi doğu-batı yönünde büyütülmeli.
+  Ayrıntı ve uygulama sırası: `docs/denetim-r25.md` §2 ve §5.
 - **Yatak sayısı**: referans 101–103'te duvar başına 3 yatak gösteriyor; oda/
   karakter tablosu 4 kişilik olduğu ve r20 kullanıcı kuralı "4 yatak + 2 dolap +
   1 masa + 1 çöp" dediği için 2+2 düzen korundu.

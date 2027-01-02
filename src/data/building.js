@@ -488,10 +488,12 @@ const LEVEL1 = studentRoomFloor({
       name: 'Tuvalet ve Banyo',
       label: 'TUVALET',
       kind: 'wet',
-      detail: 'Lavabo sırası ve WC kabinleri; duşlar koridorun karşısındaki blokta',
+      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe); merdivenin yanında',
       doorType: 'single',
       doorWidth: 1.1,
-      doorAt: 0.2,
+      // r25: kapı, duş sırası ile alaturka kabin sırası arasındaki geçiş
+      // şeridinin tam ortasına bakar (kullanıcı kuralı: ortada geçiş şeridi).
+      doorAt: 0.453,
       doorLabel: 'TUVALET'
     },
     {
@@ -530,10 +532,11 @@ const LEVEL1 = studentRoomFloor({
       name: 'Tuvalet ve Banyo',
       label: 'TUVALET',
       kind: 'wet',
-      detail: 'Lavabo sırası ve duş kabinleri; merdiven sahanlığının hemen güneyinde',
+      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe) — merdiven sahanlığının hemen güneyinde',
       doorType: 'single',
       doorWidth: 1.1,
-      doorAt: 0.2,
+      // r25: geçiş şeridinin ortası (bkz. WET_PROGRAM).
+      doorAt: 0.458,
       doorLabel: 'TUVALET'
     },
     { id: 'l1-room-106', name: 'Oda 106', label: '106', detail: 'Öğrenci odası', doorLabel: '106' },
@@ -551,10 +554,11 @@ const LEVEL1 = studentRoomFloor({
       name: 'Tuvalet ve Banyo',
       label: 'TUVALET',
       kind: 'wet',
-      detail: 'Lavabo sırası ve duş kabinleri; katın güney ucunda',
+      detail: 'Duş sırası (kuzey), alaturka tuvalet kabinleri (güney) ve lavabo sırası (dış cephe) — katın güney ucunda',
       doorType: 'single',
       doorWidth: 1.1,
-      doorAt: 0.25,
+      // r25: geçiş şeridinin ortası (bkz. WET_PROGRAM).
+      doorAt: 0.472,
       doorLabel: 'TUVALET'
     }
   ],
@@ -684,7 +688,8 @@ const LEVEL2 = studentRoomFloor({
       doorType: 'single',
       doorWidth: 1.1,
       doorLabel: 'TUVALET',
-      doorAt: 0.35,
+      // r25: geçiş şeridi kapıya hizalanır (WET_PROGRAM ile aynı kural).
+      doorAt: 0.456,
       windows: [{ side: 'west', at: 0.5, width: 1.4, height: 1.2, sill: 1.5 }]
     }
   ],

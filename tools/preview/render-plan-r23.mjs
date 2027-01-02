@@ -161,6 +161,7 @@ const FURNITURE_COLORS = {
   studyTable: [186, 164, 132],
   chair: [206, 186, 158],
   stall: [150, 196, 196],
+  squatToilet: [120, 168, 172],
   shower: [140, 186, 200],
   sink: [200, 216, 224],
   rug: [150, 196, 158],

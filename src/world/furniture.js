@@ -239,16 +239,40 @@ const BUILDERS = {
     };
   },
 
-  toilet(item) {
-    return {
-      parts: [
-        b('ceramic', [0, 0.2, 0], [0.38, 0.4, 0.55]),
-        b('ceramic', [0, 0.43, 0.02], [0.42, 0.06, 0.55]),
-        b('ceramic', [0, 0.68, -0.2], [0.42, 0.5, 0.2]),
-        b('metal', [0.12, 0.92, -0.2], [0.08, 0.02, 0.08]),
-        cyl('metal', [0, 0.4, 0.3], 0.02, 0.2)
-      ]
-    };
+  /**
+   * ALATURKA (Türk tipi) TUVALET — r25.
+   *
+   * Kullanıcı kuralı: ıslak hacimlerde **klozet yok**. Klozet modelini yalnızca
+   * yeniden adlandırmak yasak olduğu için burada gerçekten farklı bir geometri
+   * üretilir: zemine gömülü seramik tekne, iki yanda ayak basma kaburgaları,
+   * alçak arka yükselti ve arka duvarda sifon borusu. Oturak, kapak ve rezervuar
+   * kutusu YOKTUR; bu yüzden batı tipi klozetle karıştırılamaz.
+   *
+   * Yerel eksen: +Z öne (kullanan kişinin baktığı yön), arka yükselti -Z'de.
+   */
+  squatToilet(item) {
+    const w = item.w || 0.6;
+    const d = item.d || 0.66;
+    const halfW = w / 2;
+    const parts = [
+      // Tekne çukuru (gölgede kalan iç yüzey) — zemin plakasının altında kalır.
+      b('black', [0, 0.026, d * 0.08], [w * 0.62, 0.012, d * 0.36], { shadow: 'none' }),
+      // Çukuru çevreleyen seramik çerçeve: ön, arka, iki yan.
+      b('ceramic', [0, 0.05, d * 0.34], [w, 0.1, d * 0.16]),
+      b('ceramic', [0, 0.05, -d * 0.16], [w, 0.1, d * 0.16]),
+      b('ceramic', [-halfW + w * 0.08, 0.05, d * 0.08], [w * 0.16, 0.1, d * 0.4]),
+      b('ceramic', [halfW - w * 0.08, 0.05, d * 0.08], [w * 0.16, 0.1, d * 0.4]),
+      // Arka yükselti: sifon girişinin olduğu eğimli sırt (oturak değil).
+      b('ceramic', [0, 0.1, -d * 0.38], [w, 0.2, d * 0.16]),
+      // Ayak basma kaburgaları (iki yanda, teknenin üstünde).
+      b('tile', [-halfW + w * 0.075, 0.106, d * 0.08], [w * 0.11, 0.012, d * 0.34], { shadow: 'none' }),
+      b('tile', [halfW - w * 0.075, 0.106, d * 0.08], [w * 0.11, 0.012, d * 0.34], { shadow: 'none' })
+    ];
+    // Sifon borusu + vana: arka duvara doğru, zeminden yükselir.
+    parts.push(cyl('metal', [0, 0.34, -d * 0.46], 0.025, 0.56));
+    parts.push(b('metal', [0, 0.62, -d * 0.44], [0.12, 0.03, 0.06]));
+    parts.push(cyl('metal', [0, 0.12, -d * 0.46], 0.04, 0.06));
+    return { parts };
   },
 
   stall(item) {

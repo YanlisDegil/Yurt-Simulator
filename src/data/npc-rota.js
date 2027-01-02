@@ -49,6 +49,11 @@ export const STANDING_SPOTS = Object.freeze({
   'l1-teacher': [
     { id: 'l1-teacher-stand-1', x: -5.4, z: 0.6, rotY: Math.PI, label: 'öğretmen odasında ayakta' }
   ],
+  // r25: tenis odasında bank kaldırıldı (yalnız masa tenisi masası var) —
+  // masanın kısa ucunda ayakta beklenir, oturulacak mobilya yoktur.
+  'l1-tennis': [
+    { id: 'l1-tennis-stand-1', x: -6.75, z: -3.8, rotY: Math.PI / 2, label: 'masa tenisi masasının başında' }
+  ],
 });
 
 const LABELS = Object.freeze({
@@ -60,8 +65,7 @@ const LABELS = Object.freeze({
   'yemek:ayak': 'yemekhanede, sırada',
   'koridor:otur': 'koridorda pencerenin önünde',
   'koridor:ayak': 'koridorda ayakta',
-  'camasir:otur': 'çamaşır odasında, bankta',
-  'camasir:ayak': 'çamaşır odasında',
+  'tenis:ayak': 'tenis odasında, masanın başında',
   'sinif:otur': '12-A’da masasında',
   'hoca:otur': 'öğretmen odasında',
   'hoca:ayak': 'öğretmen odasında ayakta',
@@ -192,18 +196,16 @@ export function resolvePlace(place, ctx = {}) {
     });
   }
 
-  if (kind === 'camasir') {
-    const bench = ROOM_SEATS['l1-tennis']?.[0];
-    if (!bench) return null;
-    if (arg === 'ayak') {
-      return makeStation('l1-tennis', { x: bench.approach.x, z: bench.approach.z, rotY: bench.face }, {
-        pose: 'stand',
-        seat: null,
-        seatId: `${bench.id}-ayak`,
-        label: LABELS['camasir:ayak']
-      });
-    }
-    return seatStation(bench, 'l1-tennis', LABELS['camasir:otur']);
+  if (kind === 'tenis') {
+    const spots = STANDING_SPOTS['l1-tennis'] || [];
+    if (!spots.length) return null;
+    const spot = spots[Math.abs(Number(arg) || 0) % spots.length];
+    return makeStation('l1-tennis', spot, {
+      pose: 'stand',
+      seat: null,
+      seatId: spot.id,
+      label: LABELS['tenis:ayak']
+    });
   }
 
   if (kind === 'sinif') {

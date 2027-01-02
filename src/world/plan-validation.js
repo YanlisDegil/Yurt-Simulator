@@ -235,35 +235,94 @@ export function validateR20Rules(plan, { cells = null, items = null } = {}) {
     }
   }
 
-  // 3) ıslak hacim: tek uzun blok, yeterli kabin ve duş (duşlar bloğun içinde)
-  const wetRooms = plan.floors.flatMap((f) => f.rooms).filter((room) => room.kind === 'wet');
-  for (const room of wetRooms) {
-    // Kural yalnız KAT ortak tuvalet bloğu içindir (`<kat>-wet`). Zemin kattaki
-    // küçük `g-wc` (4 kabin, duşsuz) bu kuralın kapsamı dışındadır.
-    if (!/-wet$/.test(room.id)) continue;
-    if (room.provisional) continue; // 2. kat ıslak hacmi henüz geçici (bilinen açık)
+  // 3) Islak hacim programı — r25 kullanıcı kuralı.
+  //    Üç blok da AYNI düzen: 3 duş kabini + 3 alaturka tuvalet kabini + 3 lavabo,
+  //    ortada kesintisiz geçiş şeridi. Klozet (batı tipi) HİÇBİR blokta olamaz.
+  for (const room of plan.floors.flatMap((f) => f.rooms).filter((entry) => entry.kind === 'wet')) {
+    // Kural standart kat blokları içindir (`l1-wet-a/b/c`, `l2-wet`). Zemin
+    // kattaki `g-wc` farklı bir program taşır (kabin + bulaşık alanı, duş yok);
+    // orada yalnız klozet yasağı ve lavabo varlığı aranır.
+    const standard = /-wet(-[a-c])?$/.test(room.id);
     const roomItems = furniture.filter((item) => item.roomId === room.id);
     if (!roomItems.length) continue; // mobilya verilmeden sayım yapılamaz
-    const stalls = roomItems.filter((item) => item.type === 'stall').length;
-    const showers = roomItems.filter((item) => item.type === 'shower').length;
-    if (stalls < 5) {
-      problems.push({
-        level: 'error',
-        code: 'wet-too-few-stalls',
-        id: room.id,
-        message: `${room.id}: ${stalls} kabin (en az 5 olmalı)`
-      });
+    if (!standard) {
+      if (roomItems.some((item) => item.type === 'toilet')) {
+        problems.push({
+          level: 'error',
+          code: 'wet-water-closet',
+          id: room.id,
+          message: `${room.id}: klozet var — ıslak hacimlerde alaturka tuvalet kullanılır`
+        });
+      }
+      continue;
     }
-    if (showers < 3) {
+    problems.push(...checkWetProgram(room, roomItems));
+  }
+
+  return problems;
+}
+
+/**
+ * Islak hacim programı denetimi (saf fonksiyon — testler doğrudan çağırır).
+ *
+ * Sayım: duş = 3, kabin = 3, alaturka tekne = 3, lavabo = 3, klozet = 0.
+ * Ayrıca duş sırası ile kabin sırası arasındaki geçiş şeridi boş olmalıdır:
+ * aksi hâlde "ortada geçiş şeridi" kuralı kâğıt üstünde kalır.
+ */
+export function checkWetProgram(room, items) {
+  const problems = [];
+  const count = (type) => items.filter((item) => item.type === type).length;
+  const expected = { shower: 3, stall: 3, squatToilet: 3, sink: 3 };
+
+  for (const [type, value] of Object.entries(expected)) {
+    const actual = count(type);
+    if (actual !== value) {
       problems.push({
         level: 'error',
-        code: 'wet-too-few-showers',
+        code: 'wet-program-count',
         id: room.id,
-        message: `${room.id}: ${showers} duş (en az 3 olmalı)`
+        message: `${room.id}: ${type} sayısı ${actual} (${value} olmalı)`
       });
     }
   }
+  if (count('toilet') > 0) {
+    problems.push({
+      level: 'error',
+      code: 'wet-water-closet',
+      id: room.id,
+      message: `${room.id}: klozet var — ıslak hacimlerde alaturka tuvalet kullanılır`
+    });
+  }
 
+  // Geçiş şeridi: duş sırasının güney kenarı ile kabin sırasının kuzey kenarı arası.
+  const showers = items.filter((item) => item.type === 'shower');
+  const stalls = items.filter((item) => item.type === 'stall');
+  if (showers.length && stalls.length) {
+    const aisleMin = Math.max(...showers.map((item) => item.z + item.d / 2));
+    const aisleMax = Math.min(...stalls.map((item) => item.z - item.d / 2));
+    if (aisleMax - aisleMin < 0.7) {
+      problems.push({
+        level: 'error',
+        code: 'wet-aisle-narrow',
+        id: room.id,
+        message: `${room.id}: geçiş şeridi ${(aisleMax - aisleMin).toFixed(2)} m (en az 0.7 m)`
+      });
+    }
+    const blockers = items.filter((item) => {
+      if (!item.solid || item.mount) return false;
+      if (['shower', 'stall', 'squatToilet', 'sink'].includes(item.type)) return false;
+      const midZ = item.z;
+      return midZ > aisleMin - 0.05 && midZ < aisleMax + 0.05;
+    });
+    for (const blocker of blockers) {
+      problems.push({
+        level: 'error',
+        code: 'wet-aisle-blocked',
+        id: room.id,
+        message: `${room.id}: geçiş şeridinde ${blocker.type} (${blocker.id}) var`
+      });
+    }
+  }
   return problems;
 }
 
@@ -271,7 +330,7 @@ export function validateR20Rules(plan, { cells = null, items = null } = {}) {
 export const WET_FIXTURE_LIMITS = Object.freeze({
   sink: { min: 0.35, max: 1.1 },
   mirror: { min: 0.4, max: 1.4 },
-  toilet: { min: 0.4, max: 1.0 },
+  squatToilet: { min: 0.4, max: 1.0 },
   stall: { min: 0.9, max: 1.6 },
   shower: { min: 0.8, max: 1.6 }
 });

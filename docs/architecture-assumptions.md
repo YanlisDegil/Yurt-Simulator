@@ -17,7 +17,7 @@ olarak değerlendirilmemelidir. Kodda `provisional: true` veya yorum satırıyla
 | A-08 | Pencere: eşik / yükseklik / genişlik | 0.95 / 1.50 / 1.60 m | `BUILDING.window` | Cephe fotoğrafı + ölçüm |
 | A-09 | Merdiven: 16 rıht × 0.20 m, basamak 0.28 m, kol genişliği 2.2 m | türetilmiş | `BUILDING.stair`, `plan.js` | Merdiven ölçümü |
 | A-10 | Sahanlık derinliği / sahanlık öncesi düz şerit | 1.20 / 1.00 m | `BUILDING.stair` | Yerinde ölçüm |
-| A-11 | Bina ayak izi | 14.8 × 28.0 m | `data/building.js` `site` | Plan çizimi |
+| A-11 | Bina ayak izi (**r25'te ölçüldü**) | gövde 14.8 × 23.2 m; giriş holü dahil 14.8 × 24.6 m; site (merdiven uçları dahil) 14.8 × 29.4 m | `data/building.js` `SITE` | Kod ölçümü — **provisional**; eski "28.0" değeri kaynaksızdı ve hiçbir ölçümle uyuşmuyor |
 | A-12 | Göz yüksekliği / oyuncu boyu / yarıçap | 1.62 / 1.76 / 0.28 m | `CAMERA`, `PLAYER` | Ürün kararı |
 
 ## İşlev ve yerleşim varsayımları

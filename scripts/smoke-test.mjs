@@ -125,6 +125,8 @@ const REQUIRED = [
   'tools/preview/views-grade-r24.json',
   'tools/preview/bitmap-font.mjs',
   'docs/r24-renk-derecelendirme.md',
+  'docs/denetim-r25.md',
+  'tests/unit/r25-rules.test.mjs',
   'public/models/hdri/sky.hdr',
   'vendor/three/LICENSE',
   'denetim/index.html',

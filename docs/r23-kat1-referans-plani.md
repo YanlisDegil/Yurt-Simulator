@@ -25,24 +25,26 @@ Oda içi kabul kriterleri: 101–103 çift duvarda yataklar, 104–106 yatak + m
 sandalye, mescit yeşil halılı; kapılar koridordan odalara **içeri** açılır,
 odalar dış cepheye pencerelidir.
 
-## 2. Bina gövdesine oturtma (tek sapma)
+## 2. Bina gövdesine oturtma — KALDIRILAN KARAR (r25)
 
-Bina ayak izi r05'ten beri sabittir: **14.8 m (doğu-batı) × 23.2 m (kuzey-güney)**
-(giriş katı, merdiven kuyusu ve bodrum bu gövdeye göre kuruldu). Referans çizim
-ise en-boy oranı ≈ 2:1 olan, gövdesinden **daha geniş** bir kat gösteriyor.
+> **Bu bölümün eski hâli geçersizdir.** r23'te referans plan "saat yönünde 90°
+> döndürülerek gövdeye yerleştirildi" diye bir karar yazılmıştı. **Kullanıcı bu
+> kararı reddetti** (r25): onaylı plan döndürülmeyecek, koridor **doğu-batı
+> (yatay)** olacak. Karar metinden kaldırıldı; yerine durum tespiti yazıldı.
 
-Bu yüzden referans **saat yönünde 90° döndürülerek** gövdeye yerleştirildi:
+Bugünkü durum (ölçülmüş):
 
-- referansın *kuzey sırası* → binanın **doğu bandı**,
-- referansın *güney sırası* → binanın **batı bandı**,
-- referansın *doğu-batı koridoru* → binanın **kuzey-güney koridoru** (gövdenin
-  uzun ekseni; giriş katı koridoru ve merdiven çekirdeğiyle aynı hat).
+- Uygulanan 1. kat **dikey** koridorlu (`level-1-corridor`: x ∈ [−1.15, 1.15],
+  z ∈ [−9.2, 14.0]). Onaylı planla uyuşmuyor.
+- Onaylı sıra (kuzey: WC · Merdiven · WC · 106 · 105 · 104 · 107 · WC; güney:
+  Tenis · Öğretmen · 101 · 102 · 103 · Mescit) **bina gövdesine sığmıyor**:
+  kuzey sırası üç ıslak hacim bloğu (3 × 3.6 m), merdiven (4.8 m) ve dört oda
+  (4 × 3.3 m) ile ≈ 29.5 m cephe ister; gövde bugün **23.2 m**.
+- Bu yüzden çözüm "katı döndürmek" değil, **gövdeyi doğu-batı yönünde ≈ 6 m
+  büyütmek**. Ayrıntılı kanıt, plan ve sıra: `docs/denetim-r25.md` §2 ve §5.
 
-Koridor **iki oda sırasının tam ortasında** ve sıraların sırası, komşulukları ve
-işlevleri birebir korunuyor; yalnız pusula yönü dönüyor. Gövdeyi değiştirmek
-giriş katı, bodrum, merdivenler ve 2. katı birlikte yeniden kurmak demek
-olduğu için bu sürümde yapılmadı — bu, kullanıcıya açıkça bildirilen **tek
-sapma**dır (bkz. §8).
+Islak hacim programı bu sürümde (r25) zaten onaylı programa çekildi: üç blokta da
+**3 duş + 3 alaturka tuvalet + 3 lavabo**, ortada geçiş şeridi, klozet yok.
 
 ## 3. Oda bantları (uygulanan ölçüler)
 
@@ -75,12 +77,12 @@ sapma**dır (bkz. §8).
 | 101 · 102 · 103 · 104 · 105 · 106 | 4 tek kişilik yatak (iki uzun duvarda 2+2), 2 dolap, 1 masa, 1 çöp — ranza yok, dekor yok |
 | 107 (Boş Oda) | **hiç eşya yok** (r20 kuralı: 107 boş kalır) |
 | Öğretmen odası | yatak, komodin, masa, gardırop, saat — kişisel belge yok |
-| Tenis / Çamaşır | masa tenisi masası + file, 2 çamaşır makinesi, kurutmalık, raketlik, bank |
+| Tenis / Çamaşır | r25: **yalnız masa tenisi masası** (çamaşır makinesi, kurutmalık, tezgâh, bank, çöp, raketlik kaldırıldı) |
 | Mescit | yeşil halı, ahşap raf (ayakkabı), kitaplık, seccade nişi; ayakkabılık kapı yayı dışında |
-| Tuvalet ve Banyo ×3 | A: 4 kabin + lavabolar; B ve C: 3 duş + lavabolar; hepsinde ayna, kağıt havlu, paspas, çöp |
+| Tuvalet ve Banyo ×3 | r25: üçü de **aynı program** — 3 duş + 3 kabin içinde 3 alaturka tuvalet + 3 lavabo/ayna, ortada geçiş şeridi; klozet yok |
 
-Islak hacimlerde kapı yayı payı `DOOR_CLEAR = 2.1 m`; kabin/duş/lavabo
-çakışması yok (r23'te aynalı yerleşim: `d()` / `f()` yardımcıları).
+Islak hacimlerde düzen kapıya ve dış duvara göre kurulur (`WET_PROGRAM` sabiti);
+mobilya yerleşimi **0 uyarı** verir, kapı yayı ve armatür çakışması yoktur.
 
 ## 5. Kat geçişi ve NPC rotası
 
@@ -139,10 +141,11 @@ artık bütün öğrenci odaları 20.31 m²).
 
 ## 8. Sınırlar ve sapmalar (dürüst rapor)
 
-1. **Koridor yönü.** Referans görselde koridor doğu-batı; bizde kuzey-güney.
-   Nedeni §2: bina gövdesi 14.8 × 23.2 m ve uzun ekseni kuzey-güney. Oda
-   sırası, komşuluk ve işlevler birebir; yalnız pusula yönü döndü. Gövdeyi
-   genişletmek giriş katı/bodrum/merdiven/2. katı birlikte değiştirir.
+1. **Koridor yönü (r25'te açık kabul edildi).** Referans görselde koridor
+   doğu-batı; koddaki kat kuzey-güney. r23'ün "90° döndürme" kararı kullanıcı
+   tarafından reddedildi ve belgeden kaldırıldı. Onaylı sıra gövdeye sığmıyor
+   (≈ 29.5 m cephe gerekir, gövde 23.2 m) → bu bir **P0 mimari iş paketidir**;
+   ayrıntı: `docs/denetim-r25.md` §2.
 2. **Yatak sayısı.** Referans çiziminde 101–103'te duvar başına 3 yatak
    görünüyor (6 kişilik). Oda/karakter tablosu bu odalara **4 kişi** veriyor ve
    r20 kullanıcı kuralı "4 yatak + 2 dolap + 1 masa + 1 çöp" diyor; bu yüzden

@@ -88,10 +88,9 @@ test('r23 — 1. kat batı sırası: tuvalet A, çamaşır, öğretmen, 101–10
   );
   const laundry = level1.rooms.find((r) => r.id === 'l1-tennis');
   assert.equal(laundry.name, 'Tenis / Çamaşır Odası');
-  // Referans görsel: masatenisi + çamaşır makineleri aynı odada.
+  // r25 kullanıcı kuralı: odada yalnızca masa tenisi masası var (çamaşır yok).
   const types = itemsOf('l1-tennis').map((i) => i.type);
-  assert.ok(types.includes('tableTennis'), 'masa tenisi yok');
-  assert.ok(types.filter((t) => t === 'washer').length >= 2, 'çamaşır makinesi yok');
+  assert.deepEqual(types, ['tableTennis'], 'tenis odasında yalnız masa tenisi olmalı');
   const mescit = level1.rooms.find((r) => r.id === 'l1-mescit');
   assert.equal(mescit.kind, 'prayer');
   const mescitItems = itemsOf('l1-mescit').map((i) => i.type);
@@ -200,14 +199,17 @@ test('12 — oda 102 kişisel eşyalarla döşeli', () => {
   }
 });
 
-test('13 — çamaşır odası ekipmanı (eski tenis odası) ve mini oyun', () => {
-  const types = itemsOf('l1-tennis').map((i) => i.type);
-  // Görev 3: oda ÇAMAŞIR ODASI oldu — makineler, kurutmalık, katlama tezgâhı,
-  // temizlik lavabosu şart. Tenis ekipmanı (raketlik + top sepeti) kalabilir.
-  for (const required of ['washer', 'dryingRack', 'counter', 'mopSink', 'rackStand', 'ballBasket']) {
-    assert.ok(types.includes(required), `çamaşır odasında ${required} yok`);
-  }
-  assert.ok(types.filter((t) => t === 'washer').length >= 2, 'çamaşır makinesi az');
+test('13 — tenis odasında YALNIZCA masa tenisi masası var (r25 kullanıcı kuralı)', () => {
+  const items = itemsOf('l1-tennis');
+  const types = items.map((i) => i.type);
+  // Kullanıcı düzeltmesi: çamaşır makinesi, kurutmalık, katlama tezgâhı, paspas
+  // lavabosu, bank, çöp ve raketlik KALDIRILDI. Odada tek donanım masa tenisi.
+  assert.deepEqual(types, ['tableTennis'], `tenis odasında beklenmeyen eşya: ${types.join(', ')}`);
+  const table = items[0];
+  assert.ok(Math.abs(table.w - 2.74) < 1e-6 && Math.abs(table.d - 1.52) < 1e-6, 'masa ölçüsü standart değil');
+  // Oda hâlâ oyun salonu adını taşır (çamaşır odasına çevrilmedi).
+  const tennisRoom = level1.rooms.find((r) => r.id === 'l1-tennis');
+  assert.equal(tennisRoom.name, 'Tenis / Çamaşır Odası');
   const room = level1.rooms.find((r) => r.id === 'l1-tennis');
   const game = createTennisGame({ room: room.bounds, seed: 7 });
   game.start();
@@ -291,13 +293,16 @@ test('r23 — koridor başı: kapısız merdiven geçişi, üç ıslak hacim blo
   const corridorBounds = level1.rooms.find((r) => r.kind === 'corridor').bounds;
   assert.ok(Math.abs(bounds('l1-wet-a').minZ - corridorBounds.minZ) < 1e-6, 'tuvalet A koridor başında değil');
   assert.ok(Math.abs(bounds('l1-wet-b').minZ - stairHead.bounds.maxZ) < 1e-6, 'tuvalet B sahanlığın güneyinde değil');
-  // 3) Duşlar ile kabinler ayrı bloklarda: A kabin, B/C duş ağırlıklı.
-  const fixtures = (id) => itemsOf(id).map((i) => i.type);
-  assert.ok(fixtures('l1-wet-a').filter((t) => t === 'stall').length >= 3, 'A bloğunda kabin yok');
-  assert.equal(fixtures('l1-wet-a').filter((t) => t === 'shower').length, 0, 'A bloğunda duş olmamalı');
-  for (const id of ['l1-wet-b', 'l1-wet-c']) {
-    assert.ok(fixtures(id).filter((t) => t === 'shower').length >= 3, `${id}: duş kabini yok`);
-    assert.ok(fixtures(id).filter((t) => t === 'sink').length >= 2, `${id}: lavabo yok`);
+  // 3) r25 kullanıcı kuralı: üç blok AYNI program — 3 duş + 3 alaturka tuvalet
+  //    kabini + 3 lavabo. Klozet (batı tipi) hiçbir blokta yok.
+  for (const id of ['l1-wet-a', 'l1-wet-b', 'l1-wet-c']) {
+    const fixtures = itemsOf(id).map((i) => i.type);
+    const count = (type) => fixtures.filter((t) => t === type).length;
+    assert.equal(count('shower'), 3, `${id}: duş kabini 3 değil`);
+    assert.equal(count('stall'), 3, `${id}: kabin 3 değil`);
+    assert.equal(count('squatToilet'), 3, `${id}: alaturka tuvalet 3 değil`);
+    assert.equal(count('sink'), 3, `${id}: lavabo 3 değil`);
+    assert.equal(count('toilet'), 0, `${id}: klozet yasak`);
   }
   // 4) Kat hücreleri katı döşer: kapalı alan = gövde + merdiven kuyusu, boşluk yok.
   const areas = level1.cells.reduce(

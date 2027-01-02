@@ -22,14 +22,14 @@ Satır sayısı 56'dan az olamaz; `TAMAM`/`KISMEN` satırlarında kanıt zorunlu
 | 07 | Zemin kat ana koridoru | TAMAM | uzun-dar oran, yemekhane doğu/yönetim batı, çift kanat kapı, 2 yön levhası |
 | 08 | Zemin kat yemekhane | KISMEN | 8 masa / 48 sandalye / 16 sofra donanımı / tepsi kızağı / sebil; mağaza paneli 40+50 açık |
 | 09 | Zemin kat müdür ve personel odaları | TAMAM | iki oda ayrı kimlik: isimlik/askılık/saat + kapı yayı testi |
-| 10 | Birinci kat oda planı | TAMAM | **r23**: referans plana göre yeniden kuruldu — batı: tuvalet A → tenis/çamaşır → öğretmen → 101 → 102 → 103 → mescit; doğu: sahanlık → tuvalet B → 106 → 105 → 104 → boş oda (107) → tuvalet C; 1. kat 15 kapı / 15 pencere (bina 33/36), 0 mobilya uyarısı; `docs/r23-kat1-referans-plani.md` + `docs/onizleme/kat1-plan-r23.png` |
+| 10 | Birinci kat oda planı | KISMEN | **r25: koridor yönü açık** — onaylı plan yatay koridor ister, kodda dikey; gövdenin ≈29.5 m cepheye çıkarılması gerekir (`docs/denetim-r25.md` §2/§5). **r23**: referans plana göre yeniden kuruldu — batı: tuvalet A → tenis/çamaşır → öğretmen → 101 → 102 → 103 → mescit; doğu: sahanlık → tuvalet B → 106 → 105 → 104 → boş oda (107) → tuvalet C; 1. kat 15 kapı / 15 pencere (bina 33/36), 0 mobilya uyarısı; `docs/r23-kat1-referans-plani.md` + `docs/onizleme/kat1-plan-r23.png` |
 | 11 | İkinci kat oda sıralaması | TAMAM | banyo→etüt→bir oda (batı), 12. sınıf odası (doğu); **r23**: oda derinliği 1. katla eşitlendi (3.25 m → 20.31 m²), koridor Z 5.53'te biter + test |
 | 12 | 102 numaralı oda - oyuncunun ana odası | TAMAM | l1-room-102 (1. kat), spawn içinde, yastık/battaniye/kitap/defter/şarj + test |
-| 13 | Tenis odası | KISMEN | oda + masa/file/raket/sepet/skor/pano; top fiziği tennis.js (3000 tik); 3B top ve HUD 47/48 açık |
+| 13 | Tenis odası | KISMEN | **r25**: odada **yalnızca masa tenisi masası** var (çamaşır makinesi, kurutmalık, tezgâh, bank, çöp, raketlik kaldırıldı); top fiziği `tennis.js` (3000 tik) korunuyor; 3B top ve HUD 47/48 açık |
 | 14 | Öğretmenin kaldığı oda | TAMAM | yatak/komodin/masa/gardırop/saat, kişisel belge yok |
 | 15 | Sol kanat etüt salonu | TAMAM | **r23**: referans planda 1. katta salon yok → salon 2. katta (`l2-study`), 14 tek kişilik duvar masası + sandalye/pano/saat/sebil; Semih durağı ve teneffüs noktası ayrı |
 | 16 | 12. sınıflar küçük bölümü | TAMAM | 2. katta solda tek oda (12-A), alt bölge haritada etiketli, 4 kat korunuyor |
-| 17 | Tuvalet, banyo ve ıslak hacimler | TAMAM | **r23**: 1. katta üç blok — A (4 kabin + lavabo), B ve C (3 duş + lavabo), her blok tek kapılı ve kapı yayı boş (`DOOR_CLEAR` 2.1 m); 2. kat tek blok korundu; plan + mobilya testleri |
+| 17 | Tuvalet, banyo ve ıslak hacimler | KISMEN | **r25**: üç blok da **aynı program** — 3 duş + 3 kabin içinde 3 **alaturka** tuvalet + 3 lavabo/ayna, ortada boş geçiş şeridi, kapı şeride bakar; **klozet tamamen kaldırıldı** (`squatToilet` üreteci + 7 test). Açık: tuvalet **giriş holü** (koridordan bölünmüş gerçek hol) P0 gövde değişimiyle gelecek |
 | 18 | Kapılar, menteşeler ve duvar açıklıkları | KISMEN | 0/25/50/75/100 uyumu, menzil+bakış+görüş engeli testi; kapanma animasyonu tarayıcıda doğrulanmadı |
 | 19 | Pencereler, cephe ve dış mekân | KISMEN | her pencere duvarda açıklık testi; cam tek/çift yüz politikası; dış mekân performansı ölçülmedi |
 | 20 | Mimari veri modeli ve tek doğruluk kaynağı | TAMAM | plan-validation.js: ASCII/tekil kimlik, kapısız oda yok, alan toplamı, determinizm testi |

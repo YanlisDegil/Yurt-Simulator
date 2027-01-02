@@ -25,9 +25,11 @@ test('17 — ıslak hacimlerde lavabo, ayna ve kabin var', () => {
   const wing = world.layout.items.filter((i) => i.roomId === 'l2-wet');
   const types = new Set(wing.map((i) => i.type));
   // 2. kat banyo bloğu: duşlar + kabinler + lavabolar tek yerde.
-  for (const required of ['shower', 'toilet', 'sink', 'mirror']) {
+  // r25 kullanıcı kuralı: klozet yok; kabin içinde alaturka (yere gömülü) tekne var.
+  for (const required of ['shower', 'squatToilet', 'sink', 'mirror']) {
     assert.ok(types.has(required), `banyo bloğunda ${required} yok`);
   }
+  assert.equal(types.has('toilet'), false, 'banyo bloğunda klozet var');
   const main = world.layout.items.filter((i) => i.roomId === 'g-wc');
   assert.ok(main.filter((i) => i.type === 'sink').length >= 2, 'ana banyoda lavabo az');
 });
